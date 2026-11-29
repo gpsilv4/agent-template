@@ -204,6 +204,29 @@ export const PARES_DOS_HOOKS = [
     sinal: /if \(r\.opaco\) viuWrapperOpaco = true;/,
     neutro: ";",
   },
+  // #607 (PR 1a): o `sg`, o `flock` e uma cabeca que nao se le no guard do branch. Cada par desliga um ramo; o caso que fica
+  // vermelho esta no `tests-wrappers-shell.mjs` (entre parenteses: o que passa a deixar).
+  ...[
+    [/if \(t\.startsWith\(.{3}\) \|\| t\.includes\(OPACO\)\) \{/, "if (false) {"], // a cabeca `$X` e wrapper (`$SHELL -c 'git commit'`)
+    // ... e OPACO (a invocacao de `$SHELL -c 'git push'` deixa de vir opaca)
+    [/\[viuWrapper, viuWrapperOpaco, anteriorEraFlag\] = \[true, true, false\];/, "[viuWrapper, viuWrapperOpaco, anteriorEraFlag] = [true, false, false];"],
+    [/if \(COM_POSICIONAL\.includes\(base\)\)/, "if (false)"], // o posicional (`flock -w 5 /tmp/l -c 'git commit'`)
+    [/\.\.\.COM_POSICIONAL, \.\.\.SHELL_POR_ARGUMENTO,/, ""], // nos `WRAPPERS` (o ciclo para no `sg`/`flock`)
+    [/(?<=, .{6}, )\.\.\.SHELL_POR_ARGUMENTO\]\);/, "]);"], // nos `WRAPPERS_OPACOS` (atras de um `flock -c`, a vista)
+    [/(?<=\.\.\.SHELLS, .{5}, )\.\.\.SU, (?=.{6}, \.\.\.SHELL_POR_ARGUMENTO)/, ""], // o `su` opaco pela lista unica
+    // As DUAS leituras de uma cabeca ambigua (`sudo -u sg git push -o "a;b" --force`, a regressao do 1.o leitor), e o inteiro
+    // junto ao partido (sem ele, o `--force` sai do segmento).
+    [/if \(anteriorEraFlag && \(WRAPPERS_OPACOS\.has\(base\) \|\| t\.startsWith\(.{3}\) \|\| t\.includes\(OPACO\)\)\) return AMBOS;/, ";"],
+    [/o === AMBOS \? seg \+ .{4} \+ parte\(seg\) :/, "o === AMBOS ? parte(seg) :"],
+  ].map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/invocacoes-git.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O heredoc dado a uma cabeca que nao se le (`$SHELL <<EOF`, `cat <<EOF | $SHELL`; o 1.o leitor).
+  ...[[/ \|\| opaca\(equals\);/, ";"], [/(?<=const opaca = \(equals\) => )\(aVista\(equals\)\.length === 0 && CABECA_VARIAVEL\.test\(quem\)\) \|\| /, ""]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // As listas: o `sg`/`flock`/`script` no posicional; o `sg`/`flock` na lista unica (perdem a opacidade: o teste do
+  // `viaWrapperOpaco` mata-o); o `sg` no stdin (o corpo de `sg g <<EOF` deixa de se varrer).
+  ...[[/(?<=export const COM_POSICIONAL = \[\.\.\.SU), .{4}, .{7}, .{8}(?=\];)/, ""],
+    [/(?<=export const SHELL_POR_ARGUMENTO = \[).{4}, .{7}, (?=.{8}, .{7}\];)/, ""], [/(?<=export const SHELL_DO_STDIN = \[\.\.\.SU), .{4}(?=\];)/, ""]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   {
     // O `cd` atras de um `repeat` e seguido no guard: sem isso, `repeat 1 cd <repo em main> && git commit` (de uma feature) passa.
     alvo: ".claude/hooks/guard-protected-branch.mjs",
@@ -430,8 +453,9 @@ export const PARES_DOS_HOOKS = [
   // Ficam de fora, e e dito: a remocao das redireccoes e das expansoes no `ultimoComando` (regex literais, provadas pelos
   // controlos `2>&1`/`&>`/`${X}`/`$(...)` do `tests-opaco-segmento.mjs`), e o fim `[\s;&|)]` do `ehShell`, numa template
   // string que a varredura le em branco (provado por `| bash;` e `| bash)`).
-  ...[[/(?<![\w.$])comandoOpaco\(seg, equals\) \?/, "false ?"], [/(?<![\w.$])SU_C_COLADO\.exec\(/, "/(?!)/.exec("],
-    [/(?<=if \()base === .{4} \|\| base === .{9}(?=\))/, "false"], [/ && aspa !== .{3}(?=\) \{ z\[k \+ 1\])/, ""],
+  ...[[/(?<![\w.$])comandoOpaco\(seg, equals\);/, "false;"], [/(?<![\w.$])SU_C_COLADO\.exec\(/, "/(?!)/.exec("],
+    // (O `su`/`runuser` como posicional passou a `COM_POSICIONAL` no #607, e o par dele e o do `if (COM_POSICIONAL...)`.)
+    [/ && aspa !== .{3}(?=\) \{ z\[k \+ 1\])/, ""],
     [/return t\.startsWith\(.{3}\) \|\| t\.includes\(OPACO\);/, "return false;"],
     [/\.filter\(\(p\) => p\.trim\(\)\)/, ".filter(() => true)"]].map(([sinal, neutro]) => ({
     alvo: ".claude/hooks/lib/invocacoes-git.mjs",

@@ -117,6 +117,17 @@ export const temEquals = (texto) => /(?:^|[\s;&|(){}`$])=[^=\s]/.test(texto);
  *  shell de login por si (`su`, `runuser`). */
 export const ELEVAM = ["sudo", "doas"];
 export const SU = ["su", "runuser"];
+/** Os que correm o que recebem numa SHELL sem se chamarem shell (#607), uma so lista de NOMES: o `sg` (o comando, com ou
+ *  sem `-c`; sem comando, le o stdin), o `flock -c`, o `script -c` e o `watch` (todos os argumentos, em `sh -c`). Hoje so o
+ *  guard do branch (`invocacoes-git.mjs`) a le, como wrappers opacos; a fronteira (`posicao.mjs`) passa a le-la no PR 1b do
+ *  #607, so no que corre numa shell. */
+export const SHELL_POR_ARGUMENTO = ["sg", "flock", "script", "watch"];
+/** Os que tem um POSICIONAL antes do comando (#607): o grupo do `sg`, o ficheiro de lock do `flock`, o ficheiro de log do
+ *  `script` do macOS (`script /tmp/log git commit`) — consumidos como o utilizador do `su`. */
+export const COM_POSICIONAL = [...SU, "sg", "flock", "script"];
+/** Os que abrem uma shell que le o STDIN quando nao tem comando (#607): o `su`/`runuser` e o `sg <grupo>`. O heredoc do guard
+ *  do branch varre o corpo dado a um deles. */
+export const SHELL_DO_STDIN = [...SU, "sg"];
 /** A flag CURTA do `sudo`/`doas` que abre uma shell: `s`/`i` MINUSCULOS num grupo (`-s`, `-i`, `-Es`; o `-S` le a
  *  password). Uma so fonte (#600): o `eleva`/`elevaSemValor` (`recebe.mjs`) e o heredoc do guard do branch. */
 export const ELEVA_CURTA_SRC = "-[A-Za-z]*[si][A-Za-z]*";

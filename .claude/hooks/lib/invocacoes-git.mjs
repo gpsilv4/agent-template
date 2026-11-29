@@ -9,16 +9,17 @@
  * Vivia no `guard-protected-branch.mjs` ate ao #580, que o separou da decisao para os dois ficarem com folga do
  * Guard 17. Os blocos vieram sem mudanca, menos o `export` do `limpo` e do `invocacoes` (o guard usa-os).
  */
-import { ATRIBUICAO_LARGA, GIT_GLOBAIS_COM_VALOR, MODIFICADORES_ZSH, nomeDoComando, SHELLS } from "./fronteira-dados.mjs";
+import { ATRIBUICAO_LARGA, COM_POSICIONAL, GIT_GLOBAIS_COM_VALOR, MODIFICADORES_ZSH, nomeDoComando, SHELL_POR_ARGUMENTO, SHELLS, SU } from "./fronteira-dados.mjs";
 
 /** Wrappers que se consomem antes do comando verdadeiro. Esta lista e a que substitui a
  *  regex de posicao de comando: cada entrada em falta era um bypass. As shells vem da lista
  *  unica (`SHELLS`): a copia que aqui vivia nao tinha o `csh`/`tcsh`/`fish` (`/audit` da v0.64.0). */
 const WRAPPERS = new Set([
   "sudo", "env", "eval", "command", "builtin", "exec", "time", "nohup", "setsid", "stdbuf",
-  "nice", "ionice", "xargs", "timeout", "doas", "script", "unbuffer", "watch", ...SHELLS,
+  "nice", "ionice", "xargs", "timeout", "doas", "unbuffer", ...SHELLS,
   // #600: o `su`/`runuser` (com `-c`, um comando numa shell). Fora daqui, o ciclo parava neles e o git do `-c` nao se via.
-  "su", "runuser",
+  // #607: o `sg`, o `flock`, o `script` e o `watch` (a lista unica `SHELL_POR_ARGUMENTO`).
+  ...COM_POSICIONAL, ...SHELL_POR_ARGUMENTO,
   // #606: os modificadores do zsh (`noglob git commit` passava num branch protegido). O `-` nunca chega aqui: a regra das
   // flags apanha-o antes (e e por isso que ja negava). O `repeat N` NAO entra aqui: a contagem nao e um `VALOR_DE_WRAPPER`
   // (`repeat "1 + 1"`, `repeat $N`), e tem um ramo proprio, com a `contagem()` (#640).
@@ -53,6 +54,8 @@ export const limpo = (t) => t.replace(/\$(?=["'])/g, "").replace(/["'\\]/g, "");
  *  sozinho, o verbo ficava nulo e o comando era declarado inofensivo — bypass medido. Como
  *  token, o verbo passa a ser DESCONHECIDO e falha fechado. */
 const OPACO = "\u0000opaco\u0000";
+/** O 3.o valor do `comandoOpaco` (#607): a cabeca e ambigua, e o segmento le-se partido E inteiro. */
+const AMBOS = Symbol("ambos");
 
 /** Os tokens de um segmento: os LIMPOS (os de sempre; os vazios saem) e, ao lado, os CRUS sem filtro, com o indice do cru de
  *  cada limpo. Os crus so servem a `contagem()` (#640): um token so de aspas (`"`) sai dos limpos, e era nele que fechava a
@@ -157,6 +160,12 @@ function comandoOpaco(seg, equals = false) {
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     const base = nome(t);
+    // #607: na posicao de VALOR de uma flag ou de uma atribuicao, um nome opaco (`sudo -u sg git push -o "a;b" --force`) ou
+    // uma cabeca que nao se le (`sudo -E $SHELL -c 'git status && git commit'`, `X=1 $SHELL -c 'cd r && ...'`) e AMBIGUO: e
+    // o valor, ou e o comando. As DUAS leituras (`AMBOS`): o segmento parte E nao parte, e as invocacoes juntam-se — so nega
+    // a mais. Escolher uma abria o outro lado: partir sempre perdia o `--force` do git seguinte (deny -> allow, o 1.o leitor),
+    // e nunca partir escondia o git dentro do `-c` (ja aberto no `main`, o 2.o leitor).
+    if (anteriorEraFlag && (WRAPPERS_OPACOS.has(base) || t.startsWith("$") || t.includes(OPACO))) return AMBOS;
     if (WRAPPERS_OPACOS.has(base)) return true;
     // #640: o `repeat` e a sua contagem saltam-se como no ciclo das `invocacoes` (e na mesma ordem, antes do valor de uma
     // flag): `repeat 1 sh -c 'cd r && git push --force'` tem de partir o `&&` citado. Fica OPACO quando o `repeat` e o VALOR
@@ -255,8 +264,10 @@ function segmentos(texto, equals = false) {
     // opaca, tambem os de dentro.
     // `(`/`)`/`{`/`}` so partem fora de aspas: `echo "(git push --force)"` e
     // `python3 -c "print('git push --force')"` eram NEGADOS (medido: dois de um revisor).
+    // `AMBOS` (#607): o segmento inteiro E partido, um a seguir ao outro.
+    const parte = (seg) => seg.replace(/[;&|\n]+/g, "\n");
     const y = x.replace(/[;&|\n]+/g, (m, i) => (z1[i] ? m : "\n")).split("\n")
-      .map((seg) => (comandoOpaco(seg, equals) ? seg.replace(/[;&|\n]+/g, "\n") : seg)).join("\n");
+      .map((seg) => { const o = comandoOpaco(seg, equals); return o === AMBOS ? seg + "\n" + parte(seg) : o ? parte(seg) : seg; }).join("\n");
     const z2 = zonasCitadas(y);
     return y.replace(/[(){}]/g, (m, i) => (z2[i] ? m : "\n")).split("\n").map((seg) => seg.trim()).filter(Boolean);
   };
@@ -279,7 +290,8 @@ export function invocacoes(texto, { equals = false } = {}) {
     let viuWrapper = false;
     let viuWrapperOpaco = false;
     let anteriorEraFlag = false;
-    // #600: depois de um `su`/`runuser`, e se o UTILIZADOR (uma palavra so, que nao e flag nem valor dela) ja saiu.
+    // #600: depois de um `su`/`runuser`, e se o UTILIZADOR (uma palavra so, que nao e flag nem valor dela) ja saiu. Desde o
+    // #607, de qualquer `COM_POSICIONAL`: o "utilizador" e tambem o grupo do `sg` e o ficheiro do `flock`/`script`.
     let depoisDeSu = false;
     let utilizador = false;
     for (;;) {
@@ -327,7 +339,8 @@ export function invocacoes(texto, { equals = false } = {}) {
         toks = toks.slice(1);
         viuWrapper = true;
         if (WRAPPERS_OPACOS.has(base)) viuWrapperOpaco = true;
-        if (base === "su" || base === "runuser") [depoisDeSu, utilizador] = [true, false];
+        // #607: o `sg`, o `flock` e o `script` tambem tem um posicional antes do comando (o grupo, o ficheiro de lock/log).
+        if (COM_POSICIONAL.includes(base)) [depoisDeSu, utilizador] = [true, false];
         anteriorEraFlag = false;
         continue;
       }
@@ -345,6 +358,17 @@ export function invocacoes(texto, { equals = false } = {}) {
       if (viuWrapper && (anteriorEraFlag || VALOR_DE_WRAPPER.test(t))) {
         toks = toks.slice(1);
         anteriorEraFlag = false;
+        continue;
+      }
+      // #607: uma cabeca que nao se le (`$SHELL -c '...'`, `$(command -v bash) -c '...'`): o que corre nao se ve, logo e um
+      // wrapper OPACO, e o consumo continua ate ao `git`. Parar aqui deixava o segmento sem invocacao, e o guard permitia.
+      // DEPOIS do valor de uma flag (`sudo -u $USER git ...` continua a ler o `$USER` como valor). Fica aberto, dito na Fase
+      // 0: uma cabeca opaca por caminho (`/usr/bin/$X -c ...`) e o git numa variavel (`$GIT commit`). Nega a mais, dito: um
+      // `git` como argumento atras dela (`$GREP -r git src`), e, no `flock`/`su`, uma flag sem valor seguida de
+      // `<lock> <cmd> git ...` (o `<lock>` le-se como o valor da flag e o `<cmd>` como o posicional: `flock -n l echo git commit`).
+      if (t.startsWith("$") || t.includes(OPACO)) {
+        toks = toks.slice(1);
+        [viuWrapper, viuWrapperOpaco, anteriorEraFlag] = [true, true, false];
         continue;
       }
       break;
@@ -383,7 +407,9 @@ export function invocacoes(texto, { equals = false } = {}) {
 /** O `runuser` corre o `-c` numa shell (#600). Ficou fora daqui ate o `comandoOpaco` decidir por segmento (#605): pela
  *  1.a palavra do texto INTEIRO, com ele la o `;` citado de um git SEGUINTE partia (`runuser -u me true; git push -o "a;b"
  *  origin x --force` passava a deixar), e por fora o seu `-c` composto escondia o force-push. */
-/** O `watch` e o `script -c` correm o que recebem numa shell (do #607, que fica com o `sg`/`flock`): com a decisao por
- *  segmento, `sh -c x; watch "y; git push --force"` ja nao partia por acaso (o leitor do PR de fecho da v0.64.0). Um verbo
- *  seguro dentro deles continua a deixar num branch protegido (`watch git status`, medido antes e depois). */
-const WRAPPERS_OPACOS = new Set(["xargs", "eval", ...SHELLS, "ssh", "su", "runuser", "doas", "watch", "script"]);
+/** O `watch` e o `script -c` correm o que recebem numa shell: com a decisao por segmento, `sh -c x; watch "y; git push
+ *  --force"` ja nao partia por acaso (o leitor do PR de fecho da v0.64.0). O `sg` e o `flock -c` tambem (#607): a lista
+ *  unica `SHELL_POR_ARGUMENTO`. Um verbo seguro dentro deles continua a deixar num branch protegido (`watch git status`,
+ *  `flock /tmp/l git status`). Nega a mais, dito: o `flock` sem `-c` corre o argv direto, e um `;` citado num argumento
+ *  dele (`flock l echo "a; git push --force"`) parte. */
+const WRAPPERS_OPACOS = new Set(["xargs", "eval", ...SHELLS, "ssh", ...SU, "doas", ...SHELL_POR_ARGUMENTO]);

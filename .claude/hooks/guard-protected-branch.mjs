@@ -22,7 +22,9 @@
  *
  * O QUE CONTINUA A FALHAR ABERTO, e nao vale a pena esconder: para chegar ao verbo e preciso
  * primeiro reconhecer que o segmento e uma invocacao do `git`, e isso depende da lista
- * `WRAPPERS` (`lib/invocacoes-git.mjs`), que **e** uma blocklist. Passam `flock l git commit`, `sg grupo -c "git commit"` (#607) e
+ * `WRAPPERS` (`lib/invocacoes-git.mjs`), que **e** uma blocklist. Passam `/usr/bin/$X -c "git commit"`, `$GIT commit`, um
+ * heredoc dado a um nome entre aspas (`"sg" g <<EOF`, `"su" <<EOF`) ou a um `script` (o `sg`, o `flock`, o `script` com o
+ * ficheiro, o `$SHELL -c` e o heredoc dado a um `sg`/`$SHELL` fecharam no #607) e
  * `ssh host git commit` (o `GIT_PAGER=...` e o `-c core.pager=...` que executam fecharam no #253:
  * negam em branch protegido, salvo um paginador simples). Fechar isto exigiria negar qualquer `git` em qualquer posicao e recuperar depois os
  * `echo`/`grep` legitimos — mais falsos positivos do que valor, para um modelo de ameaca que
@@ -53,7 +55,7 @@ import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fr
 // O RECONHECIMENTO de uma invocacao do `git` (os segmentos, os wrappers, as flags globais ate ao verbo) vive a
 // parte desde o #580; aqui fica a DECISAO.
 import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
-import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELLS, SU, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
+import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
 
 // Os branches protegidos sao do PROJETO (`.claude/hooks/protegidos.json`, #257); a leitura, o
 // default e a comparacao normalizada vivem em `lib/protegidos.mjs`.
@@ -259,6 +261,10 @@ function branchDe(dir) {
   }
 }
 
+/** Quem recebe o corpo de um heredoc e uma cabeca que nao se le (#607): o ultimo comando comeca (depois das atribuicoes) por
+ *  `$`, ou o resto da linha do `<<` tem um pipe para uma. */
+const CABECA_VARIAVEL = /^\s*(?:\w+=\S*\s+)*\$/;
+const PIPE_PARA_VARIAVEL = /\|&?\s*\$/;
 const MAX_COMANDO = 100_000;
 const MAX_DIRETORIOS = 50; // cada directorio distinto e um `git`: 9k eram 44 s (leitura do #226)
 
@@ -300,7 +306,8 @@ try {
       const semAspas = (t) => limpo(t.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, " "));
       // O fim do nome aceita um separador colado (`| bash)`, `| bash;`), e o caminho e `(?:[^\s/]*/)*` (linear, e nao `\S*/`).
       const ehShell = (t, equals) => new RegExp(`(?:^|[\\s|]|\\|&)${equals ? "=?" : ""}(?:[^\\s/]*/)*(?:${SHELLS.join("|")})(?:[\\s;&|)]|$)`).test(limpo(t)) ||
-        new RegExp(`(?:^|[\\s|;&(/])${equals ? "=?" : ""}(?:${SU.join("|")})(?:\\s|$)`).test(semAspas(t)) ||
+        // O `sg <grupo>` sem comando tambem abre uma shell que le o stdin (#607): a lista `SHELL_DO_STDIN`.
+        new RegExp(`(?:^|[\\s|;&(/])${equals ? "=?" : ""}(?:${SHELL_DO_STDIN.join("|")})(?:\\s|$)`).test(semAspas(t)) ||
         new RegExp(`(?:^|[\\s|;&(/])${equals ? "=?" : ""}(?:${ELEVAM.join("|")})(?:\\s+-\\S*(?:\\s+[^-\\s]\\S*)?)*?\\s+(?:${ELEVA_CURTA_SRC}|--(?:${SUDO_SHELL_SRC}|${SUDO_LOGIN_SRC}))(?:\\s|$)`).test(semAspas(t));
       // Em `cat <<EOF | bash`, o `| bash` fica no RESTO DA LINHA do `<<` — que o regex captura
       // como inicio do corpo, nao depois do terminador. E ai que se procura.
@@ -318,7 +325,10 @@ try {
       const aVista = (equals) => invocacoes(quem, { equals }).filter((inv) => !inv.viaWrapperOpaco);
       // A shell ve-se no `quem` OU no preambulo inteiro (o do `main`): o `quem` so decide se um git a vista RECEBE o corpo.
       // So com o `quem`, `while read l; do bash -s; done <<EOF` deixava de varrer (o `quem` e o `done`; os dois leitores).
-      const pede = (equals) => (aVista(equals).length === 0 && (ehShell(quem, equals) || ehShell(preambulo, equals))) || ehShell(restoDaLinha, equals);
+      // #607: uma cabeca que nao se le (`$SHELL <<EOF`, `cat <<EOF | $SHELL`) pode ser uma shell — o corpo varre-se. Nega a
+      // mais, dito: `$EDITOR <<EOF` com uma linha de git perigosa no corpo.
+      const opaca = (equals) => (aVista(equals).length === 0 && CABECA_VARIAVEL.test(quem)) || PIPE_PARA_VARIAVEL.test(restoDaLinha);
+      const pede = (equals) => (aVista(equals).length === 0 && (ehShell(quem, equals) || ehShell(preambulo, equals))) || ehShell(restoDaLinha, equals) || opaca(equals);
       if (pede(false) || (comEquals && pede(true))) {
         corposExecutaveis.push(corpo);
       }
