@@ -234,28 +234,33 @@ export const PARES_DOS_HOOKS = [
     sinal: /(?<=const REPEAT_DO_CD = ).{13} \+ CONTAGEM_DO_CD/,
     neutro: '""',
   },
-  {
-    // O `resto()` da fronteira consome o `repeat 1`: sem isso, `repeat 1 cat <f>` volta a negar e o `repeat 1 cd` nao e seguido.
-    alvo: ".claude/hooks/lib/fronteira-dados.mjs",
-    suite: ".claude/hooks/tests/test-hooks.mjs",
-    sinal: /(?<=if \()t === .{8}(?= && )/,
-    neutro: "false",
-  },
-  {
-    // Antes de um `cd`/`pushd`/`popd`, so com `1`: sem isso, `repeat 2 cd /tmp && rm x.mjs` (de dentro da fronteira) segue o `cd`.
-    alvo: ".claude/hooks/lib/fronteira-dados.mjs",
-    suite: ".claude/hooks/tests/test-hooks.mjs",
-    sinal: /toks\[1\] === .{3} \|\| /,
-    neutro: "true || ",
-  },
-  {
-    // O `repeat` nos `EXECUTORES`: sem ele, `echo '<escrita>' | repeat 1+1 bash` deixa.
-    alvo: ".claude/hooks/lib/posicao.mjs",
-    suite: ".claude/hooks/tests/test-hooks.mjs",
-    // Uma linha so com uma string de 8 caracteres (o `"repeat"` em branco): a varredura le uma linha de cada vez.
-    sinal: /^ {2}.{8},$/,
-    neutro: "",
-  },
+  // #607 (PR 1b): a fronteira le o `sg`/`flock`/`script`/`watch` (o `corpoDe`). Cada par desliga um ramo; o vermelho esta no
+  // `tests-fronteira-shell-argumento.mjs` (o codigo de shell, o stdin, as regras do `corpoDe`) ou no `tests-wrappers-shell.mjs`.
+  ...[[/if \(corpoDe\(base, argv\.slice\(p \+ 1\)\)\.comandos\.length\) return .{7};/, ";"], // o codigo de shell e opaco
+    [/ \|\| SHELL_POR_ARGUMENTO\.includes\(nomeBase\(w\)\)\)/, ")"]] // depois de um executor
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/posicao.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  ...[[/if \(SHELL_POR_ARGUMENTO\.includes\(base\) && recebePorArgumento\(argv, v\)\) return true;/, ";"], // `| sg staff` no verbo
+    [/argv\.some\(\(w, k\) => k > v && SHELL_POR_ARGUMENTO\.includes\(nomeBase\(w\)\) && recebePorArgumento\(argv, k\)\);/, "false;"], // `| caffeinate sg g`
+    [/return c\.semComando \|\| /, "return "], [/ \|\| \(c\.comandos\.length > 0 && valoresRecebem\(c\.comandos\)\);/, ";"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/recebe.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  ...[[/ \|\| scriptSemComando\(quem\)\)/, ")"], [/ \|\| scriptSemComando\(aJusante\)/, ""]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  ...[[/if \(args\[k\]\?\.texto === .{4}\) k\+\+;/, ";"], // o `--` e o `-c` do `sg` (dois sitios)
+    [/if \(m\) o\.comandos\.push\(/, "if (false) o.comandos.push("], // o `-c` logo a seguir ao lock do `flock`
+    [/!o\.letras\.includes\(.{3}\) && /, ""], [/o\.posicionais\.length <= 1/, "true"], // o `script -p` e o `script` com comando
+    [/, opcoes\(args, .{8}, .{3}\)\]/, "]"], // as duas leituras do `-t` (`script -t -p`)
+    [/if \(o\.letras\.includes\(.{3}\) \|\| /, "if ("], [/if \(cands\.length === 1 && cands\[0\]\.includes\(.{3}\)\) vistas \+= .{3};/, ";"], // `-x`/`--exec`
+    [/if \(l === .{3} && valor !== undefined\) comandos\.push\(valor\);/, ";"], [/if \(cands\.some\(\(a\) => a\.includes\(.{3}\)\) && valor !== undefined\) comandos\.push\(valor\);/, ";"],
+    [/cands\.some\(\(a\) => a\[0\] === .{3}\) \? args\[\+\+k\]\?\.texto : undefined/, "undefined"], [/if \(opt\.includes\(l\)\) break;/, ";"], // `--w 5`, `-dx`
+    [/if \(t === .{4}\) \{/, "if (false) {"], [/if \(!t\.startsWith\(.{3}\) \|\| t === .{3}\) \{/, "if (false) {"], [/if \(!permuta\) break;/, ";"]]
+    // o `--`, os posicionais, e o `script` que le opcoes depois deles
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/shell-por-argumento.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // #640: o `resto()` consome o `repeat 1` (sem isso, `repeat 1 cat <f>` nega e o `repeat 1 cd` nao e seguido); antes de um
+  // `cd`, so com `1` (`repeat 2 cd /tmp && rm x.mjs` seguia o `cd`); e o `repeat` nos `EXECUTORES` (`| repeat 1+1 bash`; uma
+  // linha so com o `"repeat"` em branco — a varredura le uma linha de cada vez).
+  ...[[/(?<=if \()t === .{8}(?= && )/, "false"], [/toks\[1\] === .{3} \|\| /, "true || "]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  ...[[/^ {2}.{8},$/, ""]].map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/posicao.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   {
     // O PISO da fronteira (#631: saiu do `fronteira.mjs`). E quase so dados (a `LEITURA` e as regex); o que decide
     // e o `saidasDoGit`, para onde ESCREVE uma invocacao do `git` (#237). O sinal sao os tres sitios que juntam uma

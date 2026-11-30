@@ -14,7 +14,8 @@
  * escrevem, que sao os PRs (c) e (b) do #336. Passados `MAX_POSICOES`/`MAX_VOLTAS`, nega sem julgar.
  */
 import { comandos } from "./comandos.mjs";
-import { ATRIBUICAO_BASH, ATRIBUICAO_LARGA, CABECAS, depoisDeAtribuidora, NOMES_INTERPRETADOR, NOMES_SHELL, resto, SU } from "./fronteira-dados.mjs";
+import { ATRIBUICAO_BASH, ATRIBUICAO_LARGA, CABECAS, depoisDeAtribuidora, NOMES_INTERPRETADOR, NOMES_SHELL, resto, SHELL_POR_ARGUMENTO, SU } from "./fronteira-dados.mjs";
+import { corpoDe } from "./shell-por-argumento.mjs";
 
 // --- Quem corre codigo INLINE, por posicao ------------------------------------------------------
 
@@ -168,7 +169,13 @@ export function posicoes(argv, v, qualquer, novo) {
   //  E TODAS as palavras com nome de interpretador, e nao so a primeira: `flock /tmp/sh.lock node -e ...` dava a
   //  posicao ao `sh.lock` (uma shell) e o `node` deixava de contar (leitura da 5.a passagem).
   if (EXECUTORES.has(nomeBase(argv[v]))) {
-    argv.forEach((w, k) => k > v && ehInterpretadorOuSu(nomeBase(w)) && ps.push(k));
+    // E os que correm parte dos argumentos numa shell (#607: `flock /tmp/l sg staff -c ...`, `caffeinate watch ...`). SO
+    // aqui e no verbo, e NAO no `qualquer`: la, qualquer palavra `watch`/`sg` nao citada dava posicao, e
+    // `grep -rn watch '.claude/hooks/'` passava a negar (a auditoria da Fase 0 do PR 1b). Aqui, como para os interpretadores,
+    // QUALQUER palavra depois do executor conta — nega a mais, dito (o 2.o leitor do PR 1b), com a fronteira so citada noutro
+    // comando: `echo 'ver <fronteira>'; flock /tmp/l grep -rn watch src`. Estreitar abria contornos: o `!citada` (`flock /tmp/l "sg" g -c ...`
+    // corre) e "so o 1.o posicional" (as opcoes com valor de cada executor: `strace -o f -e x watch ...`).
+    argv.forEach((w, k) => k > v && (ehInterpretadorOuSu(nomeBase(w)) || SHELL_POR_ARGUMENTO.includes(nomeBase(w))) && ps.push(k));
     ps.push(argv.findIndex((w, k) => k > v && expande(w)));
   }
   if (qualquer) argv.forEach((w, k) => !w.citada && ehInterpretadorOuSu(nomeBase(w)) && ps.push(k));
@@ -234,6 +241,12 @@ function lerCom(argv, qualquer, novo) {
     // No VERBO, um nome que expande e sempre comando-variavel, mesmo com cara de interpretador: `$P/node` com
     // `P='perl -I'` corre o perl (leitura da 3.a passagem). Noutra posicao, so se nao tiver cara de interpretador.
     const variavel = expande(w) && (p === v || !EH_INTERPRETADOR.test(base));
+    // O `sg`, o `flock -c`, o `script -c` e o `watch` (#607): o codigo que correm numa shell e opaco, como o do `sh -c`.
+    // As regras de cada um vivem no `corpoDe`. Sem codigo de shell, o comando que segue le-se pelas posicoes.
+    if (!variavel && SHELL_POR_ARGUMENTO.includes(base)) {
+      if (corpoDe(base, argv.slice(p + 1)).comandos.length) return "shell";
+      continue;
+    }
     // O `su`/`runuser` com `-c` (#600): corre o comando numa shell, como o `sh -c`. Pelo nome EXATO, e fora do
     // `NOMES_INTERPRETADOR` — la entrava no piso (`RECEBE`, `CODIGO_INLINE`), que casa o nome dentro de outras palavras.
     const su = !variavel && SU.includes(base);

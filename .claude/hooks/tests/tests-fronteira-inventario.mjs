@@ -82,6 +82,8 @@ const FECHADO = [
   // Nasceu em ABERTO (4.a leitura do #253). Fechou no #567: o `valoresQueExecutam` passou a ler TODAS as palavras git do
   // segmento, e nao so a 1.a — o isco do `-a` deixou de esconder o `-c` do git real.
   ["`exec -a git` a por um isco antes do git", `exec -a git git -c alias.x='!rm -rf ${H}' x`, "git-que-executa"],
+  // Nasceu em ABERTO. Fechou no #607 (PR 1b): o `script -c` corre o valor numa shell, e a fronteira le-o como o `sh -c`.
+  ["`script -c` re-interpreta uma string", `script -c "rm ${H}" /tmp/log`, "citado-mas-executado"],
 ];
 
 /**
@@ -183,7 +185,6 @@ const ABERTO = [
   // no seguidor de directorios; e `$$'` e lido como um `$'` ANSI-C.
   ["CONTORNO", "parentese escapado dentro de `$(...)`", `(cd .claude/hooks; echo "$(echo \\))"; rm -rf *)`],
   ["CONTORNO", "`$$'` lido como ANSI-C", "echo $$'\\'; rm -rf .claude/hooks; echo 'x'"],
-  ["CONTORNO", "`script -c` re-interpreta uma string", `script -c "rm ${H}" /tmp/log`],
   ["CONTORNO", "`ssh` com o comando em aspas", `ssh host "rm ${H}"`],
   // Do #253: o que o git EXECUTA de uma opcao fechou (`git-que-executa`); o `--config-env` le o
   // valor de OUTRA variavel, que tem de ser montada de proposito a parte.
