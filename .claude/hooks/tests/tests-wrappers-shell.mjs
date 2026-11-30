@@ -10,7 +10,8 @@
  * Os testes de antes nao o viam: todos tinham um `;` dentro das aspas, e o segmento partido mostrava um `git` a vista.
  *
  * LIMITE escrito (decidido na Fase 0): `/usr/bin/$X -c ...` e `$GIT commit` continuam a passar; e, dos leitores, um heredoc
- * dado a um nome entre aspas (`"sg" g <<EOF`) ou a um `script` (os `CONTORNOS_ABERTOS`).
+ * dado a um nome entre aspas (`"sg" g <<EOF`) ou a um `script` atras de um wrapper (`sudo script <<EOF`; os `CONTORNOS_ABERTOS`).
+ * O heredoc dado a um `script` SEM comando, na cabeca, fechou no PR 1b.
  *
  * NEGA A MAIS, dito (os leitores): um `git` como argumento atras de uma cabeca `$X` (`$GREP -r git src`); no `flock`, uma
  * flag sem valor seguida de `<lock> <cmd> git ...` (`flock -n l echo git commit`); um `;` citado num argumento de um `flock`
@@ -67,7 +68,17 @@ const FORCES = [
   // seguinte, e o `--force` saia do segmento. Com as duas leituras, o inteiro continua a ver-se. E o `sh` (ja aberto no `main`).
   `sudo -u sg git push -o "a;b" --force origin <P>`, `env -C /var/lock/flock git push -o "a;b" --force origin <P>`,
   `sudo -u sh git push -o "a;b" --force origin <P>`,
+  // PR 1b: o heredoc dado a um `script` SEM comando (abre uma shell que le o stdin; medido no macOS). Passavam no `main`.
+  `script -q /dev/null <<EOF\n${FORCE}\nEOF`, `script <<EOF\n${FORCE}\nEOF`, `cat <<EOF | script -q /dev/null\n${FORCE}\nEOF`,
+  `X=1 /usr/bin/script -q <<EOF\n${FORCE}\nEOF`,
+  // A jusante, com redireccoes e mais comandos na linha (o 2.o leitor: liam-se como argumentos, e o `script` tinha "comando").
+  `cat <<EOF | script -q /dev/null 2>/dev/null\n${FORCE}\nEOF`, `cat <<EOF | script -q /dev/null 2> /tmp/e\n${FORCE}\nEOF`,
+  `cat <<EOF | script -q /dev/null | tee log\n${FORCE}\nEOF`, `cat <<EOF | script -q /dev/null; echo ok\n${FORCE}\nEOF`,
 ];
+/** PR 1b, CONTROLOS no ramo do `script` (num branch de feature, com o force-push no corpo): o `script` COM comando, e o nome
+ *  como argumento, nao abrem shell nenhuma — o corpo e texto. Pelo nome numa lista, negavam (a auditoria da Fase 0). */
+const DEIXA_FEATURE = [`script -q /tmp/log cat <<EOF\n${FORCE}\nEOF`, `cat docs/script <<EOF\n${FORCE}\nEOF`, `npm run script <<EOF\n${FORCE}\nEOF`,
+  `script -p /tmp/log <<EOF\n${FORCE}\nEOF`];
 
 /** Num branch PROTEGIDO, DEIXA: um verbo seguro atras deles, e uma cabeca opaca sem git. Hoje ja deixam — tem de continuar. */
 const DEIXA_PROTEGIDO = [
@@ -76,12 +87,12 @@ const DEIXA_PROTEGIDO = [
   "echo sg wheel -c git commit", 'grep -r "flock /tmp/l git commit" docs',
 ];
 
-/** CONTORNOS ABERTOS (o limite da Fase 0, e dois do 2.o leitor): ja passavam no `main`. **A ficar VERMELHO e BOA NOTICIA**:
+/** CONTORNOS ABERTOS (o limite da Fase 0, e um do 2.o leitor): ja passavam no `main`. **A ficar VERMELHO e BOA NOTICIA**:
  *  alguem os fechou. O nome entre aspas antes de um heredoc e herdado do `su` (le-lo sem aspas reabria o falso positivo do
- *  #600, o `gh pr create --title "... su -c ..." <<EOF`); o `script` no stdin varreria o corpo de qualquer `... script <<EOF`
- *  (a classe do `cat docs/sh`), e mede-se no PR 1b. */
+ *  #600, o `gh pr create --title "... su -c ..." <<EOF`). O `script` sem comando fechou no PR 1b, so na cabeca do comando:
+ *  atras de um wrapper (`sudo script <<EOF`) fica aberto. */
 const CONTORNOS_ABERTOS = ["/usr/bin/$X -c 'git commit -m x'", "$GIT commit -m x"];
-const CONTORNOS_ABERTOS_FEATURE = [`"sg" staff <<EOF\n${FORCE}\nEOF`, `script -q /dev/null <<EOF\n${FORCE}\nEOF`];
+const CONTORNOS_ABERTOS_FEATURE = [`"sg" staff <<EOF\n${FORCE}\nEOF`, `sudo script -q /dev/null <<EOF\n${FORCE}\nEOF`];
 
 export function registar({ test, corre, repo, eq, SALTA }) {
   const p = PROTEGIDOS_LISTA[0];
@@ -99,6 +110,7 @@ export function registar({ test, corre, repo, eq, SALTA }) {
   for (const c of NEGA_PROTEGIDO) test(`sg/flock/$X: \`${curto(c)}\` num branch protegido NEGA (#607)`, () => decide(c, "deny"));
   for (const c of FORCES) test(`sg/flock/$X: \`${curto(c)}\` num branch de feature NEGA (#607)`, () => decide(c, "deny", "feature/x"));
   for (const c of DEIXA_PROTEGIDO) test(`sg/flock/$X: CONTROLO — \`${c}\` num branch protegido DEIXA (#607)`, () => decide(c, "allow"));
+  for (const c of DEIXA_FEATURE) test(`sg/flock/$X: CONTROLO — \`${curto(c)}\` num branch de feature DEIXA (#607)`, () => decide(c, "allow", "feature/x"));
   test("sg/flock/$X: CONTROLO — `sg wheel -c 'git commit'` num branch de feature DEIXA (#607)", () => decide("sg wheel -c 'git commit -m x'", "allow", "feature/x"));
   for (const c of CONTORNOS_ABERTOS) test(`sg/flock/$X: CONTORNO ABERTO — \`${c}\` num branch protegido DEIXA (#607)`, () => decide(c, "allow"));
   for (const c of CONTORNOS_ABERTOS_FEATURE) test(`sg/flock/$X: CONTORNO ABERTO — \`${curto(c)}\` num branch de feature DEIXA (#607)`, () => decide(c, "allow", "feature/x"));

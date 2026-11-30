@@ -23,8 +23,9 @@
  * O QUE CONTINUA A FALHAR ABERTO, e nao vale a pena esconder: para chegar ao verbo e preciso
  * primeiro reconhecer que o segmento e uma invocacao do `git`, e isso depende da lista
  * `WRAPPERS` (`lib/invocacoes-git.mjs`), que **e** uma blocklist. Passam `/usr/bin/$X -c "git commit"`, `$GIT commit`, um
- * heredoc dado a um nome entre aspas (`"sg" g <<EOF`, `"su" <<EOF`) ou a um `script` (o `sg`, o `flock`, o `script` com o
- * ficheiro, o `$SHELL -c` e o heredoc dado a um `sg`/`$SHELL` fecharam no #607) e
+ * heredoc dado a um nome entre aspas (`"sg" g <<EOF`, `"su" <<EOF`) ou a um `script` atras de um wrapper (`sudo script <<EOF`;
+ * o `sg`, o `flock`, o `script` com o ficheiro, o `$SHELL -c`, o heredoc dado a um `sg`/`$SHELL` e a um `script` sem
+ * comando fecharam no #607) e
  * `ssh host git commit` (o `GIT_PAGER=...` e o `-c core.pager=...` que executam fecharam no #253:
  * negam em branch protegido, salvo um paginador simples). Fechar isto exigiria negar qualquer `git` em qualquer posicao e recuperar depois os
  * `echo`/`grep` legitimos — mais falsos positivos do que valor, para um modelo de ameaca que
@@ -55,6 +56,7 @@ import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fr
 // O RECONHECIMENTO de uma invocacao do `git` (os segmentos, os wrappers, as flags globais ate ao verbo) vive a
 // parte desde o #580; aqui fica a DECISAO.
 import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
+import { corpoDe } from "./lib/shell-por-argumento.mjs";
 import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
 
 // Os branches protegidos sao do PROJETO (`.claude/hooks/protegidos.json`, #257); a leitura, o
@@ -328,7 +330,22 @@ try {
       // #607: uma cabeca que nao se le (`$SHELL <<EOF`, `cat <<EOF | $SHELL`) pode ser uma shell — o corpo varre-se. Nega a
       // mais, dito: `$EDITOR <<EOF` com uma linha de git perigosa no corpo.
       const opaca = (equals) => (aVista(equals).length === 0 && CABECA_VARIAVEL.test(quem)) || PIPE_PARA_VARIAVEL.test(restoDaLinha);
-      const pede = (equals) => (aVista(equals).length === 0 && (ehShell(quem, equals) || ehShell(preambulo, equals))) || ehShell(restoDaLinha, equals) || opaca(equals);
+      // O `script` SEM comando (`script <<EOF`, `script -q /dev/null <<EOF`, `cat <<EOF | script -q /dev/null`) abre uma
+      // shell que le o stdin (#607, PR 1b; medido no macOS). Pela FORMA (`corpoDe`), e nao pelo nome numa lista: o nome
+      // casava `script -q /tmp/log cat <<EOF` e `cat docs/script <<EOF` (a auditoria da Fase 0). So na cabeca do comando,
+      // depois das atribuicoes; atras de um wrapper (`sudo script <<EOF`) fica aberto, dito no cabecalho.
+      // As redireccoes saem (`| script -q /dev/null 2>/dev/null`: o 2.o leitor); o texto citado sai inteiro — um `'cat'` citado
+      // deixa de contar como comando, e o corpo varre-se (nega a mais, dito: `script -q /tmp/log 'cat' <<EOF`).
+      const scriptSemComando = (t) => {
+        // Um operador sozinho (`2> /tmp/e`) leva a palavra seguinte, que e o alvo dele e nao um argumento.
+        const toks = semAspas(t).split(/\s+/).filter(Boolean).filter((x, k, a) => !/^\d*[<>]/.test(x) && !/^\d*[<>]+&?$/.test(a[k - 1] ?? ""));
+        const i = toks.findIndex((x) => !/^\w+=/.test(x));
+        return i >= 0 && toks[i].split("/").pop() === "script" && corpoDe("script", toks.slice(i + 1).map((texto) => ({ texto }))).semComando;
+      };
+      // O 1.o comando a jusante do `<<` (`cat <<EOF | script -q /dev/null | tee log; echo ok`), sem o que vem a seguir.
+      const aJusante = (restoDaLinha.split(/\|&?/)[1] ?? "").split(/[;&]/)[0];
+      const pede = (equals) => (aVista(equals).length === 0 && (ehShell(quem, equals) || ehShell(preambulo, equals) || scriptSemComando(quem))) ||
+        ehShell(restoDaLinha, equals) || scriptSemComando(aJusante) || opaca(equals);
       if (pede(false) || (comEquals && pede(true))) {
         corposExecutaveis.push(corpo);
       }

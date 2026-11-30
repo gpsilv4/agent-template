@@ -13,7 +13,8 @@
  * O QUE ISTO NAO DECIDE: nada. Diz se um comando corre o stdin como codigo; o `fronteira.mjs` nega.
  */
 import { comandos } from "./comandos.mjs";
-import { CABECAS, ELEVA_CURTA_SRC, ELEVAM, NOMES_INTERPRETADOR, NOMES_SHELL, nomeDoComando, SU, SUDO_LOGIN_SRC, SUDO_SHELL_SRC } from "./fronteira-dados.mjs";
+import { CABECAS, ELEVA_CURTA_SRC, ELEVAM, NOMES_INTERPRETADOR, NOMES_SHELL, nomeDoComando, SHELL_POR_ARGUMENTO, SU, SUDO_LOGIN_SRC, SUDO_SHELL_SRC } from "./fronteira-dados.mjs";
+import { corpoDe } from "./shell-por-argumento.mjs";
 import { comAsDuas, EXECUTORES, expande, JANELA, MAX_PALAVRAS, nomeBase, posicoes, semChavetas, verboEm } from "./posicao.mjs";
 
 // --- Quem RECEBE codigo pelo stdin, por posicao (#566) --------------------------------------------------------
@@ -88,6 +89,13 @@ function valoresRecebem(vs) {
  *  depois do 1.o (um superconjunto: falha fechado), e nao uma vez por cada `su` (quadratico). */
 const suRecebe = (argv, primeiro, ultimo = primeiro) =>
   valoresDoC(argv, ultimo + 1) === null || valoresRecebem(valoresDoC(argv, primeiro + 1) ?? []);
+/** O `sg`/`flock`/`script`/`watch` em `argv[k]` corre o stdin (#607)? Sem comando, o `sg <grupo>` e o `script [ficheiro]`
+ *  abrem uma shell que o le; com codigo de shell (`flock /tmp/l -c 'true; bash'`), os comandos dele herdam-no, e julgam-se
+ *  como os valores do `su -c` (`valoresRecebem`, com o mesmo tecto). */
+const recebePorArgumento = (argv, k) => {
+  const c = corpoDe(nomeBase(argv[k]), argv.slice(k + 1));
+  return c.semComando || (c.comandos.length > 0 && valoresRecebem(c.comandos));
+};
 /** Uma flag (o `-` sozinho e o stdin, nao uma flag); numa SHELL tambem com `+` (`bash +x`: desliga uma opcao). */
 const ehFlag = (w, shell) => (w.texto.startsWith("-") ? w.texto !== "-" : shell && /^\+[A-Za-z]+$/.test(w.texto));
 /** Os argumentos de quem corre o stdin (`argv` desde `de`) dizem que o script E o stdin? So flags, ou o 1.o posicional
@@ -164,6 +172,8 @@ function recebeEm(argv, novo, valores, usadas = new Set()) {
   if (v >= argv.length) return argv.some((w, k) => ELEVAM.includes(nomeBase(w)) && ateCabeca(argv, k + 1).some(eleva));
   const base = nomeBase(argv[v]);
   if (SU.includes(base)) return suRecebe(argv, v);
+  // #607: `| sg staff`, `| script -q /dev/null`, `| flock /tmp/l -c 'true; bash'`. So acrescenta: sem isso, segue.
+  if (SHELL_POR_ARGUMENTO.includes(base) && recebePorArgumento(argv, v)) return true;
   // Uma palavra que EXPANDE no verbo (`| $SHELL /dev/stdin`, `| $PAGER`): nao se sabe quem e — le-se como uma shell.
   if (expande(argv[v])) return leStdin(argv, v + 1, true);
   const ps = posicoes(argv, v, false, novo);
@@ -177,7 +187,9 @@ function recebeEm(argv, novo, valores, usadas = new Set()) {
   if (EXECUTORES.has(base)) {
     const sus = argv.flatMap((w, k) => (k > v && SU.includes(nomeBase(w)) ? [k] : []));
     const corre = (sus.length > 0 && suRecebe(argv, sus[0], sus[sus.length - 1])) ||
-      argv.some((w, k) => k > v && ELEVAM.includes(nomeBase(w)) && ateCabeca(argv, k + 1).some(eleva));
+      argv.some((w, k) => k > v && ELEVAM.includes(nomeBase(w)) && ateCabeca(argv, k + 1).some(eleva)) ||
+      // #607: `| caffeinate sg staff`, `| flock /tmp/l script -q /dev/null`.
+      argv.some((w, k) => k > v && SHELL_POR_ARGUMENTO.includes(nomeBase(w)) && recebePorArgumento(argv, k));
     if (corre) return true;
   }
   // (b) Uma flag de cabeca que o `resto()` nao sabe que leva valor fez do VALOR o verbo (`| sudo --user eu bash`): tira-se
