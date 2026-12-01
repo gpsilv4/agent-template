@@ -246,11 +246,11 @@ export const PARES_DOS_HOOKS = [
   ...[[/ \|\| scriptSemComando\(quem\)\)/, ")"], [/ \|\| scriptSemComando\(aJusante\)/, ""]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   ...[[/if \(args\[k\]\?\.texto === .{4}\) k\+\+;/, ";"], // o `--` e o `-c` do `sg` (dois sitios)
-    [/if \(m\) o\.comandos\.push\(/, "if (false) o.comandos.push("], // o `-c` logo a seguir ao lock do `flock`
+    [/if \(m\) \{/, "if (false) {"], // o `-c` logo a seguir ao lock do `flock`
     [/!o\.letras\.includes\(.{3}\) && /, ""], [/o\.posicionais\.length <= 1/, "true"], // o `script -p` e o `script` com comando
     [/, opcoes\(args, .{8}, .{3}\)\]/, "]"], // as duas leituras do `-t` (`script -t -p`)
     [/if \(o\.letras\.includes\(.{3}\) \|\| /, "if ("], [/if \(cands\.length === 1 && cands\[0\]\.includes\(.{3}\)\) vistas \+= .{3};/, ";"], // `-x`/`--exec`
-    [/if \(l === .{3} && valor !== undefined\) comandos\.push\(valor\);/, ";"], [/if \(cands\.some\(\(a\) => a\.includes\(.{3}\)\) && valor !== undefined\) comandos\.push\(valor\);/, ";"],
+    [/if \(l === .{3} && valor !== undefined\) poe\(valor, k\);/, ";"], [/if \(cands\.some\(\(a\) => a\.includes\(.{3}\)\) && valor !== undefined\) poe\(valor, k\);/, ";"],
     [/cands\.some\(\(a\) => a\[0\] === .{3}\) \? args\[\+\+k\]\?\.texto : undefined/, "undefined"], [/if \(opt\.includes\(l\)\) break;/, ";"], // `--w 5`, `-dx`
     [/if \(t === .{4}\) \{/, "if (false) {"], [/if \(!t\.startsWith\(.{3}\) \|\| t === .{3}\) \{/, "if (false) {"], [/if \(!permuta\) break;/, ";"]]
     // o `--`, os posicionais, e o `script` que le opcoes depois deles
