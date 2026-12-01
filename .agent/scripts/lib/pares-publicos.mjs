@@ -60,4 +60,51 @@ export const PARES_DOS_TEXTOS_PUBLICOS = [
     sinal: /(?<![\w.$])(?<!function\s)achado\(/,
     neutro: "(() => {})(",
   },
+  // #607 PR 2: os textos publicos leem o CORPO de um wrapper opaco. Aqui, e nao no `pares-hooks.mjs` (que esta a 495 linhas
+  // do Guard 17): e o que chega a um texto publico. O vermelho esta no `tests-textos-publicos-corpos.mjs` (no `test-hooks`).
+  // As opcoes da shell (`--`, as longas e as letras com valor, o `-c`/`-s`, o `/dev/stdin`, o `--command`/`-C` do fish):
+  ...[[/if \(t === .{4} \|\| t === .{3}\) \{ k\+\+; break; \}/, "if (false) { k++; break; }"], [/if \(longa === .{9}\) \[c, corpo\] = /, "if (false) [c, corpo] = "],
+    [/else if \(fish && longa === .{14}\) outros\.push\(/, "else if (false) outros.push("], [/else if \(SHELL_LONGAS_COM_VALOR\.has\(longa\) && igual < 0\) k\+\+;/, ";"],
+    [/if \(fish && t\[0\] === .{3} && t\.includes\(.{3}\)\) \{/, "if (false) {"], [/if \(t\[0\] === .{3} && t\.includes\(.{3}\)\) [cs] = true;/, ";"],
+    [/if \(SHELL_LETRAS_COM_VALOR\.test\(t\.slice\(1\)\)\) k\+\+;/, ";"], [/ \|\| STDIN\.test\(primeiro\.texto\)/, ""],
+    // O `sudo`/`doas` que abrem uma shell, e as opcoes deles com valor:
+    [/if \(ELEVA_SHELL\.test\(t\)\) /, "if (false) "], [/if \(!t\.includes\(.{3}\) && longa\.length > 0 && SUDO_LONGAS_COM_VALOR/, "if (false && SUDO_LONGAS_COM_VALOR"],
+    [/if \(t\[i\] === .{3} \|\| t\[i\] === .{3}\) \[shell, login\]/, "if (false) [shell, login]"], [/if \(comValor\.includes\(t\[i\]\)\) \{/, "if (false) {"],
+    [/return \{ shell, login, comando: true \};/, "return { shell, login, comando: false };"],
+    [/if \(e\.shell && !e\.comando && \(verbo < 0 \|\| k < verbo\)\) \{/, "if (false) {"], [/^ {8}emPos\.add\(k\);$/, ""],
+    // O `env -S` (por prefixo, depois de opcoes com valor, colado):
+    [/if \(.{14}\.startsWith\(longa\)\) return/, "if (false) return"], [/if \(igual < 0 && \(.{7}\.startsWith\(longa\) \|\| .{7}\.startsWith\(longa\)\)\) k\+\+;/, ";"],
+    [/if \(t\[i\] === .{3}\) return i \+ 1/, "if (false) return i + 1"], [/if \(ENV_COM_VALOR\.includes\(t\[i\]\)\) \{/, "if (false) {"],
+    // O stdin (so numa posicao de comando; o herdado do wrapper), o resto do argv, e cada wrapper:
+    [/if \(!emPos\.has\(k\) \|\| !stdin\) return;/, "if (!stdin) return;"], [/ \?\? fora;/, ";"],
+    [/else if \(stdin\.aqui\) out\.push\(/, "else if (false) out.push("], [/else if \(stdin\.pipeDe\) out\.push\(/, "else if (false) out.push("],
+    [/if \(s\.corpo\) daPalavra\(/, "if (false) daPalavra("], [/for \(const w of s\.outros\) daPalavra\(/, "for (const w of []) daPalavra("],
+    [/if \(!s\.corpo && s\.stdin && !variavel\) doStdin\(/, "if (!s.corpo && s.stdin) doStdin("],
+    [/if \(restoLido \|\| !palavras\.length\) return false;/, "if (!palavras.length) return false;"], [/return emPos\.has\(k\);/, "return false;"],
+    [/if \(resto\(k, .{6}, args\)\) break;/, "if (false) break;"], [/if \(restoLido\) continue;/, ";"],
+    [/c\.comandos\.forEach\(/, "[].forEach("], [/if \(c\.semComando\) doStdin\(/, "if (false) doStdin("],
+    [/if \(su && emPos\.has\(k\)\) out\.push\(/, "if (false) out.push("], [/\.\.\.\(c\.login \? \{ mudaPasta: true \} : \{\}\)/, ""]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/corpos-opacos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O `corpoDe` do PR 1b: o `su`/`runuser`, o login, e o `cru` de cada corpo (sem ele, `"... '$X'"` relia-se literal).
+  ...[[/^REGRAS\.runuser = REGRAS\.su;$/, ""], [/crus: \[cru\(args\[k\]\)\]/, "crus: [args[k].texto]"], [/crus\.push\(args\[k\]\?\.cru \?\? /, "crus.push("],
+    [/o\.crus\.push\(m\[1\] !== undefined \? cru\(args\[lock \+ 1\]\) : args\[lock \+ 2\] \? cru\(args\[lock \+ 2\]\) : .{2}\);/, "o.crus.push(o.comandos.at(-1));"],
+    [/crus: \[args\.slice\(de\)\.map\(cru\)\.join\(.{3}\)\]/, 'crus: [""]'], [/const crus = comandos\.map\(/, "const crus = comandos || [].map("],
+    [/const login = o\.letras\.includes\(.{3}\) \|\| /, "const login = "], [/ \|\| o\.posicionais\.some\(\(k\) => args\[k\]\.texto === .{3}\)/, ""],
+    // O `su eu -- -c 'x'` (os argumentos depois do utilizador vao para a shell), e o `runuser -u eu -- cmd` sem shell.
+    [/if \(pos\.length >= 3 && /, "if (false && "], [/\? 0 : 1\);/, "? 1 : 1);"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/shell-por-argumento.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O `textosDoComando`: a falha fechada (excecao, ilegivel, tecto, orcamento), a pasta, o que se junta, e o #396 nos dois sentidos.
+  ...[[/return naoLido\(.*\);/, "return;"], [/if \(b\.outroUtilizador\) out\.alvoExterno = true;/, ";"],
+    [/if \(cat && \(cat\.citado \|\| !temExpansao\(cat\.corpo, true\)\)\) \[corpo, legivel\] = \[cat\.corpo, true\];/, ";"],
+    [/if \(!legivel && b\.emPosicao && /, "if (false && "], [/corpo === null \|\| GH_OU_GIT_NO_TEXTO\.test\(b\.cru \?\? corpo\)/, "true"],
+    [/profundidade \+ 1 > MAX_ANINHADOS \|\| /, ""], [/ \|\| orcamento\.resta-- <= 0/, ""], [/^ {8}orcamento\.avisado = true;$/, ""],
+    [/const base = b\.mudaPasta \|\| /, "const base = "], [/out\.publica \|\|= r\.publica;/, ";"], [/out\.alvoExterno \|\|= r\.alvoExterno;/, ";"],
+    [/out\.interruptor \|\|= r\.interruptor;/, ";"], [/for \(const t of r\.textos\) out\.textos\.push\(/, "for (const t of []) out.textos.push("],
+    [/for \(const m of r\.porLer\) out\.porLer\.push\(/, "for (const m of []) out.porLer.push("],
+    [/aoEscrever: \(internas, baseInterna\) => internas\.forEach\(/, "aoEscrever: () => [].forEach("], [/ \|\| escritasDeFora\.some\(mesmo\)/, ""],
+    [/if \(escritas\.length\) aoEscrever\(escritas, cwd\);/, ";"], [/^ {4}pendentes\.push\(/, "    [].push("], [/for \(const p of pendentes\) lerCorpos\(p\);/, ";"],
+    // O stdin herdado (passado a recursao e lido pelo `corpos`), as escritas de fora pela ordem, e um corpo sem pasta.
+    [/stdinDeFora: stdinDe\(cmd\) \?\? stdinDeFora,/, "stdinDeFora: null,"], [/lista = corpos\(cmd, stdinDeFora\);/, "lista = corpos(cmd, null);"],
+    [/ \|\| correAntes\(e\.cmd, cmd\)\)\]/, ")]"], [/ \|\| \(profundidade > 0 && base === null\)/, ""]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/textos-publicos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
 ];

@@ -55,8 +55,18 @@
  * verbo das escritas e o valor (`eu`), que nao e um `LEITOR`, logo o `f` conta como escrito no mesmo comando e nega com
  * essa razao, mesmo limpo (no `main` passava SEM ser lido). E o `sudo -R`/`--chroot` (muda a raiz) nao se le.
  *
- * O QUE FICA DE FORA, dito: uma invocacao que nao e esta forma (`env -S "gh ..."` numa so palavra, um alias,
- * `sh -c '...'`, `curl` a API) — o hook e uma barreira contra o descuido, nao contra quem a queira contornar (`CLAUDE.md`).
+ * OS CORPOS OPACOS (#607, PR 2): o texto que um `sh -c`, `eval`, `su -c`, `sg`, `flock -c`, `script -c`, `watch`, `env -S`, um
+ * heredoc ou uma here-string a uma shell correm le-se como um comando, RECURSIVAMENTE (`corpos-opacos.mjs` diz que texto e).
+ * Falha fechado (`publica` e uma linha no `porLer`): um corpo ilegivel numa posicao de comando com um `gh`/`git` escrito nele
+ * (`sh -c "gh ... $X"`) ou que vem do stdin (`| sh`); mais de `MAX_ANINHADOS` niveis ou de `MAX_CORPOS` corpos; ou uma excecao
+ * a le-los. Um `eval "$(ssh-agent -s)"` sem `gh`/`git` no corpo deixa, como no `main` (o limite do filtro, #658). Um corpo
+ * herda o stdin do wrapper (`sh -c bash <<EOF`). Um `su` arma o externo (a conta `gh` de outro utilizador). O #396 vale nos
+ * dois sentidos: as escritas do corpo sobem para o comando (com o caminho resolvido), e o ficheiro que o corpo le conta
+ * como escrito se o comando o escreve antes dele (a ordem, o pipeline, o ciclo).
+ *
+ * O QUE FICA DE FORA, dito: uma invocacao que nao e esta forma (um alias, `ssh`, `source`, um script num ficheiro, `curl` a
+ * API; a lista no `corpos-opacos.mjs`), e um `gh`/`git` que so a shell junta (`g''h`, #658) — o hook so analisa um comando
+ * com `gh`/`git` a vista. O hook e uma barreira contra o descuido, nao contra quem a queira contornar (`CLAUDE.md`).
  * E o texto que o `gh` le de um editor (`gh pr create` sem `--body`): esse nao esta no comando. Do interruptor (#397),
  * so o `git config` que NOMEIA a chave: `git config --list`/`-l`/`--get-regexp` (que a mostram), o `--rename-section`,
  * e uma escrita do `.git/config` pela shell ou pelo `Edit` ficam de fora.
@@ -66,6 +76,7 @@ import { comandos } from "./comandos.mjs";
 import { GIT_GLOBAIS_COM_VALOR, nomeDoComando } from "./fronteira-dados.mjs";
 // A CABECA de cada comando e o que muda o `node` vivem a parte desde o #580; aqui fica a extracao dos textos.
 import { cabeca, defineGhRepo, mudaAPasta, mudaONode, temExpansao } from "./cabeca-comando.mjs";
+import { corposOpacos, MAX_ANINHADOS, MAX_CORPOS, stdinDe } from "./corpos-opacos.mjs";
 
 /** As flags de texto e de ficheiro (`-`, ou um caminho) dos subcomandos que publicam, POR GRUPO: a mesma letra muda
  *  de sentido (o `-d` e o `--draft` do `gh pr create`, o `-m` o `--merge` do `gh pr merge`, o `--comment` do `gh pr
@@ -117,6 +128,8 @@ const CICLO = new Set(["for", "while", "until", "select"]);
 /** O nome base de uma palavra (`/usr/bin/gh` e `gh`), e os dois que publicam (#565). */
 const nomeBase = (t) => t.replace(/^.*\//, "");
 const GH_OU_GIT = /^(?:gh|git)$/;
+/** Um `gh`/`git` escrito num texto (o filtro de entrada do hook, `guard-textos-publicos.mjs`): o ilegivel so nega com ele. */
+const GH_OU_GIT_NO_TEXTO = /\b(?:gh|git)\b/;
 
 /**
  * Os pares `[flag, palavra-do-valor]` de `ws` (desde `ini`) para as flags de `nomes`, e os indices que eles e os
@@ -163,9 +176,12 @@ function corpoDeCat(cru) {
  * (`interruptor`: um `git config` da chave do interruptor por repo, que o hook nega sempre, #397). `publica` e
  * verdade se ha UM subcomando destes com uma flag de texto (sem isso o hook nem le a lista).
  * @param {string} texto  o comando
- * @param {{ cwd: string, home?: string, ler: (caminho: string) => string }} ctx
+ * @param {{ cwd: string|null, home?: string, ler: (caminho: string) => string }} ctx — e, so na recursao dos corpos opacos
+ *   (#607 PR 2): a `profundidade`, as `escritasDeFora` (as do comando de fora que correm antes do wrapper), o `aoEscrever`
+ *   (as escritas do corpo, e a pasta dele), o `stdinDeFora` (o stdin do wrapper, que o corpo herda) e o `orcamento`; o
+ *   `corpos` e o UNICO ponto de injecao, para o teste da falha fechada
  */
-export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real = (p) => p }) {
+export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real = (p) => p, profundidade = 0, escritasDeFora = [], aoEscrever = () => {}, stdinDeFora = null, corpos = corposOpacos, orcamento = { resta: MAX_CORPOS } }) {
   const cmds = comandos(texto);
   const out = { publica: false, alvoExterno: false, interruptor: false, textos: [], porLer: [] };
   let dir = cwd;
@@ -209,7 +225,8 @@ export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real
       const p = caminho(t, base);
       const destino = k === args.length - 1 || /^(?:-t|--target-directory)$/.test(args[k - 1]?.texto ?? "") || igual?.[0] === "--target-directory=";
       // Um interior depois de um `cd` nao sabe a pasta: conta como escrita de tudo, como uma redireccao que nao se resolve.
-      if (p !== null || cmd.dentro) escritas.push({ p, pasta: (COPIAM.has(nome) || COPIAM.has(nomeEq)) && destino, cmd });
+      // #607 PR 2: num corpo opaco sem pasta (`su -`, `env -C`), tambem: senao a escrita perdia-se ao subir.
+      if (p !== null || cmd.dentro || (profundidade > 0 && base === null)) escritas.push({ p, pasta: (COPIAM.has(nome) || COPIAM.has(nomeEq)) && destino, cmd });
     });
     // #511: o script do template que so LE (`LEITORES_POR_SCRIPT`), e so quando e de facto ELE que corre: o interpretador
     // pelo nome (nao um `./node`), sem atribuicoes antes (um `NODE_OPTIONS=--import` corre outro codigo), e com a pasta
@@ -259,6 +276,64 @@ export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real
     return out.porLer.push(`${origem}: o valor tem uma expansao que so a shell resolve`);
   };
 
+  /** Os comandos cujos corpos opacos se leem no fim (#607 PR 2), com a pasta em vigor em cada um. */
+  const pendentes = [];
+  /** O que nao se leu num corpo opaco (#607 PR 2): `publica` TAMBEM — so o `porLer` nao chegava, o hook sai antes dele. */
+  const naoLido = (motivo) => {
+    out.publica = true;
+    out.porLer.push(motivo);
+  };
+  /** Os corpos opacos de `cmd` (#607 PR 2), lidos como comandos com a pasta EM VIGOR nesse comando (`dirAqui`), e juntos a
+   *  este resultado. Corre depois do ciclo dos comandos: as escritas de fora ja estao todas, e filtram-se pelas regras do
+   *  `antes` (a ordem, o pipeline, o ciclo, um interior) — o 2.o leitor: so o prefixo perdia o ciclo e o pipeline. */
+  const lerCorpos = ({ cmd, dirAqui, mudouAqui }) => {
+    let lista;
+    try {
+      lista = corpos(cmd, stdinDeFora);
+    } catch {
+      return naoLido("um wrapper opaco: nao consegui ler o corpo dele");
+    }
+    const deFora = [...escritasDeFora, ...escritas.filter((e) => e.cmd === cmd || correAntes(e.cmd, cmd))];
+    for (const b of lista) {
+      if (b.outroUtilizador) out.alvoExterno = true;
+      let { texto: corpo, legivel } = b;
+      // A forma longa habitual (`bash -c "$(cat <<'EOF' ... EOF)"`) le-se como o valor de uma flag, e nao e ilegivel.
+      const cat = !legivel && b.cru ? corpoDeCat(b.cru) : null;
+      if (cat && (cat.citado || !temExpansao(cat.corpo, true))) [corpo, legivel] = [cat.corpo, true];
+      // So nega o ilegivel que pode publicar a vista: um `gh`/`git` escrito nele, ou um stdin que nao esta no comando. Um
+      // `eval "$(ssh-agent -s)" && git push` passava no `main` e continua (o 1.o leitor); um `$CMD` que so a shell resolve e
+      // o limite do filtro de entrada do hook (#658), como no comando de fora.
+      if (!legivel && b.emPosicao && (corpo === null || GH_OU_GIT_NO_TEXTO.test(b.cru ?? corpo)))
+        naoLido(`${b.origem}: o corpo de um wrapper opaco tem uma expansao, ou vem do stdin, e so a shell o resolve`);
+      if (corpo === null) continue;
+      if (profundidade + 1 > MAX_ANINHADOS || orcamento.resta-- <= 0) {
+        // Uma linha so por analise: 3000 `watch` davam 700 mil linhas no `porLer` antes do corte do resto do argv.
+        if (orcamento.avisado) out.publica = true;
+        else naoLido(`${b.origem}: wrappers opacos demais (mais de ${MAX_ANINHADOS} niveis, ou de ${MAX_CORPOS} corpos)`);
+        orcamento.avisado = true;
+        continue;
+      }
+      // Um interior depois de um `cd` nao sabe a pasta (a regra do `escreve`), nem um `su -` ou uma cabeca que a muda.
+      const base = b.mudaPasta || (cmd.dentro && mudouAqui) ? null : dirAqui;
+      try {
+        const r = textosDoComando(corpo, {
+          cwd: base, home, ler, raiz, real, corpos, orcamento, profundidade: profundidade + 1, escritasDeFora: deFora,
+          stdinDeFora: stdinDe(cmd) ?? stdinDeFora,
+          // As escritas do corpo sobem com o caminho resolvido; sem pasta, por resolver (o 1.o leitor: `p: null` negava
+          // todo o `bash -c 'npm run build' && git commit -F f`).
+          aoEscrever: (internas, baseInterna) => internas.forEach((e) => escritas.push({ p: baseInterna === null ? null : e.p, pasta: e.pasta, cmd })),
+        });
+        out.publica ||= r.publica;
+        out.alvoExterno ||= r.alvoExterno;
+        out.interruptor ||= r.interruptor;
+        for (const t of r.textos) out.textos.push({ origem: `${b.origem} › ${t.origem}`, texto: t.texto });
+        for (const m of r.porLer) out.porLer.push(`${b.origem} › ${m}`);
+      } catch {
+        naoLido(`${b.origem}: nao consegui ler o corpo`);
+      }
+    }
+  };
+
   // Um `GH_REPO=<repo>` em QUALQUER comando do texto (`export GH_REPO=x && gh ...`, um interior) muda o alvo dos `gh`
   // (#399). Sem ordem: um interior vem no fim da lista do lexer, e falhar fechado custa pouco.
   if (cmds.some((c) => defineGhRepo(c.argv))) out.alvoExterno = true;
@@ -272,6 +347,7 @@ export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real
     // nega mais (o `LEITORES` e a isencao desta passagem so podem deixar de acrescentar, nunca tirar as da 1.a).
     const { i: hEq } = cabeca(ws, true);
     if (hEq !== h && hEq >= 0) escreve(cmd, ws, hEq);
+    pendentes.push({ cmd, dirAqui: dir, mudouAqui: mudouDir });
     // #565: a pasta onde um `gh`/`git` na palavra `k` le os relativos. Uma cabeca que muda a pasta antes dela tira-lha
     // (um relativo vai para o `porLer`) e arma o externo; um `GH_REPO=` antes dela tambem (`sudo -u eu GH_REPO=o/r gh`).
     const baseDe = (k) => {
@@ -397,17 +473,23 @@ export function textosDoComando(texto, { cwd, home, ler, raiz = () => null, real
   // nega uma escrita por resolver DEPOIS da leitura, que o `mesmo` de baixo nao ve (a ordem). Essa ja nao mudou o que o
   // `node` correu: e um aviso a mais, de proposito (falhar fechado), e tem o seu caso.
   // A pasta na forma das escritas (a `base` do isento, que e a raiz), e nao a do `git`, que vem resolvida.
+  // #607 PR 2: os corpos opacos, ANTES dos isentos (um corpo que escreve tira a isencao) e depois de todas as escritas de
+  // fora — que contam pelas mesmas regras do `antes` dos `lidos` (a ordem, o pipeline, o ciclo, um interior).
+  const ordem = (c) => cmds.indexOf(dono(c));
+  const correAntes = (a, b) => a.dentro || emCiclo || ordem(a) < ordem(b) || pipeline.get(dono(a)) === pipeline.get(dono(b));
+  for (const p of pendentes) lerCorpos(p);
   for (const { contaArgs, protegidos } of isentos) {
     const toca = (e, d) => e.p === d || e.p.startsWith(d + sep) || (e.pasta && d.startsWith(e.p + sep));
     if (escritas.some((e) => e.p === null || protegidos.some((d) => toca(e, d)))) contaArgs();
   }
-  const ordem = (c) => cmds.indexOf(dono(c));
   for (const l of lidos) {
     const antes = (e) => e.cmd.dentro || emCiclo || ordem(e.cmd) < ordem(l.cmd) || pipeline.get(dono(e.cmd)) === pipeline.get(dono(l.cmd));
     // Numa PASTA de copia (`cp -r d /tmp`), tudo o que esta debaixo dela conta.
     const mesmo = (e) => e.p === null || e.p === l.p || (e.pasta && l.p.startsWith(e.p.endsWith(sep) ? e.p : e.p + sep));
-    if (escritas.some((e) => antes(e) && mesmo(e)))
+    // #607 PR 2: num corpo opaco, tambem o que o comando de fora escreveu antes do wrapper.
+    if (escritas.some((e) => antes(e) && mesmo(e)) || escritasDeFora.some(mesmo))
       out.porLer.push(`${l.origem}: o ficheiro e escrito neste mesmo comando, e o hook le-o ANTES de o comando correr — escrever o ficheiro numa chamada e publicar noutra`);
   }
+  if (escritas.length) aoEscrever(escritas, cwd);
   return out;
 }
