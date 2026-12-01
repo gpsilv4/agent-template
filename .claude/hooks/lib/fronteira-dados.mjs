@@ -365,7 +365,7 @@ export const RAZAO_OPACA =
  *  abrir, mas o rotulo nao separa esses ramos do que viu uma escrita — e na duvida a razao de
  *  escrita e a que nao aconselha a reescrever o comando. */
 const OPACAS = new Set([
-  "erro-ao-analisar", "citado-mas-executado", "execucao-adiada", "substituicoes-demais",
+  "erro-ao-analisar", "citado-mas-executado", "execucao-adiada", "substituicoes-demais", "chavetas-demais",
   "codigo-inline", "wrapper-opaco", "recebe-codigo",
 ]);
 
@@ -379,8 +379,11 @@ export function razaoDe(condicao, crase = false) {
   const [rotulo, verbo] = condicao.split(/:(.*)/s);
   const opaca = OPACAS.has(rotulo) || (rotulo === "verbo-nao-e-leitura" && PALAVRAS_DE_BLOCO.has(verbo));
   const inline = rotulo === "codigo-inline" || (rotulo === "citado-mas-executado" && verbo === "inline");
-  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "");
+  const chavetas = rotulo === "chavetas-demais" ? NOTA_CHAVETAS : ""; // nega sem a fronteira no comando: dizer porque (#656)
+  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas;
 }
+const NOTA_CHAVETAS = " Aqui foram as CHAVETAS: expandem para mais de 256 palavras numa palavra, 64 KB no comando, 32 niveis, " +
+  "ou ha uma aspa sem fecho. Citar as chavetas (`'{a,b}'`) ou partir o comando.";
 
 /** So quando o comando tem uma crase que o shell executa (#568): a crase com "so um caminho" deixou de ser isenta, e a
  *  mensagem com `` `.claude/hooks` `` entre aspas duplas nega. Dizer o que funciona poupa a tentativa seguinte. Aparece

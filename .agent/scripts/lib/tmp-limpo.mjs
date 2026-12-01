@@ -115,6 +115,8 @@ export const PREFIXOS_DE_TESTE = [
   // Do `tests-textos-publicos.mjs` dos hooks (#375b) e dos `tests-textos-publicos-*.mjs` (#580, #565): o cwd do payload,
   // a lista, e a copia do hook sem a lib.
   "textos-hook-test-",
+  // Do `tests-fronteira-chavetas.mjs` (#656): a caixa onde o bash corre as formas com chavetas, para provar que escrevem.
+  "chavetas-test-",
   // Do `tests-suites-em-paralelo.mjs` (#337): as suites falsas e o registo partilhado. A simulacao de
   // derivado disse-o primeiro, outra vez — ela corre todas as suites, e eu tinha corrido so as minhas.
   "paralelo-test-",
