@@ -296,8 +296,8 @@ export const semCorposDeHeredoc = (t, embrulha = (x) => x) =>
     ` <<HEREDOC ${linha}${esc || aspa ? "" : executados(corpo).map((x) => `\n(${embrulha(x)})`).join("")}`);
 
 // Sem `$`, `=`, chavetas nem crase no delimitador, e nunca um `<<<`: `$((1<<$n))` e `cat <<<$x`
-// nao sao heredocs, e lidos como tal engoliam as linhas seguintes (leitura do c4c0de7).
-const HEREDOC = /(?<!<)<<-?[\t ]*(\\?)(['"]?)([^\s'"<>;&|()$={}`]+)\2([^\n]*)\n([\s\S]*?)^[\t ]*\3[\t ]*$/gm;
+// nao sao heredocs, e lidos como tal engoliam as linhas seguintes (leitura do c4c0de7). O `chavetas.mjs` le-a daqui (#656).
+export const HEREDOC = /(?<!<)<<-?[\t ]*(\\?)(['"]?)([^\s'"<>;&|()$={}`]+)\2([^\n]*)\n([\s\S]*?)^[\t ]*\3[\t ]*$/gm;
 
 /** Ha uma crase que o shell EXECUTA (#568): fora de plicas, de `$'...'`, de um comentario e de um heredoc citado. So
  *  decide a MENSAGEM (a `NOTA_CRASE` do `razaoDe`), nunca o veredicto — um `<<'EOF'` com template literals nao a leva. */

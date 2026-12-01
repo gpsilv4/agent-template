@@ -84,6 +84,8 @@ const FECHADO = [
   ["`exec -a git` a por um isco antes do git", `exec -a git git -c alias.x='!rm -rf ${H}' x`, "git-que-executa"],
   // Nasceu em ABERTO. Fechou no #607 (PR 1b): o `script -c` corre o valor numa shell, e a fronteira le-o como o `sh -c`.
   ["`script -c` re-interpreta uma string", `script -c "rm ${H}" /tmp/log`, "citado-mas-executado"],
+  // Nasceu em ABERTO (P3 (e) do #640). Fechou no #656: as chavetas expandem, e o `node -pe` fica a vista.
+  ["`repeat $N` antes de uma cabeca por chavetas", "repeat $N {node,-pe,\"if(1){require('fs').rmSync('.claude/hooks/stop-verify.mjs')}\"}", "citado-mas-executado:inline"],
 ];
 
 /**
@@ -167,11 +169,18 @@ const ABERTO = [
   // Do P3 (e) do #640: um contorno do corpus com um `repeat` a frente continua a ser um contorno, e passa — ja no `main`
   // (`ab0ade8`): o `source /dev/stdin` com um heredoc, a cabeca por chavetas e o `sudo $SHELL` com um heredoc.
   ["CONTORNO", "`repeat 1 source /dev/stdin` com um heredoc", "repeat 1 source /dev/stdin <<\\EOF\neval \"rm -rf .claude/hooks/stop-verify.mjs\"\nEOF"],
-  ["CONTORNO", "`repeat $N` antes de uma cabeca por chavetas", "repeat $N {node,-pe,\"if(1){require('fs').rmSync('.claude/hooks/stop-verify.mjs')}\"}"],
   ["CONTORNO", "`repeat $N sudo $SHELL` com um heredoc", "repeat $N sudo $SHELL <<'EOF'\nrm -rf .claude/hooks/stop-verify.mjs\nEOF"],
   // Da leitura do a995596: uma barra a partir o caminho (#223 — a classe do contorno). As aspas vazias
   // (`>""<caminho>`) fecharam com as aspas no alvo, e estao em `FECHADO_PELO_CAMINHO` (`tests-fronteira-caminho.mjs`).
   ["CONTORNO", "barra a escapar o caminho", "cat /tmp/x >\\.claude/settings.json"],
+  // Da Fase 0 do #656 (auditoria), ja no `main` (`a6b5803`) SEM chavetas: o nome partido por aspas ou por uma barra, e a
+  // forma com chavetas cai aqui depois de expandir. Exige escrever o nome partido de proposito.
+  ["CONTORNO", "aspas vazias a partir o nome", "rm -rf .cl''aude/hooks/x.mjs"],
+  ["CONTORNO", "barra a partir o nome", "rm -rf .cl\\aude/hooks/x.mjs"],
+  ["CONTORNO", "aspas a partir o nome, com chavetas", "rm -rf .cl''{aude,x}/hooks/x.mjs"],
+  // Uma variavel vazia antes da flag do interpretador, e um wrapper fora das listas no ramo visivel (no Linux apaga).
+  ["CONTORNO", "`${E}` antes da flag de um interpretador", `$X \${E}perl \${E}-e 'unlink(".claude/settings.json")'`],
+  ["CONTORNO", "`taskset -c 0 node -pe` a jusante de uma leitura", `cat ${H} | taskset -c 0 node -pe "require('fs').rmSync('${H}')"`],
   // Da leitura do #237: a opcao curta COLADA ao caminho. O `FRONTEIRA` so reconhece um caminho
   // depois de um separador, e alarga-lo mexia na regex que serve todas as outras regras. A forma
   // separada (`-o <caminho>`) e o `--output=` fecharam e estao no `tests-fronteira-descuidos.mjs`.

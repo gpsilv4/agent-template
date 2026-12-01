@@ -7,6 +7,7 @@
  *
  * Nao tem sitios de recusa — e uma tabela. O formato de cada entrada esta no `pares.mjs`.
  */
+import { PARES_DAS_CHAVETAS } from "./pares-chavetas.mjs"; // os das chavetas (#656), no fim deste bloco
 export const PARES_DOS_HOOKS = [
   {
     // O sinal de um guard-hook e a negacao. Mutar `negar(` deixa o hook a permitir tudo em
@@ -492,4 +493,5 @@ export const PARES_DOS_HOOKS = [
     sinal,
     neutro,
   })),
+  ...PARES_DAS_CHAVETAS,
 ];

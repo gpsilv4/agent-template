@@ -281,6 +281,7 @@ not to* line, so every agent sees it.
     │   ├── derivado-docs.mjs   <- The bootstrap's docs steps the derived simulation replays (docs/README.md, docs/legal/)
     │   ├── pares.mjs           <- The mutation sweep's target/suite table (data, not logic)
     │   ├── pares-hooks.mjs     <- ...its entries for .claude/hooks/, joined in the same place
+    │   ├── pares-chavetas.mjs  <- ...and, at the end of that block, the boundary's brace expansion (#656)
     │   ├── pares-publicos.mjs  <- ...and for the commit-msg and the forbidden names (#375)
     │   ├── pares-simuladores.mjs <- ...and for the two simulators and their libs (#400)
     │   ├── pares-guards.mjs    <- ...and for the doc guards: check-doc-versions and guards/ (#495)
@@ -408,8 +409,9 @@ not to* line, so every agent sees it.
 │   │                                  block AFTER compaction dropped the imported rules
 │   ├── lib/                        <- What the hooks share: the frontier rule (`fronteira`,
 │   │                                  its text floor `fronteira-piso`, `caminhos`, the shell
-│   │                                  lexer `comandos`, the command position `posicao`, who
-│   │                                  runs stdin as code `recebe`, and their import-free leaf
+│   │                                  lexer `comandos`, brace expansion `chavetas`, the
+│   │                                  command position `posicao`, who runs stdin as code
+│   │                                  `recebe`, and their import-free leaf
 │   │                                  `fronteira-dados`), git verbs, the branch guard's git
 │   │                                  invocations (`invocacoes-git`), the guard's deadline
 │   │                                  (`resposta`), porcelain parsing, a subagent's scope

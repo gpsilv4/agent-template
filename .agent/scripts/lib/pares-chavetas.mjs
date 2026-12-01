@@ -1,0 +1,50 @@
+/**
+ * Os pares da varredura das CHAVETAS da fronteira (#656) — {{PROJECT_NAME}}
+ *
+ * O `lib/chavetas.mjs` e as ligacoes dele no `fronteira.mjs` e no `fronteira-dados.mjs`.
+ *
+ * A parte do `pares-hooks.mjs` porque ele estava a 495 linhas (o Guard 17); o `pares-hooks.mjs` junta-os no fim do bloco
+ * dele, logo continuam contiguos com os outros pares dos hooks. O vermelho de cada um esta no
+ * `tests-fronteira-chavetas.mjs` (no `test-hooks`).
+ *
+ * Nao tem sitios de recusa — e uma tabela. O formato de cada entrada esta no `pares.mjs`.
+ */
+export const PARES_DAS_CHAVETAS = [
+  // O expansor: as palavras como a shell (o escape, as aspas simples, o `$'...'`, as duplas e crases, o `$(`/`${` e as aspas
+  // la dentro), as sequencias (o colapso, o tecto, o zero a esquerda, o passo, as letras), os grupos (o fundo, as virgulas,
+  // a ordem, a deteccao da sequencia), o tecto por palavra e o retry, os interiores (o filtro, o `'` dentro de `"`, a
+  // aritmetica, o fundo, o `demais` de dentro), o tecto global, as vazias, os heredocs e os `corpos`.
+  // Cada string do alvo e `.{n}` (o comprimento com as aspas): a varredura le a linha com as strings em branco.
+  ...[[/if \(c === .{4}\) return Math\.min\(i \+ 2, s\.length\);/, ";"], [/if \(c === .{3}\) \{/, "if (false) {"],
+    [/if \(c === .{3} && s\[i \+ 1\] === .{3}\) \{/, "if (false) {"], [/if \(c === .{3} \|\| c === .{3}\) \{/, "if (false) {"],
+    [/if \(c === .{3} && \(s\[i \+ 1\] === .{3} \|\| s\[i \+ 1\] === .{3}\)\) \{/, "if (false) {"],
+    [/if \(d === .{4} \|\| d === .{3} \|\| d === .{3} \|\| d === .{3}\) \{/, "if (false) {"],
+    [/if \(colapsa\) return \[fmt\(a\)\];/, ";"], [/if \(Math\.abs\(b - a\) \/ passo \+ 1 > MAX_PALAVRAS\) throw DEMAIS;/, ";"],
+    [/\? Math\.max\(m\[1\]\.length, m\[2\]\.length\) : 0/, "? 0 : 0"], [/const passo = Math\.abs\(\+\(m\[3\] \?\? 1\)\) \|\| 1;/, "const passo = 1;"],
+    [/m = SEQ_LETRA\.exec\(d\);/, "m = null;"], [/if \(pilha\.length >= MAX_FUNDO\) throw DEMAIS;/, ";"],
+    [/else if \(w\[i\] === .{3} && pilha\.length\) /, "else if (false) "], [/grupos\.sort\(\(x, y\) => x\.ini - y\.ini\);/, ";"],
+    [/\/\^\[\\w\+-\]\+\\\.\\\.\[\\w\+-\]\+\(\?:\\\.\\\.\[\+-\]\?\\d\+\)\?\$\/\.test\(dentro\) \?/, "false ?"],
+    [/if \(out\.length > MAX_PALAVRAS\) throw DEMAIS;/, ";"],
+    [/if \(!w\.includes\(.{4}\) && !w\.includes\(.{3}\)\) return w;/, "return w;"], [/if \(!dq && \(/, "if (("],
+    [/if \(c === .{3}\) dq = !dq;/, ";"], [/ && w\[i \+ 2\] !== .{3}/, ""], [/if \(conta\.fundo >= MAX_FUNDO\) \{/, "if (false) {"],
+    [/st\.demais \|\|= r\.demais;/, ";"], [/ws = expandePalavra\(w, \{ bytes: 0 \}, true\);/, "throw e;"], [/^ {8}demais = true;$/, ""],
+    [/if \(conta\.total > MAX_BYTES\) return/, "if (false) return"], [/\.filter\(\(x\) => x !== ""\)/, ""],
+    [/texto\.replace\(HEREDOC, /, "texto.replace(/(?!)/g, "], [/if \(corpos\) \{/, "if (false) {"],
+    // Os leitores do PR: as aspas duplas saltam o `$(`/crase, o comentario, a aspa sem fecho, os 9 grupos, so o que expandiu
+    // conta para o tecto, o corpo de um heredoc sem aspas.
+    [/else if \(c === .{3} && \(d === .{3}/, "else if (false && (d === \"`\""], [/if \(s\[i\] === .{3}\) \{/, "if (false) {"],
+    [/if \(j > s\.length\) demais = true;/, ";"], [/if \(!pilha\.length && g\.virgulas\.length && \+\+disjuntos > 8\) throw DEMAIS;/, ";"],
+    [/if \(ws\.length > 1 \|\| ws\[0\] !== w\) conta\.total/, "conta.total"],
+    [/: executadosDoCorpo\(corpo, conta\);/, ": { out: corpo, demais: false };"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/chavetas.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // As ligacoes no `julga`: as duas leituras, o `demais`, a leitura expandida, e o portao do ramo citado (so na expandida,
+  // sem as aspas, com os corpos).
+  ...[[/if \(r \|\| !cru\.includes\(.{3}\)\) return r;/, "return r;"], [/if \(exp\.demais\) return nega\(.{17}\);/, ";"],
+    [/return julgaUm\(exp\.texto, ctx, dentroDoGit, true\);/, "return null;"], [/expandida && citadoExpande\(texto\)/, "false"],
+    [/expandeChavetas\(texto\.replace\(\/\[\\x27\\x22\\\\\]\/g, .{2}\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
+    [/e\.demais \|\| FRONTEIRA/, "FRONTEIRA"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O `chavetas-demais` nas OPACAS (a razao de nao conseguir ver), e a nota que diz que foram as chavetas.
+  ...[[/.{22}, .{17},$/, '"substituicoes-demais",'], [/\? NOTA_CHAVETAS : ""/, '? "" : ""']]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+];
