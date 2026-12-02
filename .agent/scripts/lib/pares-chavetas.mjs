@@ -44,6 +44,21 @@ export const PARES_DAS_CHAVETAS = [
     [/expandeChavetas\(texto\.replace\(\/\[\\x27\\x22\\\\\]\/g, .{2}\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
     [/e\.demais \|\| FRONTEIRA/, "FRONTEIRA"]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O guard dos branches (#662): o portao, a 2.a passagem do `separa` e os corpos dela, a uniao, o EQUALS nas leituras novas,
+  // o codigo citado (em todo o lado; so o que a expansao criou; a recursao), os tectos que negam, os directorios (os do
+  // citado tambem) e a mensagem sem repetidos. Sem par, equivalentes nos veredictos (so poupam trabalho): a memoria
+  // `lidos.has(t)` e o atalho `x === cmd` da 2.a passagem.
+  ...[[/const chavetas = cmd\.includes\(.{3}\);/, "const chavetas = false;"], [/: separa\(x\)\)\)\(exp\(cmd\)\)/, ": { texto, corposExecutaveis }))(exp(cmd))"],
+    [/E\.corposExecutaveis\.map\(exp\)\),$/, "E.corposExecutaveis),"], [/leitura\(false, E\.texto, /, "leitura(false, texto, "],
+    [/\.\.\.\(comEq\(E\.texto\) \? leitura\(true, E\.texto, E\.corposExecutaveis\.map\(exp\)\) : \[\]\),/, ""],
+    [/\.\.\.\(comEq\(t\) \? invocacoes\(t, \{ equals: true \}\) : \[\]\)/, ""],
+    [/\[cmd, E\.texto, \.\.\.corposExecutaveis, \.\.\.E\.corposExecutaveis\.map\(exp\)\]\.flatMap/, "[cmd].flatMap"],
+    [/\.flatMap\(\(t\) => doCitado\(t\)\)\];/, ".flatMap(() => [])];"], [/novas\(lerEq\(b\.texto\), lerEq\(x\)\)/, "lerEq(x)"],
+    [/, \.\.\.doCitado\(x, fundo \+ 1\)/, ""], [/if \(fundo > MAX_ANINHADOS\) \{/, "if (false) {"],
+    [/if \(\+\+corposLidos > MAX_CORPOS\) \{/, "if (false) {"], [/if \(demaisCitado\) negar\(/, "if (false) negar("],
+    [/citados\.push\(x\);/, ";"], [/, \.\.\.extra\]/, "]"], [/\.\.\.\(chavetas \? diretorios\(E\.texto, payload\?\.cwd\) : \[\]\),/, ""],
+    [/\.\.\.citados\.flatMap\(\(t\) => diretorios\(t, payload\?\.cwd\)\)/, ""], [/\[\.\.\.new Set\(perigosas\.map/, "[...(perigosas.map"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // O `chavetas-demais` nas OPACAS (a razao de nao conseguir ver), e a nota que diz que foram as chavetas.
   ...[[/.{22}, .{17},$/, '"substituicoes-demais",'], [/\? NOTA_CHAVETAS : ""/, '? "" : ""']]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
