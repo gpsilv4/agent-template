@@ -57,7 +57,7 @@ import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fr
 // parte desde o #580; aqui fica a DECISAO.
 import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
 import { corpoDe } from "./lib/shell-por-argumento.mjs";
-import { expandeChavetas } from "./lib/chavetas.mjs";
+import { expandeShell } from "./lib/chavetas.mjs";
 import { comandos } from "./lib/comandos.mjs";
 import { corposOpacos, MAX_ANINHADOS, MAX_CORPOS } from "./lib/corpos-opacos.mjs";
 import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
@@ -380,8 +380,13 @@ try {
   // as invocacoes que a EXPANSAO criou. Tirar as aspas a tudo (o 1.o prototipo) lia um `-m '...`{git,push,--force}`...'`
   // como um push, e um commit que citasse a forma negava em qualquer branch; e deixava as aspas dentro do citado.
   // (3) O EQUALS do zsh tambem nas leituras novas: `=git {push,--force}` so e um force-push expandido (o 1.o leitor do PR).
+  // (4) E os PARAMETROS (#664): `${G:-git} commit` e `${G:-git} push --force` passavam. As leituras do `expandeShell` (as
+  // chavetas e os `${...}`: a da palavra e a do `$PWD`/`$HOME`), uma por linha — o guard so pergunta "ha uma
+  // invocacao perigosa", logo junta-las so nega a mais. O `demais` nao se le aqui: a fronteira, acima, ja negou o mesmo
+  // comando (o mesmo `expandeShell`, e o portao dos corpos citados) — um `negar` aqui nunca decidia, e a varredura do PR
+  // mediu-o (o sitio nao ficava vermelho com nenhum teste; 12 formas medidas, a fronteira negou sempre antes).
   const chavetas = cmd.includes("{");
-  const exp = (t) => expandeChavetas(t).texto;
+  const exp = (t) => expandeShell(t).leituras.join("\n");
   // A 2.a passagem dos heredocs so quando a expansao MUDA o comando (uma `{` sem nada a expandir e o mesmo texto).
   const E = !chavetas ? null : ((x) => (x === cmd ? { texto, corposExecutaveis } : separa(x)))(exp(cmd));
   const comEq = (t) => comEquals || temEquals(t);
