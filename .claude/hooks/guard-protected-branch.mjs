@@ -57,6 +57,9 @@ import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fr
 // parte desde o #580; aqui fica a DECISAO.
 import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
 import { corpoDe } from "./lib/shell-por-argumento.mjs";
+import { expandeChavetas } from "./lib/chavetas.mjs";
+import { comandos } from "./lib/comandos.mjs";
+import { corposOpacos, MAX_ANINHADOS, MAX_CORPOS } from "./lib/corpos-opacos.mjs";
 import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
 
 // Os branches protegidos sao do PROJETO (`.claude/hooks/protegidos.json`, #257); a leitura, o
@@ -285,10 +288,11 @@ try {
   // SHELL (`bash -s <<EOF ... EOF`), o corpo sao COMANDOS que correm — e remove-lo apagava
   // a analise inteira. Dois bypasses medidos. O corpo desses e guardado e varrido como
   // segmento proprio, em vez de descartado.
-  const corposExecutaveis = [];
+  // Uma FUNCAO (#662): corre sobre o comando cru e, com uma `{`, sobre o das chavetas expandidas — so assim o receptor
+  // `{bash,-s} <<EOF` (ou `cat <<EOF | {bash,}`) se ve, e o corpo dele se varre.
   // O EQUALS do zsh (#567): a 2.a leitura so corre com uma palavra que comeca por `=` — sem ela, tudo como no `main`.
   const comEquals = temEquals(cmd);
-  const texto = cmd.replace(
+  const separa = (deste, corposExecutaveis = []) => ({ corposExecutaveis, texto: deste.replace(
     // `[\t ]`, nao `\s` (#224): o `\s` casa o `\n`, e um `<<TAG` sem terminador era quadratico.
     /^([^\n]*?)<<-?[\t ]*(['"]?)(\w+)\2([\s\S]*?)^[\t ]*\3[\t ]*$/gm,
     (_todo, preambulo, _q, _tag, corpo) => {
@@ -351,7 +355,8 @@ try {
       }
       return preambulo;
     }
-  );
+  ) });
+  const { texto, corposExecutaveis } = separa(cmd);
 
   // A fronteira nao se reescreve a si propria. A logica vive em `lib/fronteira.mjs`, que agora
   // diz QUAL das condicoes negou — reconstruir o comando depois nao chega (#101). E a razao
@@ -363,12 +368,61 @@ try {
   // As invocacoes das DUAS leituras, por UNIAO e sem repetidas (#567): todas as decisoes abaixo sao "existe uma invocacao
   // perigosa", logo juntar so nega mais. Sem `=` no comando nao se deduplica: a lista e a do `main`, byte a byte (com as
   // repetidas que ele tinha). Com `=`, a da leitura do `main` vem primeiro, e a do EQUALS so acrescenta as que faltam.
-  const leitura = (equals) => [...invocacoes(texto, { equals }), ...corposExecutaveis.flatMap((c) => invocacoes(c, { equals }))];
+  const leitura = (equals, t = texto, cs = corposExecutaveis) => [...invocacoes(t, { equals }), ...cs.flatMap((c) => invocacoes(c, { equals }))];
   const chave = (inv) => JSON.stringify([inv.seg, inv.verbo, inv.args]);
   // Fica a 1.a de cada chave (a do `main`): um `Map` guardava a posicao da 1.a e o valor da ULTIMA. Um falso positivo dito:
   // um `=x` noutro sitio liga a 2.a leitura, e o `"=git" commit` citado passa a ler-se como `git commit` — so nega a mais.
   const vistas = new Set();
-  const invs = !comEquals ? leitura(false) : [...leitura(false), ...leitura(true)].filter((inv) => !vistas.has(chave(inv)) && vistas.add(chave(inv)));
+  // AS CHAVETAS (#662), tambem por uniao: `{git,commit,-m,x}` e `git {push,--force}` passavam. So com uma `{` no comando;
+  // sem ela, a lista e a do `main`. (1) O passo dos heredocs sobre o comando expandido (o `expandeChavetas` do #656 deixa os
+  // corpos), e os corpos executaveis expandidos. (2) O codigo CITADO que um wrapper corre numa shell (`bash -c '{...}'`,
+  // `eval $'{...}'`): o corpo de cada um pelo `corposOpacos` do #607 (UM nivel de aspas), ate `MAX_ANINHADOS`, e de cada corpo so
+  // as invocacoes que a EXPANSAO criou. Tirar as aspas a tudo (o 1.o prototipo) lia um `-m '...`{git,push,--force}`...'`
+  // como um push, e um commit que citasse a forma negava em qualquer branch; e deixava as aspas dentro do citado.
+  // (3) O EQUALS do zsh tambem nas leituras novas: `=git {push,--force}` so e um force-push expandido (o 1.o leitor do PR).
+  const chavetas = cmd.includes("{");
+  const exp = (t) => expandeChavetas(t).texto;
+  // A 2.a passagem dos heredocs so quando a expansao MUDA o comando (uma `{` sem nada a expandir e o mesmo texto).
+  const E = !chavetas ? null : ((x) => (x === cmd ? { texto, corposExecutaveis } : separa(x)))(exp(cmd));
+  const comEq = (t) => comEquals || temEquals(t);
+  const lerEq = (t) => [...invocacoes(t), ...(comEq(t) ? invocacoes(t, { equals: true }) : [])];
+  const novas = (antes, depois) => ((k) => depois.filter((inv) => !k.has(chave(inv))))(new Set(antes.map(chave)));
+  // Os corpos citados, expandidos, ficam para o `diretorios` (um `-C {<repo>,}` dentro de `bash -c '...'`). A recursao e so no
+  // corpo expandido: a expansao nao toca no texto citado la dentro, e no cru achava os mesmos corpos.
+  // Cada texto le-se UMA vez, e os tectos do #607 (`MAX_ANINHADOS` niveis, `MAX_CORPOS` corpos) NEGAM ao passar: sem eles,
+  // `eval {1..200}'...'` em varios niveis multiplicava os corpos, e um hook que passa o prazo DEIXA (o 2.o leitor do PR).
+  const citados = [];
+  const lidos = new Set();
+  let corposLidos = 0;
+  let demaisCitado = false;
+  const doCitado = (t, fundo = 0) => {
+    if (!t.includes("{") || lidos.has(t)) return [];
+    lidos.add(t);
+    if (fundo > MAX_ANINHADOS) {
+      demaisCitado = true;
+      return [];
+    }
+    return comandos(t).flatMap((c) => corposOpacos(c)
+      .filter((b) => b.legivel && b.texto?.includes("{"))
+      .flatMap((b) => {
+        if (++corposLidos > MAX_CORPOS) {
+          demaisCitado = true;
+          return [];
+        }
+        const x = exp(b.texto);
+        citados.push(x);
+        return [...novas(lerEq(b.texto), lerEq(x)), ...doCitado(x, fundo + 1)];
+      }));
+  };
+  // O citado procura-se em TODO o lado (o 1.o leitor): no comando cru e no expandido (o wrapper que so existe expandido,
+  // `{bash,-c} '{...}'`, `bash {-c,} '...'`) e nos corpos executaveis, crus e expandidos (`cat <<EOF | bash` com um
+  // `bash -c '{...}'` no corpo: para o `corposOpacos`, a shell a jusante do pipe nao e legivel).
+  const extra = !chavetas ? [] : [...leitura(false, E.texto, E.corposExecutaveis.map(exp)),
+    ...(comEq(E.texto) ? leitura(true, E.texto, E.corposExecutaveis.map(exp)) : []),
+    ...[cmd, E.texto, ...corposExecutaveis, ...E.corposExecutaveis.map(exp)].flatMap((t) => doCitado(t))];
+  if (demaisCitado) negar(`Codigo citado com chavetas aninhado em mais de ${MAX_ANINHADOS} niveis, ou com mais de ${MAX_CORPOS} corpos: demais para verificar. Partir o comando.`);
+  const invs = !comEquals && !chavetas ? leitura(false)
+    : [...leitura(false), ...(comEquals ? leitura(true) : []), ...extra].filter((inv) => !vistas.has(chave(inv)) && vistas.add(chave(inv)));
   if (!invs.length) process.exit(0); // nada de git em posicao de comando
 
   for (const inv of invs) {
@@ -391,12 +445,15 @@ try {
   const perigosas = invs.filter((inv) => !seguro(inv) || executa(inv));
   if (!perigosas.length) process.exit(0);
 
-  const dirs = diretorios(texto, payload?.cwd);
+  // E os directorios do `cd` da leitura expandida (`cd {<repo>,} && git commit`), por uniao (#662).
+  const dirs = [...new Set([...diretorios(texto, payload?.cwd), ...(chavetas ? diretorios(E.texto, payload?.cwd) : []),
+    ...citados.flatMap((t) => diretorios(t, payload?.cwd))])];
   if (dirs.length > MAX_DIRETORIOS) negar(`O comando muda para mais de ${MAX_DIRETORIOS} directorios: demasiados para verificar o branch de cada um. Partir o comando.`);
   for (const dir of dirs) {
     const br = branchDe(dir);
     if (ehProtegido(br)) {
-      const v = perigosas.map((p) => `${p.verbo ?? "(nao identificado)"}${seguro(p) ? " (com uma opcao que faz o git executar)" : ""}`).join(", ");
+      // Sem repetidos (#662): a leitura crua e a expandida dao a mesma invocacao com segmentos diferentes (`git commit, commit`).
+      const v = [...new Set(perigosas.map((p) => `${p.verbo ?? "(nao identificado)"}${seguro(p) ? " (com uma opcao que faz o git executar)" : ""}`))].join(", ");
       negar(
         // A saida de MUDAR faltava, e custou: quem corria `git checkout main` era mandado CRIAR.
         `\`${br}\` e um branch protegido (${dir}) e \`git ${v}\` nao esta nos verbos seguros. ` +
