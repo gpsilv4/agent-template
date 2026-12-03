@@ -39,10 +39,11 @@ export const PARES_DAS_CHAVETAS = [
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/chavetas.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // As ligacoes no `julga`: as duas leituras, o `demais`, a leitura expandida, e o portao do ramo citado (so na expandida,
   // sem as aspas, com os corpos).
-  ...[[/if \(r \|\| !cru\.includes\(.{3}\)\) return r;/, "return r;"], [/if \(exp\.demais\) return nega\(.{17}\);/, ";"],
-    [/return julgaUm\(exp\.texto, ctx, dentroDoGit, true\);/, "return null;"], [/expandida && citadoExpande\(texto\)/, "false"],
+  // (Desde o #664 a leitura expandida e a do `expandeShell`: o `demais` e o ciclo das leituras tem os pares mais abaixo.)
+  ...[[/if \(r \|\| !cru\.includes\(.{3}\)\) return r;/, "return r;"],
+    [/const r2 = julgaUm\(t, ctx, dentroDoGit, true\);/, "const r2 = null;"], [/expandida && citadoExpande\(texto, ctx\)/, "false"],
     [/expandeChavetas\(texto\.replace\(\/\[\\x27\\x22\\\\\]\/g, .{2}\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
-    [/e\.demais \|\| FRONTEIRA/, "FRONTEIRA"]]
+    [/\(\(e\) => e\.demais \|\| /, "((e) => "]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // O guard dos branches (#662): o portao, a 2.a passagem do `separa` e os corpos dela, a uniao, o EQUALS nas leituras novas,
   // o codigo citado (em todo o lado; so o que a expansao criou; a recursao), os tectos que negam, os directorios (os do
@@ -59,6 +60,34 @@ export const PARES_DAS_CHAVETAS = [
     [/citados\.push\(x\);/, ";"], [/, \.\.\.extra\]/, "]"], [/\.\.\.\(chavetas \? diretorios\(E\.texto, payload\?\.cwd\) : \[\]\),/, ""],
     [/\.\.\.citados\.flatMap\(\(t\) => diretorios\(t, payload\?\.cwd\)\)/, ""], [/\[\.\.\.new Set\(perigosas\.map/, "[...(perigosas.map"]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // Os parametros (#664), no `chavetas.mjs`: o atalho, os heredocs (citados e sem aspas), as duas leituras, as chavetas da
+  // palavra (e o tecto delas), o fundo, o `\$` num texto literal, o comentario, as plicas, a descida pelas aspas duplas e
+  // pelo `$(...)`, cada operador, e a leitura do valor (e o `:+` nela).
+  ...[[/\|\| !ch\.texto\.includes\(.{4}\)\) return \{ leituras/, "|| true) return { leituras"],
+    [/const masc = ch\.texto\.replace\(HEREDOC, /, "const masc = ch.texto.replace(/(?!)/g, "], [/guardados\[\+i\]\.citado \? /, "true ? "],
+    [/\[.{9}, .{7}\]\.map\(le\)/, '["palavra"].map(le)'], [/const de = expandeChavetas\(t\);/, "const de = { texto: t, demais: false };"],
+    [/st\.demais \|\|= de\.demais;/, ";"], [/if \(literal && c === .{4} && s\[i \+ 1\] === .{3} && s\[i \+ 2\] === .{3}\) \{/, "if (false) {"],
+    [/if \(ch\.texto\.includes\(.{8}\)\) return \{ leituras: \[ch\.texto\], demais: true \};/, ";"],
+    [/if \(fundo > MAX_FUNDO\) \{/, "if (false) {"], [/const corpo = sub === 1 \? dentro\.replace\(.+\) : dentro;/, "const corpo = dentro;"],
+    [/\} else if \(!literal && c === .{3} && inicio\) \{/, "} else if (false) {"],
+    [/\} else if \(!literal && \(c === .{3} \|\| \(c === .{3} && s\[i \+ 1\] === .{3}\)\)\) \{/, "} else if (false) {"],
+    [/\} else if \(!literal && c === .{3}\) \{/, "} else if (false) {"],
+    [/\} else if \(\(c === .{3} && s\[i \+ 1\] === .{3} && s\[i \+ 2\] !== .{3}\) \|\| c === .{3}\) \{/, "} else if (false) {"],
+    [/\} else if \(c === .{3} && s\[i \+ 1\] === .{3}\) \{$/, "} else if (false) {"],
+    [/if \(modo === .{7} && !ind && !indice && CONHECIDOS\.has\(nome\)\) return/, "if (false) return"],
+    [/return mais \? w\(mais\[1\]\) : .{10};/, "return `$${nome}`;"], [/if \(op\) return w\(op\[1\]\);/, ";"],
+    [/if \(\/\^:\?\\\?\/\.test\(resto\)\) return .{2};/, ";"], [/if \(sub\) return w\(sub\[2\]\);/, ";"],
+    [/if \(\/\^:\\s\*-\?\\d\/\.test\(resto\)\) return .{2};/, ";"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/chavetas.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // ... no guard, o `exp` (sem ele, nem as chavetas nem os parametros); o `demais` nao se le no guard — a fronteira corre
+  // primeiro e nega o mesmo, e a varredura do PR mediu o `negar` dele como um sitio que nunca decidia ...
+  ...[[/const exp = \(t\) => expandeShell\(t\)\.leituras\.join\(.{4}\);/, "const exp = (t) => t;"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // ... e as ligacoes na fronteira (as duas leituras, o `demais`, o portao e a normalizacao nele).
+  ...[[/for \(const t of sh\.leituras\) \{/, "for (const t of sh.leituras.slice(0, 1)) {"], [/if \(sh\.demais\) return nega\(.{17}\);/, ";"],
+    [/p\.demais \|\| p\.leituras\.some\(\(t\) => FRONTEIRA\.test\(t\) \|\| FRONTEIRA\.test\(normalizaCaminhos\(t, ctx \?\? \{\}\)\)\)/, "p.demais"],
+    [/ \|\| FRONTEIRA\.test\(normalizaCaminhos\(t, ctx \?\? \{\}\)\)\)\)\(expandeShell/, "))(expandeShell"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // O `chavetas-demais` nas OPACAS (a razao de nao conseguir ver), e a nota que diz que foram as chavetas.
   ...[[/.{22}, .{17},$/, '"substituicoes-demais",'], [/\? NOTA_CHAVETAS : ""/, '? "" : ""']]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),

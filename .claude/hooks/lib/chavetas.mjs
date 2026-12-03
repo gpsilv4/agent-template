@@ -331,3 +331,130 @@ export function expandeChavetas(texto, { corpos = false } = {}) {
   const r = expandeTrecho(masc, conta);
   return { texto: r.out.replace(/\u0002(\d+)\u0002/g, (_, i) => guardados[+i]), demais: demais || r.demais };
 }
+
+/**
+ * As expansoes que a shell faz antes de correr um comando (#664): as chavetas, os PARAMETROS e as chavetas outra vez (o zsh
+ * expande as que a palavra de um parametro traz: `${X:-.cl{a,x}ude/...}`). Os parametros dao DUAS leituras, e quem chama
+ * julga cada uma (nega se qualquer negar):
+ *  - a da PALAVRA: `${N:-W}`, `${N-W}`, `${N:=W}`, `${N=W}`, `${N:+W}`, `${N+W}`, `${N/p/W}` e `${N//p/W}` dao `W`
+ *    (recursivo); `${N:?W}`, `${N:o}` e `${N:o:l}` dao vazio;
+ *  - a do VALOR: o `PWD` e o `HOME` dao o texto `$PWD`/`$HOME` em qualquer operador, salvo o `:+`/`+` (`W`) — e o que
+ *    fecha `"${PWD:?}/<f>"` (a forma que o ShellCheck recomenda) e `${PWD:-x}/<f>`. O TEXTO, e nao o valor (o 2.o leitor
+ *    do PR): o `normalizaCaminhos` resolve-o contra o directorio que segue o `cd` (`cd /tmp/x && … "${PWD}/<f>"` e fora),
+ *    e um valor com `'` ou milhares de `${PWD}` nao entram no texto.
+ * Os outros (`${N}`, `${N#p}`, `${N%p}`, `${#N}`, as flags e o aninhamento do zsh, a palavra vazia escolhida a mao) ficam
+ * como estao: sao CONTORNOS, registados no inventario, e o #668 decide uma politica para a classe. Uma leitura so da
+ * palavra deixava o `PWD`/`HOME`; e o texto tem de se ler como a shell — as plicas, as aspas duplas e o `$(...)` por
+ * descida (o `salta`), os comentarios, e os corpos de heredoc (os de etiqueta citada sao texto; nos sem aspas o `${...}`
+ * expande, as plicas sao texto, e o `\$` chega como `$`): a auditoria da Fase 0 mediu sete formas que o 1.o prototipo lia mal.
+ *
+ * @param {string} texto o comando cru
+ * @returns {{leituras: string[], demais: boolean}} as leituras distintas; `demais` com um tecto das chavetas, mais de
+ *   `MAX_FUNDO` parametros aninhados (5 000 `${X:-` a volta do caminho escondiam-no), ou um marcador ja no texto — quem
+ *   chama nega
+ */
+export function expandeShell(texto) {
+  const ch = expandeChavetas(texto);
+  if (ch.demais || !ch.texto.includes("${")) return { leituras: [ch.texto], demais: ch.demais };
+  // O marcador dos corpos ja no texto (um `\u0003<n>\u0003` escrito): o lugar dele nao existe, e no guard a excepcao
+  // caia no `catch`, que DEIXA (o 2.o leitor do PR). Falha fechado.
+  if (ch.texto.includes("\u0003")) return { leituras: [ch.texto], demais: true };
+  const st = { demais: false };
+  const guardados = [];
+  const masc = ch.texto.replace(HEREDOC, (m, esc, aspa) => {
+    const nl = m.indexOf("\n") + 1;
+    guardados.push({ corpo: m.slice(nl), citado: Boolean(esc || aspa) });
+    return `${m.slice(0, nl)}\u0003${guardados.length - 1}\u0003`;
+  });
+  const le = (modo) =>
+    trecho(masc, 0, st, modo, false).replace(/\u0003(\d+)\u0003/g, (_, i) =>
+      guardados[+i].citado ? guardados[+i].corpo : trecho(guardados[+i].corpo, 0, st, modo, true));
+  const leituras = [...new Set(["palavra", "valor"].map(le))].map((t) => {
+    const de = expandeChavetas(t);
+    st.demais ||= de.demais;
+    return de.texto;
+  });
+  return { leituras, demais: st.demais };
+}
+
+/** Os parametros que a leitura do valor da como `$NOME` (o `normalizaCaminhos` sabe resolve-los). */
+const CONHECIDOS = new Set(["PWD", "HOME"]);
+
+/** Um trecho de comando com os `${...}` trocados. `literal`: dentro de aspas duplas ou de um corpo sem aspas (as plicas
+ *  sao texto). Desce pelas aspas duplas e pelo `$(...)` com o `salta` (o compasso das aspas nunca se perde). */
+function trecho(s, fundo, st, modo, literal) {
+  if (!s.includes("${")) return s;
+  if (fundo > MAX_FUNDO) {
+    st.demais = true;
+    return s;
+  }
+  let out = "";
+  for (let i = 0; i < s.length; ) {
+    const c = s[i];
+    const inicio = i === 0 || /[\s;|&(]/.test(s[i - 1]);
+    // Num texto literal (um corpo sem aspas, aspas duplas), `\${` chega como `${` a quem o corre: `bash <<EOF` com
+    // `\${G:-git} commit` no corpo expande la dentro (sobre-aproximacao nas aspas duplas). So antes de `{`: antes de qualquer
+    // `$`, um `\$(...)` de uma mensagem passava a ser uma substituicao que a shell nao corre (o 2.o leitor do PR).
+    if (literal && c === "\\" && s[i + 1] === "$" && s[i + 2] === "{") {
+      i++;
+      continue;
+    }
+    if (c === "\\") {
+      out += s.slice(i, i + 2);
+      i += 2;
+    } else if (!literal && c === "#" && inicio) {
+      const fim = s.indexOf("\n", i);
+      out += s.slice(i, fim < 0 ? s.length : fim);
+      i = fim < 0 ? s.length : fim;
+    } else if (!literal && (c === "'" || (c === "$" && s[i + 1] === "'"))) {
+      const j = Math.min(salta(s, i), s.length);
+      out += s.slice(i, j);
+      i = j;
+    } else if (!literal && c === '"') {
+      const j = Math.min(salta(s, i), s.length);
+      const fecha = s[j - 1] === '"' && j - 1 > i;
+      out += `"${trecho(s.slice(i + 1, fecha ? j - 1 : j), fundo + 1, st, modo, true)}${fecha ? '"' : ""}`;
+      i = j;
+    } else if ((c === "$" && s[i + 1] === "(" && s[i + 2] !== "(") || c === "`") {
+      const j = Math.min(salta(s, i), s.length);
+      const sub = c === "`" ? 1 : 2;
+      const fecha = s[j - 1] === (sub === 2 ? ")" : "`") && j - 1 >= i + sub;
+      // Dentro de crases, o `\$` chega como `$` a shell (o 1.o leitor do PR): `` `rm -rf \${X:-<f>}` `` expande la dentro.
+      const dentro = s.slice(i + sub, fecha ? j - 1 : j);
+      const corpo = sub === 1 ? dentro.replace(/\\\$\{/g, "${") : dentro;
+      out += s.slice(i, i + sub) + trecho(corpo, fundo + 1, st, modo, false) + (fecha ? s[j - 1] : "");
+      i = j;
+    } else if (c === "$" && s[i + 1] === "{") {
+      const j = salta(s, i);
+      if (j > s.length || s[j - 1] !== "}") {
+        out += s.slice(i, Math.min(j, s.length));
+        i = Math.min(j, s.length);
+      } else {
+        out += palavraDe(s.slice(i + 2, j - 1), s.slice(i, j), fundo, st, modo);
+        i = j;
+      }
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** O que um `${...}` da numa leitura. O nome aceita o `!` (indireccao), um indice (`[0]`, `[@]`), os prefixos `=`/`^`/`~` e
+ *  o nome vazio (o `${:-W}` do zsh). As flags do zsh (`${(L)X...}`) e o aninhamento (`${${...}}`) ficam: contornos (#668). */
+function palavraDe(dentro, original, fundo, st, modo) {
+  const m = /^([=^~]*)(!?)([A-Za-z_]\w*|\d+|[@*?$!-])?(\[[^\]]*\])?([\s\S]*)$/.exec(dentro);
+  if (!m) return original;
+  const [, , ind, nome = "", indice, resto] = m;
+  const w = (x) => trecho(x, fundo + 1, st, modo, false);
+  const mais = /^:?\+([\s\S]*)$/.exec(resto);
+  if (modo === "valor" && !ind && !indice && CONHECIDOS.has(nome)) return mais ? w(mais[1]) : `$${nome}`;
+  const op = /^:?[-=+]([\s\S]*)$/.exec(resto);
+  if (op) return w(op[1]);
+  if (/^:?\?/.test(resto)) return "";
+  const sub = /^\/\/?((?:\\.|[^/\\])*)\/([\s\S]*)$/.exec(resto);
+  if (sub) return w(sub[2]);
+  if (/^:\s*-?\d/.test(resto)) return "";
+  return original;
+}

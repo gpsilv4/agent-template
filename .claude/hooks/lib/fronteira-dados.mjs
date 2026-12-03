@@ -382,8 +382,8 @@ export function razaoDe(condicao, crase = false) {
   const chavetas = rotulo === "chavetas-demais" ? NOTA_CHAVETAS : ""; // nega sem a fronteira no comando: dizer porque (#656)
   return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas;
 }
-const NOTA_CHAVETAS = " Aqui foram as CHAVETAS: expandem para mais de 256 palavras numa palavra, 64 KB no comando, 32 niveis, " +
-  "ou ha uma aspa sem fecho. Citar as chavetas (`'{a,b}'`) ou partir o comando.";
+const NOTA_CHAVETAS = " Aqui foram as CHAVETAS ou os PARAMETROS: mais de 256 palavras numa palavra, 64 KB no comando, 32 niveis " +
+  "(tambem de `${...}` aninhados), ou uma aspa sem fecho. Citar as chavetas (`'{a,b}'`) ou partir o comando.";
 
 /** So quando o comando tem uma crase que o shell executa (#568): a crase com "so um caminho" deixou de ser isenta, e a
  *  mensagem com `` `.claude/hooks` `` entre aspas duplas nega. Dizer o que funciona poupa a tentativa seguinte. Aparece

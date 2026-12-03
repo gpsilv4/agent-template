@@ -39,7 +39,7 @@ export { contextoFronteira, executaCrase } from "./caminhos.mjs";
 // (#580), e FICA: num `/upgrade` parcial a `lib/` chega antes dos hooks, e o guard dos branches ANTIGO rebentava no import.
 import { escritaDoBloco, FRONTEIRA, NOMEIA, PALAVRAS_DE_BLOCO, resto } from "./fronteira-dados.mjs";
 import { comandos } from "./comandos.mjs";
-import { expandeChavetas } from "./chavetas.mjs";
+import { expandeChavetas, expandeShell } from "./chavetas.mjs";
 import { aJusante, inlineDe } from "./posicao.mjs";
 import { recebeDe } from "./recebe.mjs";
 import { valoresQueExecutam } from "./verbos-git.mjs";
@@ -136,18 +136,27 @@ const MAX_EXECUTADOS = 16;
 /** AS DUAS LEITURAS das chavetas (#656): o texto tal como foi escrito (a do `main`) e o das chavetas expandidas, como a
  *  shell as expande antes de tudo. Nega se qualquer negar, e o rotulo da crua primeiro. So a expandida dava 2 nega->deixa
  *  no corpus gravado: `cat <f> | {taskset,-c,0} node -pe ...` so negava porque a palavra por partir e comando-variavel.
- *  Um `demais` nega sempre: com o nome partido (`.cl{aude,}{,{1..300}}`) nao ha nome nenhum a ver. */
+ *  Um `demais` nega sempre: com o nome partido (`.cl{aude,}{,{1..300}}`) nao ha nome nenhum a ver.
+ *  E os PARAMETROS (#664): a leitura expandida e a do `expandeShell` — as chavetas e os `${...}`, em duas leituras (a da
+ *  palavra e a do valor do `PWD`/`HOME`), cada uma julgada. `rm -rf ${X:-<f>}` e `"${PWD:?}/<f>"` passavam. */
 function julga(cru, ctx, dentroDoGit = false) {
   const r = julgaUm(cru, ctx, dentroDoGit, false);
   if (r || !cru.includes("{")) return r;
-  const exp = expandeChavetas(cru);
-  if (exp.demais) return nega("chavetas-demais");
-  return julgaUm(exp.texto, ctx, dentroDoGit, true);
+  const sh = expandeShell(cru);
+  if (sh.demais) return nega("chavetas-demais");
+  for (const t of sh.leituras) {
+    const r2 = julgaUm(t, ctx, dentroDoGit, true);
+    if (r2) return r2;
+  }
+  return null;
 }
 
-/** O codigo citado, sem aspas e barras e com os corpos de heredoc, nomeia a fronteira depois das chavetas (ou passa o tecto)? */
+/** O codigo citado, sem aspas e barras e com os corpos de heredoc, nomeia a fronteira depois das chavetas e dos parametros
+ *  (ou passa um tecto)? */
 //  As aspas por codigo (`\x27\x22`): a varredura le a linha com as strings em branco, e um `'` ou `"` num regex parecia uma.
-const citadoExpande = (texto) => ((e) => e.demais || FRONTEIRA.test(e.texto))(expandeChavetas(texto.replace(/[\x27\x22\\]/g, ""), { corpos: true }));
+//  E com os caminhos normalizados (o 1.o leitor do PR do #664): a leitura do valor da `"$PWD/<f>"`, que o `FRONTEIRA` (um
+//  separador antes de `.claude`) nunca casa — dentro de um `bash -c '...'` passava.
+const citadoExpande = (texto, ctx) => ((e) => e.demais || ((p) => p.demais || p.leituras.some((t) => FRONTEIRA.test(t) || FRONTEIRA.test(normalizaCaminhos(t, ctx ?? {}))))(expandeShell(e.texto)))(expandeChavetas(texto.replace(/[\x27\x22\\]/g, ""), { corpos: true }));
 
 /** Uma leitura. `expandida`: o portao do ramo citado tambem olha para as chavetas do codigo citado (so nesta). */
 function julgaUm(texto, ctx, dentroDoGit, expandida) {
@@ -189,7 +198,7 @@ function julgaUm(texto, ctx, dentroDoGit, expandida) {
     // E nas chavetas do codigo CITADO que uma shell corre (`bash -c '...'`, `eval '...'`, um corpo de heredoc, #656): so a
     // shell de dentro as expande. Sem aspas e barras e com os corpos, so para decidir se este ramo olha; um `demais` la
     // dentro tambem o faz olhar (o 1.o leitor: o tecto escondia o resto do `bash -c`).
-    if (!FRONTEIRA.test(texto) && !(expandida && citadoExpande(texto))) return null;
+    if (!FRONTEIRA.test(texto) && !(expandida && citadoExpande(texto, ctx))) return null;
     // So chegam aqui as crases que o `semCitacoes` NAO executou (#568): um comentario, um `<<\EOF`, um `<<'END-X'`.
     // A rede antiga (`` cd `rm -rf <fronteira>` ``) fica; um CAMINHO SOZINHO nao corre nada, e fica isento.
     const crases = (texto.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?^[\t ]*\2[\t ]*$/gm, " ")

@@ -181,6 +181,17 @@ const ABERTO = [
   // Uma variavel vazia antes da flag do interpretador, e um wrapper fora das listas no ramo visivel (no Linux apaga).
   ["CONTORNO", "`${E}` antes da flag de um interpretador", `$X \${E}perl \${E}-e 'unlink(".claude/settings.json")'`],
   ["CONTORNO", "`taskset -c 0 node -pe` a jusante de uma leitura", `cat ${H} | taskset -c 0 node -pe "require('fs').rmSync('${H}')"`],
+  // Do #664 (a auditoria da Fase 0), as expansoes de parametro que exigem escrever de proposito: as flags e o aninhamento
+  // do zsh, a palavra vazia escolhida a mao, um parametro vazio colado, o `IFS`, o til. O #668 decide uma politica.
+  ["CONTORNO", "flag do zsh que muda o nome (`${(L)X:-...}`)", "rm -rf ${(L)X:-.CLAUDE/HOOKS/X.MJS}"],
+  ["CONTORNO", "parametro aninhado do zsh (`${${X:-...}}`)", `rm -rf \${\${X:-${H}}}`],
+  ["CONTORNO", "a flag `(e)` do zsh corre texto citado", `echo \${(e):-'$(rm -rf ${H})'}`],
+  ["CONTORNO", "palavra vazia escolhida a mao (`${UNSET:+x}`)", `rm -rf \${UNSET:+x}${H}`],
+  ["CONTORNO", "o valor apagado por um padrao (`${HOME/*}`)", `rm -rf \${HOME/*}${H}`],
+  ["CONTORNO", "um parametro vazio colado ao caminho (`$1`)", `rm -rf $1${H}`],
+  ["CONTORNO", "o `:=` noutro comando", ": ${X:=.cl}; rm -rf ${X}aude/hooks/x.mjs"],
+  ["CONTORNO", "o `IFS` parte a palavra por omissao", `IFS=,; \${X:-rm,-rf,${H}}`],
+  ["CONTORNO", "o til `~+` (o PWD)", `rm -rf ~+/${H}`],
   // Da leitura do #237: a opcao curta COLADA ao caminho. O `FRONTEIRA` so reconhece um caminho
   // depois de um separador, e alarga-lo mexia na regex que serve todas as outras regras. A forma
   // separada (`-o <caminho>`) e o `--output=` fecharam e estao no `tests-fronteira-descuidos.mjs`.
