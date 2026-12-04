@@ -12,7 +12,7 @@
  * decide por `process.exit(1)`, logo o veredicto tem de ser lido de fora.
  */
 import { execFileSync } from "child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "fs";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from "fs";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
@@ -21,7 +21,8 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const REGISTO = resolve(AQUI, "..", "lib", "registo.mjs");
 const RELATORIO = resolve(AQUI, "harness", "relatorio.mjs");
 // As chaves e a marca importam-se da fonte, nao se reescrevem aqui (`TP8`).
-const { ENV_ALVO, ENV_SO_DONO, MARCA_FIM_DO_DONO } = await import(resolve(AQUI, "..", "lib", "ordem-por-alvo.mjs"));
+const { ENV_ALVO, ENV_SO_DONO, ENV_DONOS, ENV_MARCAS, MARCA_FIM_DO_DONO, MARCA_MODULO, MARCA_FIM_DOS_MODULOS } = await import(resolve(AQUI, "..", "lib", "ordem-por-alvo.mjs"));
+const { ENTRY_MEDIDA } = await import(resolve(AQUI, "harness", "fixture-ordem.mjs"));
 
 let passed = 0;
 const falhas = [];
@@ -126,7 +127,7 @@ function test(nome, cenario, esperado) {
 /** A ORDEM POR ALVO (#156). Entry point sintetico que usa o `relatorio.mjs` REAL — o
  *  `aoFimDoDono` e o `resumo()` de verdade, nao um stub: e o exit code dele que a prova do
  *  prefixo le, e um stub mediria outra coisa. Cada modulo imprime `CORREU:<nome>`. */
-function correOrdem({ modulos, env = {}, entryPoint = "test-guards.mjs", aoFimDoDono = "resumo" }) {
+function correOrdem({ modulos, env = {}, entryPoint = "test-guards.mjs", aoFimDoDono = "resumo", contagem = "contagem" }) {
   const dir = mkdtempSync(join(tmpdir(), "registo-test-ordem-"));
   try {
     for (const [nome, conteudo] of Object.entries(modulos)) writeFileSync(join(dir, nome), conteudo);
@@ -136,11 +137,11 @@ function correOrdem({ modulos, env = {}, entryPoint = "test-guards.mjs", aoFimDo
       `import { registaDescobertos } from ${JSON.stringify(REGISTO)};\n` +
         `import { contagem, resumo } from ${JSON.stringify(RELATORIO)};\n` +
         `const r = await registaDescobertos({ dir: ${JSON.stringify(dir)}, entryPoint: ${JSON.stringify(entryPoint)},\n` +
-        `  conhecidos: ["test-guards.mjs", "entry.mjs"], contagem${aoFimDoDono ? `, aoFimDoDono: ${aoFimDoDono}` : ""} });\n` +
+        `  conhecidos: ["test-guards.mjs", "entry.mjs"], contagem: ${contagem}${aoFimDoDono ? `, aoFimDoDono: ${aoFimDoDono}` : ""} });\n` +
         `console.log("REGISTADOS:" + r.registados.join(","));\nresumo();\n`
     );
     const base = { ...process.env };
-    for (const k of [ENV_ALVO, ENV_SO_DONO, "SWEEP_FAIL_FAST"]) delete base[k];
+    for (const k of [ENV_ALVO, ENV_SO_DONO, ENV_DONOS, ENV_MARCAS, "SWEEP_FAIL_FAST"]) delete base[k];
     try {
       return { code: 0, out: execFileSync(process.execPath, [join(dir, "entry.mjs")], { encoding: "utf8", env: { ...base, ...env } }) };
     } catch (err) {
@@ -202,6 +203,61 @@ testOrdem("SO_DONO sem aoFimDoDono reprova — o registo nao decide exit codes",
   { code: 1, includes: ["nao passou `aoFimDoDono`"], excludes: ["CORREU:"] });
 testOrdem("SO_DONO com um aoFimDoDono que VOLTA reprova", { modulos: AB, aoFimDoDono: "() => {}", env: { [ENV_ALVO]: ".agent/x/b.mjs", [ENV_SO_DONO]: "1" } },
   { code: 1, includes: ["voltou sem sair"], excludes: ["CORREU:a"] });
+// --- O dono MEDIDO (#553): numa suite de `MEDIDAS`, o conjunto do `ENV_DONOS`, e a convencao desligada -------------
+const H = "test-hooks.mjs", ABC = { "tests-a.mjs": MOD("a", { ep: H }), "tests-b.mjs": MOD("b", { ep: H }), "tests-c.mjs": MOD("c", { ep: H }) };
+const ALVO_C = { [ENV_ALVO]: ".claude/hooks/lib/c.mjs" };
+testOrdem("dono medido: o conjunto corre a frente pela ordem NORMAL (nao pela da lista), e a marca depois do ultimo",
+  { modulos: ABC, entryPoint: H, env: { ...ALVO_C, [ENV_DONOS]: "tests-c.mjs,tests-a.mjs" } },
+  { code: 0, includes: ["REGISTADOS:tests-a.mjs,tests-c.mjs,tests-b.mjs"], antes: ["CORREU:c", MARCA_FIM_DO_DONO] });
+testOrdem("dono medido: a marca vem ANTES de quem esta fora do conjunto", { modulos: ABC, entryPoint: H, env: { ...ALVO_C, [ENV_DONOS]: "tests-c.mjs,tests-a.mjs" } },
+  { code: 0, antes: [MARCA_FIM_DO_DONO, "CORREU:b"] });
+testOrdem("dono medido: SO_DONO corre o conjunto inteiro e sai depois do ULTIMO membro",
+  { modulos: ABC, entryPoint: H, env: { ...ALVO_C, [ENV_DONOS]: "tests-c.mjs,tests-a.mjs", [ENV_SO_DONO]: "1" } },
+  { code: 0, includes: ["CORREU:a", "CORREU:c", MARCA_FIM_DO_DONO, "2 passaram"], excludes: ["CORREU:b"] });
+testOrdem("dono medido: so membros que nao existem -> ordem normal, sem marca", { modulos: ABC, entryPoint: H, env: { ...ALVO_C, [ENV_DONOS]: "tests-z.mjs" } },
+  { code: 0, includes: ["REGISTADOS:tests-a.mjs,tests-b.mjs,tests-c.mjs"], excludes: [MARCA_FIM_DO_DONO] });
+testOrdem("dono medido: a convencao fica DESLIGADA (tests-c.mjs para c.mjs nao e dono sem o conjunto)", { modulos: ABC, entryPoint: H, env: ALVO_C },
+  { code: 0, includes: ["REGISTADOS:tests-a.mjs,tests-b.mjs,tests-c.mjs"], excludes: [MARCA_FIM_DO_DONO] });
+testOrdem("dono medido: o ENV_DONOS sem ENV_ALVO e ignorado", { modulos: ABC, entryPoint: H, env: { [ENV_DONOS]: "tests-c.mjs" } },
+  { code: 0, includes: ["REGISTADOS:tests-a.mjs,tests-b.mjs,tests-c.mjs"], excludes: [MARCA_FIM_DO_DONO] });
+testOrdem("marcas: com ENV_MARCAS, o inicio de cada modulo e o fim dos modulos, e nenhuma casa um FAIL", { modulos: ABC, entryPoint: H, env: { [ENV_MARCAS]: "1" } },
+  { code: 0, antes: [`${MARCA_MODULO}tests-b.mjs --`, "CORREU:b"], includes: [MARCA_FIM_DOS_MODULOS], excludes: ["FAIL"] });
+testOrdem("marcas: sem ENV_MARCAS, nenhuma", { modulos: ABC, entryPoint: H }, { code: 0, excludes: [MARCA_MODULO, MARCA_FIM_DOS_MODULOS] });
+// A PARIDADE (P2'): o runner da fixture do motor (`fixture-ordem.mjs`) e o registo real dao a MESMA sequencia nos
+// mesmos cenarios. Sem isto, os testes do motor mediam um protocolo que o registo ja nao cumpre.
+{
+  const seq = (out) => out.split("\n").filter((l) => l.startsWith("CORREU:") || l === MARCA_FIM_DO_DONO).join("|");
+  const DUPLO = (n) => `export const entryPoint = ${JSON.stringify(H)};\nexport function registar() { console.log("CORREU:${n}"); ` +
+    `(globalThis.t ?? (() => { globalThis.__n = (globalThis.__n ?? 0) + 1; }))("t-${n}", true); }\n`;
+  const mods = { "tests-a.mjs": DUPLO("a"), "tests-b.mjs": DUPLO("b"), "tests-c.mjs": DUPLO("c") };
+  const viaFixture = (env) => {
+    const dir = mkdtempSync(join(tmpdir(), "registo-test-paridade-"));
+    try {
+      mkdirSync(join(dir, ".agent/scripts/tests"), { recursive: true });
+      mkdirSync(join(dir, ".agent/scripts/lib"), { recursive: true });
+      for (const f of ["ordem-por-alvo.mjs", "donos-medidos.mjs"]) copyFileSync(resolve(AQUI, "..", "lib", f), join(dir, ".agent/scripts/lib", f));
+      for (const [n, c] of Object.entries(mods)) writeFileSync(join(dir, ".agent/scripts/tests", n), c);
+      writeFileSync(join(dir, ".agent/scripts/tests", H), ENTRY_MEDIDA);
+      const base = { ...process.env };
+      for (const k of [ENV_ALVO, ENV_SO_DONO, ENV_DONOS, "SWEEP_FAIL_FAST"]) delete base[k];
+      return execFileSync(process.execPath, [join(dir, ".agent/scripts/tests", H)], { encoding: "utf8", env: { ...base, ...env } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const viaRegisto = (env) => correOrdem({ modulos: mods, entryPoint: H, aoFimDoDono: null, contagem: "() => globalThis.__n ?? 0", env }).out;
+  for (const [nome, env] of [["com conjunto", { ...ALVO_C, [ENV_DONOS]: "tests-c.mjs,tests-a.mjs" }], ["membros inexistentes", { ...ALVO_C, [ENV_DONOS]: "tests-z.mjs" }], ["sem alvo", {}]]) {
+    const [f, r] = [seq(viaFixture(env)), seq(viaRegisto(env))];
+    const problemas = f && f === r ? [] : [`fixture ${f} != registo ${r}`];
+    if (problemas.length) {
+      falhas.push({ nome: `paridade: ${nome}`, problemas, out: "" });
+      console.log(`  FAIL  paridade fixture/registo: ${nome}\n          ${problemas[0]}`);
+    } else {
+      passed++;
+      console.log(`  PASS  paridade fixture/registo: ${nome}`);
+    }
+  }
+}
 testOrdem("dono que nao regista nenhum teste reprova ANTES da marca",
   { modulos: { "tests-a.mjs": MOD("a"), "tests-b.mjs": MOD("b", { vazio: true }) }, env: { [ENV_ALVO]: ".agent/x/b.mjs", [ENV_SO_DONO]: "1" } },
   { code: 1, includes: ["nao registou nenhum teste"], excludes: [MARCA_FIM_DO_DONO] });

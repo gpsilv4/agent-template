@@ -35,9 +35,10 @@
 import { writeFileSync, readFileSync, readdirSync, mkdtempSync, rmSync, cpSync } from "fs";
 import { criaTmp } from "./tmp-limpo.mjs";
 import { spawn } from "child_process";
-import { availableParallelism, tmpdir } from "os";
+import { availableParallelism, loadavg, tmpdir } from "os";
 import { join, dirname, basename } from "path";
-import { ORDENA_POR_ALVO, ENV_ALVO, ENV_SO_DONO, MARCA_FIM_DO_DONO, EH_MODULO_DE_TESTE, donoDe } from "./ordem-por-alvo.mjs";
+import { ORDENA_POR_ALVO, MEDIDAS, ENV_ALVO, ENV_DONOS, ENV_MARCAS, ENV_SO_DONO, MARCA_FIM_DO_DONO, EH_MODULO_DE_TESTE, donoDe } from "./ordem-por-alvo.mjs";
+import { filtraConjunto, causaDoPrefixo } from "./donos-medidos.mjs";
 import { ENV_SHARD, ENV_RELATORIO } from "./varredura-fatia.mjs";
 
 /** Quantos processos em paralelo, a partir do que o utilizador pediu.
@@ -92,8 +93,10 @@ const passa = (suiteCopia, cwd, extraEnv, limiteMs = TETO_BASELINE_MS) =>
     // BASELINE corria so o dono e saia 0 — verde sobre uma suite parcial, falha aberta. E a mesma
     // defesa do `tests-fail-fast.mjs`, aplicada no unico sitio por onde as suites sao lancadas. E os
     // shards (#308): com o `SWEEP_SHARD` do job herdado, a suite da propria varredura corria partida.
+    // O `ENV_DONOS`/`ENV_MARCAS` (#553) sao defesa em PROFUNDIDADE: sem o `ENV_ALVO` (apagado aqui) o conjunto nao
+    // se aplica, e as marcas nao casam um FAIL — nenhum teste os poe vermelhos sozinhos, e e dito (leitor 1 do #553).
     const env = { ...process.env };
-    for (const k of [...Object.keys(FAIL_FAST_ENV), ENV_ALVO, ENV_SO_DONO, ENV_SHARD, ENV_RELATORIO]) delete env[k];
+    for (const k of [...Object.keys(FAIL_FAST_ENV), ENV_ALVO, ENV_SO_DONO, ENV_DONOS, ENV_MARCAS, ENV_SHARD, ENV_RELATORIO]) delete env[k];
     const opts = { cwd, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: { ...env, ...(extraEnv ?? {}) } };
     const t0 = Date.now();
     let estourou = false;
@@ -221,8 +224,9 @@ export const FAIL_FAST_ENV = { SWEEP_FAIL_FAST: "1" };
  *  rebentou. As treze suites deste repo imprimem a mesma forma — medido, nao assumido. */
 export const PROVA_DE_FALHA = /^\s*FAIL\s/m; // exportado (#650): o teste do hook com prazo prova que NAO a casa
 
-/** O veredicto de UMA corrida mutada, para comparar a ordem nova com a normal (#156). */
-const veredicto = (r) => (r.timeout ? "timeout" : r.ok ? "verde" : PROVA_DE_FALHA.test(r.out) ? "coberto" : "rebentou");
+/** O veredicto de UMA corrida mutada, para comparar a ordem nova com a normal (#156; exportado para o P9 do
+ *  `gravar-donos.mjs`, #553). */
+export const veredicto = (r) => (r.timeout ? "timeout" : r.ok ? "verde" : PROVA_DE_FALHA.test(r.out) ? "coberto" : "rebentou");
 
 /** N tarefas de cada vez, cada worker com um indice FIXO — e o indice e que lhe da a copia.
  *  Sem indice fixo, duas tarefas concorrentes podiam cair na mesma arvore, que e precisamente a
@@ -236,6 +240,39 @@ export async function emParalelo(lista, n, fn) {
   );
 }
 
+/** O `corre` de cada worker: a sua copia e UM TMPDIR SEU (#170). As suites criam as fixtures em `os.tmpdir()`; com
+ *  o `TMPDIR` de cada corrida numa pasta do SEU worker, (1) o que uma suite morta pelo timeout deixa para tras sai no
+ *  `limpa()`, e nao so na corrida seguinte — o `SIGKILL` nao corre o `exit` do harness —, e (2) os workers deixam de
+ *  partilhar o tmpdir do sistema, que foi a classe do achado ALTO do #157 (contar pastas la dava vermelhos falsos).
+ *  AO LADO das copias e nunca DENTRO: ha suites que copiam o repo, e copiariam o tmpdir com ele. O prefixo
+ *  `mutation-sweep-` ja e varrido pelo `limpaTmpsAntigos`; o PID no nome e o que la reconhece um dono VIVO (leitor do
+ *  #170). Exportado (#553) para o `gravar-donos.mjs` correr com o mesmo isolamento, sem segunda copia (`TP8`). */
+export function corredorPorWorker(copias) {
+  const tmps = copias.map(() => mkdtempSync(join(tmpdir(), `mutation-sweep-${process.pid}-tmp-`)));
+  tmps.forEach((d) => tmpsVivos.add(d));
+  const corre = (w, suite, extraEnv, limite) => passa(suite, copias[w], { ...(extraEnv ?? {}), TMPDIR: tmps[w], TEMP: tmps[w], TMP: tmps[w] }, limite);
+  // Best-effort, como a limpeza das copias no `mutation-sweep.mjs`: uma falha a apagar (um neto ainda a segurar um
+  // ficheiro, no Windows) nao pode deitar fora o resultado da varredura inteira.
+  const limpa = () => tmps.forEach((d) => {
+    try {
+      rmSync(d, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // fica para a corrida seguinte (`limpaTmpsAntigos`)
+    }
+    tmpsVivos.delete(d);
+  });
+  return { corre, limpa, tmps };
+}
+
+/** A linha `i` do alvo com o sinal trocado pelo neutro. Pelo INDICE achado na linha sem strings, e nao por
+ *  `replace` sobre a original: assim a substituicao acerta sempre na chamada e nunca num literal de texto. */
+export function mutaLinha(m, i) {
+  const match = m.visiveis[i].match(m.sinal);
+  const mut = [...m.linhas];
+  mut[i] = m.linhas[i].slice(0, match.index) + m.neutro + m.linhas[i].slice(match.index + match[0].length);
+  return mut.join("\n");
+}
+
 /**
  * Mede a cobertura de mutacao dos alvos de `medir`.
  *
@@ -243,28 +280,15 @@ export async function emParalelo(lista, n, fn) {
  *                Tudo o que se decide SEM correr nada (alvo ausente, sinal errado, sem suite,
  *                linha ambigua) ja foi decidido por quem chama — aqui so entra o que e para medir.
  * @param copias  uma copia do repo por worker. `copias.length` **e** o grau de paralelismo.
+ * @param donos   os conjuntos medidos (#553), `donos[suite][alvo]`, ja lidos por quem chama (`lib/donos-medidos.mjs`).
  * @returns {Promise<{baselinesVermelhas: Array<{suite, falhas: string[]}>, ordemDependente: string[],
  *          msBaselines: number,
  *          resultados: Array<{alvo, suite, total, ms, corridas, naoCobertos, ordemLigada, confirmacoes, divergencias}>}>}
  *          `resultados` vem na ordem de `medir` — nunca na ordem por que os workers acabaram.
  */
-export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS }) {
+export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS, donos = {} }) {
   const workers = copias.length;
-
-  // UM TMPDIR POR WORKER (#170). As suites criam as fixtures em `os.tmpdir()`; com o `TMPDIR` de
-  // cada corrida apontado para uma pasta do SEU worker, (1) o que uma suite morta pelo timeout
-  // deixa para tras sai no fim desta funcao, e nao so na corrida seguinte — o `SIGKILL` nao corre
-  // o `exit` do harness —, e (2) os workers deixam de partilhar o tmpdir do sistema, que foi a
-  // classe do achado ALTO do #157 (contar pastas la dava vermelhos falsos sob a varredura).
-  // AO LADO das copias e nunca DENTRO: ha suites que copiam o repo, e copiariam o tmpdir com ele.
-  // O prefixo `mutation-sweep-` ja e varrido pelo `limpaTmpsAntigos`, logo uma varredura morta a
-  // meio fica coberta pela seguinte.
-  // O PID no nome: o `limpaTmpsAntigos` so reconhece um dono VIVO pelo `<pid>-` a seguir ao prefixo;
-  // sem ele, a pasta de um worker de outra varredura viva era apagada pela idade (leitor do #170).
-  const tmps = copias.map(() => mkdtempSync(join(tmpdir(), `mutation-sweep-${process.pid}-tmp-`)));
-  tmps.forEach((d) => tmpsVivos.add(d));
-  const corre = (w, suite, extraEnv, limite) =>
-    passa(suite, copias[w], { ...(extraEnv ?? {}), TMPDIR: tmps[w], TEMP: tmps[w], TMP: tmps[w] }, limite);
+  const { corre, limpa } = corredorPorWorker(copias);
 
   // --- 1. Baselines, uma por SUITE -------------------------------------------
   // A baseline e a mesma medicao para todos os alvos que partilham a suite, e corria uma vez por
@@ -337,9 +361,16 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS })
       }
       modulosDe.set(suite, nomes.filter((n) => declara(n) === suite));
     }
+    // Numa suite MEDIDA (#553), o conjunto gravado, filtrado pelos modulos que existem — ou nada (a ordem normal):
+    // a convencao fica desligada la. O registo aplica a MESMA regra (`filtraConjunto`) a lista que recebe.
+    if (MEDIDAS.includes(suite)) return filtraConjunto(donos[suite]?.[m.alvo], modulosDe.get(suite))?.join(",") ?? null;
     return donoDe(m.alvo, modulosDe.get(suite));
   };
-  const comDono = medidos.filter((m) => donoDoAlvo(m));
+  /** O que a corrida ordenada leva: o alvo, e numa suite medida o conjunto. */
+  const ordemDe = (m) => ({ [ENV_ALVO]: m.alvo, ...(MEDIDAS.includes(basename(m.suite)) ? { [ENV_DONOS]: donoDoAlvo(m) } : {}) });
+  // Uma prova por (suite, alvo), nao por entrada de `PARES`: a corrida e a mesma (`ordemDe` so le os dois), e repetida
+  // pagava-se 11x no `lib/fronteira.mjs` e 32x no `lib/invocacoes-git.mjs` — +44% e +17% de CPU (P8 do #553, 4 dez).
+  const comDono = medidos.filter((m, k) => donoDoAlvo(m) && medidos.findIndex((o) => o.suite === m.suite && o.alvo === m.alvo) === k);
   const ligada = new Set();
   const ordemDependente = [];
   // O CUSTO de cada alvo (#308): a soma das corridas que ele pediu — prova do prefixo, mutantes e
@@ -352,19 +383,26 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS })
     custo.get(m).ms += r.ms;
     custo.get(m).corridas++;
   };
+  const prova = (m, w) => corre(w, join(copias[w], m.suite), { ...FAIL_FAST_ENV, ...ordemDe(m), [ENV_SO_DONO]: "1" }, limiteDe(m));
+  const reprovadas = [];
   await emParalelo(comDono, workers, async (m, w) => {
-    const r = await corre(w, join(copias[w], m.suite), { ...FAIL_FAST_ENV, [ENV_ALVO]: m.alvo, [ENV_SO_DONO]: "1" }, limiteDe(m));
+    const r = await prova(m, w);
     soma(m, r);
     if (r.ok && r.out.includes(MARCA_FIM_DO_DONO)) return void ligada.add(m.alvo);
-    // Reprova (quem chama decide o exit): um dono que nao fica verde sozinho e um defeito de
-    // isolamento real, e sem reprovar o ganho desaparecia em silencio, alvo a alvo. O veredicto
-    // deste alvo continua correcto — mede-se na ordem normal.
-    // As tres causas dizem-se em separado: "verde mas sem marca" e o motor e o registo a
-    // discordarem de quem e o dono, nao um dono que depende de outro modulo.
-    const porque = r.timeout ? "nao terminou (timeout)" : r.ok ? "ficou verde mas sem a marca — o registo nao o reconheceu como dono" : "nao fica verde a correr primeiro e sozinho";
-    console.log(`  ORDEM DEPENDENTE  ${m.alvo}: o dono (${donoDoAlvo(m)}) ${porque}`);
-    ordemDependente.push(m.alvo);
+    reprovadas.push(m);
   });
+  // Uma reprovada repete-se UMA vez, sozinha (os workers parados): com 6 a correr a suite dos hooks, os prazos de 2-5 s
+  // ao `git` disparam sem defeito (#674), e o alvo perdia o ganho em silencio (M2 do leitor 2 do #553). Reprova se repetir:
+  // um dono que nao fica verde sozinho e um defeito de isolamento real; o veredicto continua certo (mede-se na ordem
+  // normal). As causas dizem-se em separado: "verde mas sem marca" e o motor e o registo a discordarem de quem e o dono.
+  for (const m of reprovadas) {
+    const r = await prova(m, 0);
+    soma(m, r);
+    if (r.ok && r.out.includes(MARCA_FIM_DO_DONO)) { ligada.add(m.alvo); continue; }
+    const porque = r.timeout ? "nao terminou (timeout)" : r.ok ? "ficou verde mas sem a marca — o registo nao o reconheceu como dono" : "nao fica verde a correr primeiro e sozinho";
+    console.log(`  ORDEM DEPENDENTE  ${m.alvo}: o dono (${donoDoAlvo(m)}) ${porque}, tambem repetida sozinha — ${causaDoPrefixo(r, limiteDe(m))}; carga ${loadavg()[0].toFixed(1)} em ${availableParallelism()} nucleos`);
+    ordemDependente.push(m.alvo);
+  }
 
   // --- 2. A fila de (alvo, sitio) --------------------------------------------
   // Por ITEM e nao por alvo: por alvo, o maior sozinho (`guards/settings.mjs`, 22 sitios) fixava um
@@ -377,17 +415,12 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS })
   await emParalelo(itens, workers, async ({ t, i }, w) => {
     const m = medidos[t];
     const alvoCopia = join(copias[w], m.alvo);
-    const mut = [...m.linhas];
-    // Mutar pelo INDICE achado na linha sem strings, e nao por `replace` sobre a original: assim a
-    // substituicao acerta sempre na chamada e nunca num literal de texto.
-    const match = m.visiveis[i].match(m.sinal);
-    mut[i] = m.linhas[i].slice(0, match.index) + m.neutro + m.linhas[i].slice(match.index + match[0].length);
-    writeFileSync(alvoCopia, mut.join("\n"));
+    writeFileSync(alvoCopia, mutaLinha(m, i));
     const limite = limiteDe(m);
     const suite = join(copias[w], m.suite);
     let r;
     if (ligada.has(m.alvo)) {
-      r = await corre(w, suite, { ...FAIL_FAST_ENV, [ENV_ALVO]: m.alvo }, limite);
+      r = await corre(w, suite, { ...FAIL_FAST_ENV, ...ordemDe(m) }, limite);
       soma(m, r);
       // So conta SEM confirmacao um `FAIL` do DONO: o fail-fast sai no primeiro `FAIL`, antes de a
       // marca ser impressa, logo "FAIL e marca ausente" = apanhado dentro do dono, sobre um
@@ -428,16 +461,7 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS })
   });
 
   // Antes de devolver: as pastas de fixture que nenhuma suite apagou (as mortas pelo timeout).
-  // Best-effort, como a limpeza das copias no `mutation-sweep.mjs`: uma falha a apagar (um neto
-  // ainda a segurar um ficheiro, no Windows) nao pode deitar fora o resultado da varredura inteira.
-  tmps.forEach((d) => {
-    try {
-      rmSync(d, { recursive: true, force: true, maxRetries: 3 });
-    } catch {
-      // fica para a corrida seguinte (`limpaTmpsAntigos`)
-    }
-    tmpsVivos.delete(d);
-  });
+  limpa();
   return {
     baselinesVermelhas,
     ordemDependente,

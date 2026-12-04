@@ -221,7 +221,11 @@ export const SUITES = [
   // Os casos da prosa contra a atribuicao sairam do `test-commit-msg` para o harness (#400): a suite importa-os.
   { re: /^\.agent\/scripts\/tests\/harness\/casos-commit-msg-prosa\.mjs$/, verifica: [S("test-commit-msg.mjs")] },
   // Os casos dos modos (`--list`, `--diff`) sairam da suite para o harness (#400): a suite importa-os.
-  { re: /^\.agent\/scripts\/(mutation-sweep\.mjs|tests\/harness\/(?:fixture-ordem|casos-modos)\.mjs)$/, verifica: [S("test-mutation-sweep.mjs")] },
+  { re: /^\.agent\/scripts\/(mutation-sweep\.mjs|tests\/harness\/casos-modos\.mjs)$/, verifica: [S("test-mutation-sweep.mjs")] },
+  // A suite falsa MEDIDA da fixture (#553) tambem e a sandbox do `tests-gravar-donos.mjs`, do `test-guards`.
+  { re: /^\.agent\/scripts\/tests\/harness\/fixture-ordem\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  // Os DONOS MEDIDOS (#553): o script que os grava, e o JSON que ele gera (o `tests-donos-medidos` le o do repo).
+  { re: /^\.agent\/scripts\/(gravar-donos\.mjs|donos-medidos\.json)$/, verifica: [S("test-guards.mjs")] },
   // A fixture da varredura e tambem usada pelo `tests-varredura-shards.mjs`, do `test-guards` (#308).
   { re: /^\.agent\/scripts\/tests\/harness\/test-sweep-harness\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   // O hook com PRAZO (#650): testado no `tests-hook-com-prazo.mjs` (do `test-guards`), e usado pelo `corre` da `test-hooks`.
@@ -315,7 +319,11 @@ export const SUITES = [
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda
   // quantos modulos cada uma regista.
   { re: /^\.agent\/scripts\/lib\/registo\.mjs$/, verifica: [S("test-registo.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
-  { re: /^\.agent\/scripts\/lib\/ordem-por-alvo\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs")] },
+  { re: /^\.agent\/scripts\/lib\/ordem-por-alvo\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
+  // As funcoes puras dos donos medidos (#553): lidas pelo registo e pelo motor, e testadas no `tests-donos-medidos`.
+  { re: /^\.agent\/scripts\/lib\/donos-medidos\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
+  // Os sitios de um alvo (#553), que sairam do `mutation-sweep.mjs` para o `gravar-donos.mjs` medir os MESMOS.
+  { re: /^\.agent\/scripts\/lib\/sitios\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\//, verifica: [S("test-registo.mjs")] },
   // A tesoura vive na lib: o `test-guards` descobre o `tests-commit-msg-tesoura.mjs` (os commits verdadeiros, #399).
   // O `test-hooks` tambem (#536): a isencao do `guard-textos-publicos` (#511) assenta em o `commit-msg` so LER a mensagem.

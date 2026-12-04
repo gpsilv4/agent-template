@@ -113,6 +113,14 @@ const PARES_DO_TEMPLATE = [
     neutro: "(() => {})(",
   },
   {
+    // A fixture da ordem por alvo (#156/#553). UM sitio de recusa, o "o ENTRY_MEDIDA nao aplicou" (`confereMedida`):
+    // sem ele, um `replace` que deixasse de aplicar punha os testes do dono medido a medir o runner da convencao.
+    alvo: ".agent/scripts/tests/harness/fixture-ordem.mjs",
+    suite: ".agent/scripts/tests/test-mutation-sweep.mjs",
+    sinal: /(?<![\w.$])throw new Error\(/,
+    neutro: "(() => {})(",
+  },
+  {
     // O construtor de fixture do Guard 21. Tem UM sitio de recusa — o "o patch nao aplicou" —
     // e ele nao e decorativo: sem ele, uma fixture que nao consegue re-congelar segue em frente
     // e o teste passa a medir um aviso do Guard 21 em vez do que afirma. Mesma forma de recusa
@@ -389,6 +397,15 @@ const PARES_DO_TEMPLATE = [
     // Desligado, o script seguia e imprimia "0 min". A suite afirma cada recusa pela SUA mensagem.
     alvo: ".agent/scripts/minutos-ci.mjs",
     suite: ".agent/scripts/tests/test-minutos-ci.mjs",
+    sinal: /(?<![\w.$]|function )fatal\(/,
+    neutro: "(() => {})(",
+  },
+  {
+    // Os DONOS MEDIDOS (#553): cada `fatal(` e o que impede gravar um conjunto falso — um veredicto que muda com a
+    // ordem (o P9), um conjunto que so fica verde com outro antes, um JSON ilegivel por cima do qual se gravava, um
+    // `--diff` que media parte de um alvo. Desligado, o JSON nascia sem prova. A suite mede-o pelo FICHEIRO.
+    alvo: ".agent/scripts/gravar-donos.mjs",
+    suite: ".agent/scripts/tests/test-guards.mjs",
     sinal: /(?<![\w.$]|function )fatal\(/,
     neutro: "(() => {})(",
   },

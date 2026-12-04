@@ -56,9 +56,9 @@ copia do repo** — a copia por worker nao e detalhe. `--workers=1` devolve o se
 comparar sem mudar mais nada. Ganho medido e o custo da copia partilhada: `scripts-guide-why.md`.
 Cada corrida mutada tem **timeout** (5x a baseline da suite, piso 60 s): um timeout e **nao
 medido**, nomeia o sitio no momento e reprova (`#154`, porque em `lib/varredura-paralela.mjs`).
-No `test-guards`, o modulo **dono** do alvo (o de `guards/settings.mjs` e o `tests-settings.mjs`) corre **primeiro**:
-provado verde sozinho antes, e qualquer vermelho de fora dele confirmado na ordem normal (`#156`,
-`lib/ordem-por-alvo.mjs`). Os testes de um guard vivem no dono dele, ou nao ganham nada.
+O **dono** do alvo corre **primeiro** (`#156`): no `test-guards` o `tests-<alvo>.mjs`; no `test-hooks` o
+conjunto MEDIDO do `donos-medidos.json` (#553), que o `gravar-donos.mjs` regenera no fecho da tag (velho, pode
+esconder um REBENTOU, #676). Verde sozinho; o resto, confirmado na ordem normal.
 
 **Os tempos nao se escrevem aqui.** Vivem no cabecalho do `mutation-sweep.mjs`, que e codigo e
 nao tem orcamento, com a visibilidade do repo ao lado (publico/privado duplica); a evidencia esta

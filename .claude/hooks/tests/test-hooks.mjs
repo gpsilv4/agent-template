@@ -642,7 +642,7 @@ const descoberta = await registaDescobertos({
   entryPoint: "test-hooks.mjs",
   ctx: { test, corre, repo, eq, contem, correNoCwd, commitarEModificar, STOP, SALTA },
   contagem: () => passed + falhas.length + saltados,
-  conhecidos: ENTRY_POINTS,
+  conhecidos: ENTRY_POINTS, aoFimDoDono: fecha,
 });
 console.log(resumoDescoberta(descoberta.registados, descoberta.deOutros));
 
@@ -659,9 +659,6 @@ test("sem cwd no payload cai no cwd do hook, em vez de permitir", () => {
   }
 });
 
-console.log(`\n  ${passed} passaram, ${falhas.length} falharam${saltados ? `, ${saltados} saltados (o projeto nao protege nenhum branch)` : ""}.\n`);
-if (falhas.length) {
-  console.log("  Ha testes dos hooks a falhar.\n");
-  process.exit(1);
-}
-console.log("  Todos os testes dos hooks passaram.\n");
+fecha();
+// O fim, tambem o da prova do prefixo (`aoFimDoDono`, #553): SAI sempre — o registo reprova um `aoFimDoDono` que volte.
+function fecha() { console.log(`\n  ${passed} passaram, ${falhas.length} falharam${saltados ? `, ${saltados} saltados (o projeto nao protege nenhum branch)` : ""}.\n\n  ${falhas.length ? "Ha testes dos hooks a falhar" : "Todos os testes dos hooks passaram"}.\n`); process.exit(falhas.length ? 1 : 0); }

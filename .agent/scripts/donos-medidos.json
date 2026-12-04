@@ -1,0 +1,120 @@
+{
+  "gerado": "node .agent/scripts/gravar-donos.mjs — nunca escrito a mao (#553)",
+  "commit": "2debc7c",
+  "data": "2026-12-04",
+  "donos": {
+    "test-hooks.mjs": {
+      ".claude/hooks/guard-protected-branch.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-guard-chavetas.mjs",
+        "tests-guard-tamanho.mjs",
+        "tests-opaco-segmento.mjs",
+        "tests-repeat.mjs"
+      ],
+      ".claude/hooks/guard-subagent-bash.mjs": [
+        "tests-ambito-agente.mjs"
+      ],
+      ".claude/hooks/guard-textos-publicos.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-textos-publicos-cabeca.mjs",
+        "tests-textos-publicos.mjs"
+      ],
+      ".claude/hooks/lib/ambito-agente.mjs": [
+        "tests-ambito-agente.mjs"
+      ],
+      ".claude/hooks/lib/cabeca-comando.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-textos-publicos-cabeca.mjs",
+        "tests-textos-publicos-isencao.mjs"
+      ],
+      ".claude/hooks/lib/caminhos.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-fronteira-caminho.mjs",
+        "tests-opaco-segmento.mjs"
+      ],
+      ".claude/hooks/lib/chavetas.mjs": [
+        "tests-fronteira-chavetas.mjs",
+        "tests-parametros.mjs"
+      ],
+      ".claude/hooks/lib/comandos.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-posicao.mjs"
+      ],
+      ".claude/hooks/lib/corpos-opacos.mjs": [
+        "tests-guard-chavetas.mjs",
+        "tests-textos-publicos-corpos.mjs"
+      ],
+      ".claude/hooks/lib/fronteira-dados.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-equals.mjs",
+        "tests-fronteira-chavetas.mjs",
+        "tests-fronteira-inventario.mjs",
+        "tests-fronteira-shell-argumento.mjs",
+        "tests-repeat.mjs",
+        "tests-wrappers-shell.mjs"
+      ],
+      ".claude/hooks/lib/fronteira-piso.mjs": [
+        "tests-fronteira-descuidos.mjs"
+      ],
+      ".claude/hooks/lib/fronteira.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-bypasses.mjs",
+        "tests-equals.mjs",
+        "tests-fronteira-alcance.mjs",
+        "tests-fronteira-caminho.mjs",
+        "tests-fronteira-chavetas.mjs",
+        "tests-fronteira-elevacao.mjs",
+        "tests-fronteira-posicao.mjs",
+        "tests-git-executa.mjs",
+        "tests-parametros.mjs"
+      ],
+      ".claude/hooks/lib/invocacoes-git.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-bypasses.mjs",
+        "tests-equals.mjs",
+        "tests-fronteira-elevacao.mjs",
+        "tests-guard-chavetas.mjs",
+        "tests-opaco-segmento.mjs",
+        "tests-repeat.mjs",
+        "tests-wrappers-shell.mjs"
+      ],
+      ".claude/hooks/lib/posicao.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-fronteira-inventario.mjs",
+        "tests-fronteira-shell-argumento.mjs",
+        "tests-repeat.mjs"
+      ],
+      ".claude/hooks/lib/protegidos.mjs": [
+        "tests-protegidos.mjs"
+      ],
+      ".claude/hooks/lib/recebe.mjs": [
+        "tests-equals.mjs",
+        "tests-fronteira-elevacao.mjs",
+        "tests-fronteira-recebe.mjs",
+        "tests-fronteira-shell-argumento.mjs"
+      ],
+      ".claude/hooks/lib/resposta.mjs": [
+        "tests-fronteira-crase.mjs",
+        "tests-guard-tamanho.mjs"
+      ],
+      ".claude/hooks/lib/shell-por-argumento.mjs": [
+        "tests-fronteira-inventario.mjs",
+        "tests-fronteira-shell-argumento.mjs",
+        "tests-textos-publicos-corpos.mjs"
+      ],
+      ".claude/hooks/lib/textos-publicos.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-equals.mjs",
+        "tests-textos-publicos-cabeca.mjs",
+        "tests-textos-publicos-corpos.mjs",
+        "tests-textos-publicos.mjs"
+      ],
+      ".claude/hooks/lib/verbos-git.mjs": [
+        "tests-atribuicoes.mjs",
+        "tests-bypasses.mjs",
+        "tests-git-config-env.mjs",
+        "tests-legitimos.mjs"
+      ]
+    }
+  }
+}

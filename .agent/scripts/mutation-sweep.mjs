@@ -54,6 +54,8 @@
  *   EM TRES FATIAS (#460, v0.63.6) — o passo da varredura, por fatia (`minutos-ci --passos`, n=7, PRs #552-#569):
  *     publico (4/4), ~580 sitios: mediana 19,9 / 15,2 / 16,0 min (a mesma fatia de 13 a 25, conforme o runner),
  *     `--skips` 10,1; a espera do PR 25,5 min (n=5, `minutos-ci --espera`; antes das tres fatias, 31,9)
+ *   OS DONOS MEDIDOS (#553) — so o `test-hooks` (`--only=hooks`, 365 sitios), portatil a 6 workers, n=2, 4 dez:
+ *     CPU 43 469 -> 23 940 s (-44,9%), parede 119-131 -> 68-74 min; o veredicto do branch 365/365 nas duas
  *
  * A maioria dos derivados e privada: quem planear o CI pelo numero do template planeia com
  * metade da margem. Detalhe e origem de cada medicao em `src/docs/scripts-guide-why.md`.
@@ -102,6 +104,9 @@ import { PARES } from "./lib/pares.mjs";
 // A lista de pastas vive a parte: e a que nao para de crescer, e este ficheiro estava em
 // exactamente 500 linhas contra um limite de 500 (ver o cabecalho dela).
 import { alvosNoDisco } from "./lib/alvos-no-disco.mjs";
+import { sitiosDe } from "./lib/sitios.mjs";
+import { leDonos } from "./lib/donos-medidos.mjs";
+import { DONOS_JSON } from "./lib/ordem-por-alvo.mjs";
 import { verificadoresDe } from "./lib/mapa-suites.mjs";
 import { alvosDoDiff } from "./lib/varredura-diff.mjs";
 import { medeCobertura, quantosWorkers, copiaDoRepo } from "./lib/varredura-paralela.mjs";
@@ -289,13 +294,28 @@ const argPiso = process.argv.find((a) => a.startsWith("--timeout-piso="));
 const pisoPedido = Number(argPiso?.slice("--timeout-piso=".length));
 const pisoMs = Number.isFinite(pisoPedido) && pisoPedido > 0 && pisoPedido <= 2 ** 31 - 1 ? pisoPedido : undefined;
 
+/** Os conjuntos medidos (#553). Ausente: nenhum (a ordem normal). Ilegivel: DITO, e a ordem normal — um JSON
+ *  estragado so custa tempo, e nunca muda um veredicto (o motor confirma na ordem normal o que nao for do conjunto). */
+function donosDoDisco() {
+  let texto;
+  try {
+    texto = readFileSync(join(ROOT, DONOS_JSON), "utf8");
+  } catch {
+    return {};
+  }
+  const r = leDonos(texto);
+  if (r.ok) return r.donos;
+  console.log(`  DONOS ILEGIVEIS  ${DONOS_JSON}: ${r.erro} — a ordem normal nos alvos medidos (so custa tempo; regenerar com o gravar-donos.mjs)`);
+  return {};
+}
+
 /** Mede o que ficou em `medir` e IMPRIME o veredicto. A medicao vive em `lib/`; a decisao sobre
  *  o que cada numero significa fica aqui, que e onde vive o exit code. */
 async function mede() {
   if (listarSo || medir.length === 0) return;
   const t0 = Date.now();
   totalDaArvore = totalDeSitios(medir);
-  const { baselinesVermelhas, ordemDependente, resultados, msBaselines } = await medeCobertura({ medir: shard?.n ? particao(medir, shard) : medir, copias, pisoMs });
+  const { baselinesVermelhas, ordemDependente, resultados, msBaselines } = await medeCobertura({ medir: shard?.n ? particao(medir, shard) : medir, copias, pisoMs, donos: donosDoDisco() });
   // A linha ORDEM DEPENDENTE ja saiu do motor no momento; aqui so se decide que reprova (#156).
   if (ordemDependente.length) falhou = true;
 
@@ -355,38 +375,12 @@ try {
       continue;
     }
 
-    const linhas = src.split("\n");
-    // Linhas de COMENTARIO nao sao sitios de aviso. Sem isto, um comentario que MENCIONE o
-    // sinal (`... reportados pelo fatal() daqui`) contava como sitio, a mutacao nao mudava
-    // comportamento nenhum, a suite ficava verde e a varredura dizia INCOMPLETA — mandava
-    // escrever um teste para um sitio que nao existe. Aconteceu de facto neste repo, uma
-    // linha depois de eu ter escrito o comentario.
-    const comentario = (l) => /^\s*(?:\/\/|\*|\/\*)/.test(l);
-    // O conteudo das STRINGS tambem nao e um sitio. Pela mesma razao que um comentario nao
-    // e: `skip()` dentro de uma mensagem e texto, nao uma chamada. Medido no modo `--skips`,
-    // nesta mesma linha do proprio varredor:
-    //   console.log(`  SEM SKIPS  ${alvo}: nao tem sitios skip()/note() — ...`)
-    // que era contada como DOIS sitios e reportada como `LINHA AMBIGUA` — um verificador a
-    // mandar reescrever a sua propria mensagem de erro.
-    //
-    // Substitui por espacos em vez de remover: o comprimento fica igual, logo o indice de
-    // cada correspondencia serve para mutar a linha ORIGINAL. Sem isso, o `replace` sobre o
-    // original podia acertar na ocorrencia dentro da string em vez de na chamada a serio.
-    const semStrings = (l) =>
-      l.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`/g, (m) => m[0] + " ".repeat(m.length - 2) + m[m.length - 1]);
-    const visiveis = linhas.map((l) => (comentario(l) ? " ".repeat(l.length) : semStrings(l)));
-    const sitios = visiveis.map((l, i) => (sinal.test(l) ? i : -1)).filter((i) => i !== -1);
-
-    // `sitios` e indexado por LINHA e o `replace` nao e global, logo duas chamadas de aviso
-    // na mesma linha contam como uma: a segunda nunca e desligada isoladamente e herda a
-    // cobertura da primeira. Nao ha linhas assim hoje; se aparecerem, o silencio seria pior.
-    const global = new RegExp(sinal.source, sinal.flags.includes("g") ? sinal.flags : sinal.flags + "g");
-    for (const i of sitios) {
-      const n = [...visiveis[i].matchAll(global)].length;
-      if (n > 1) {
-        console.log(`  LINHA AMBIGUA  ${alvo}:${i + 1} tem ${n} avisos na mesma linha — separa-los para cada um ser medido`);
-        falhou = true;
-      }
+    // A leitura do texto (comentarios e strings fora; as linhas com dois avisos) vive em `lib/sitios.mjs` (#553),
+    // partilhada com o `gravar-donos.mjs`. O que cada coisa SIGNIFICA decide-se aqui.
+    const { linhas, visiveis, sitios, ambiguas } = sitiosDe(src, sinal);
+    for (const { i, n } of ambiguas) {
+      console.log(`  LINHA AMBIGUA  ${alvo}:${i + 1} tem ${n} avisos na mesma linha — separa-los para cada um ser medido`);
+      falhou = true;
     }
 
     if (sitios.length === 0) {
