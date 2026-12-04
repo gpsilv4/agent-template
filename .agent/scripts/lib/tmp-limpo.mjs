@@ -117,6 +117,8 @@ export const PREFIXOS_DE_TESTE = [
   "textos-hook-test-",
   // Do `tests-fronteira-chavetas.mjs` (#656): a caixa onde o bash corre as formas com chavetas, para provar que escrevem.
   "chavetas-test-",
+  // Do `tests-donos-medidos.mjs` (#553): as duas copias falsas e a suite que diz o TMPDIR de cada worker.
+  "donos-corredor-",
   // Do `tests-suites-em-paralelo.mjs` (#337): as suites falsas e o registo partilhado. A simulacao de
   // derivado disse-o primeiro, outra vez — ela corre todas as suites, e eu tinha corrido so as minhas.
   "paralelo-test-",

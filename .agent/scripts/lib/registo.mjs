@@ -21,7 +21,8 @@
 import { readdirSync, existsSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
-import { ORDENA_POR_ALVO, ENV_ALVO, ENV_SO_DONO, MARCA_FIM_DO_DONO, EH_MODULO_DE_TESTE, donoDe } from "./ordem-por-alvo.mjs";
+import { ORDENA_POR_ALVO, MEDIDAS, ENV_ALVO, ENV_DONOS, ENV_MARCAS, ENV_SO_DONO, MARCA_FIM_DO_DONO, MARCA_MODULO, MARCA_FIM_DOS_MODULOS, EH_MODULO_DE_TESTE, donoDe } from "./ordem-por-alvo.mjs";
+import { filtraConjunto } from "./donos-medidos.mjs";
 
 /** Recusa com a razao e o que fazer. Nunca "passa por nao ter conseguido medir". */
 function fatal(msg) {
@@ -154,14 +155,23 @@ export async function registaDescobertos({ dir, entryPoint, ctx = {}, contagem, 
   }
 
   const ordena = ORDENA_POR_ALVO.includes(entryPoint) && Boolean(process.env[ENV_ALVO]);
-  const dono = ordena ? donoDe(process.env[ENV_ALVO], meus.map((m) => m.nome)) : null;
+  // A precedencia (#553): numa suite MEDIDA, o conjunto do `ENV_DONOS` (filtrado pelos modulos que existem)
+  // ou nada; nas outras, a convencao. O conjunto corre a frente pela ordem NORMAL, e a marca sai depois do
+  // ULTIMO membro: os predecessores de cada membro sao um subconjunto dos de sempre.
+  const medida = MEDIDAS.includes(entryPoint);
+  const conjunto = ordena && medida ? filtraConjunto(String(process.env[ENV_DONOS] ?? "").split(","), meus.map((m) => m.nome)) : null;
+  const dono = ordena && !medida ? donoDe(process.env[ENV_ALVO], meus.map((m) => m.nome)) : null;
+  const ultimo = conjunto ? conjunto[conjunto.length - 1] : dono;
   const soDono = ordena && process.env[ENV_SO_DONO] === "1";
   if (soDono && typeof aoFimDoDono !== "function") {
     fatal(`${ENV_SO_DONO} pedido, mas ${entryPoint} nao passou \`aoFimDoDono\` — sem ele o registo teria de decidir o exit code, e nao sabe das falhas`);
   }
-  if (dono) meus.sort((a, b) => (a.nome === dono ? -1 : b.nome === dono ? 1 : 0));
+  if (conjunto) meus.splice(0, meus.length, ...meus.filter((m) => conjunto.includes(m.nome)), ...meus.filter((m) => !conjunto.includes(m.nome)));
+  else if (dono) meus.sort((a, b) => (a.nome === dono ? -1 : b.nome === dono ? 1 : 0));
+  const marcas = process.env[ENV_MARCAS] === "1";
 
   for (const { nome, mod } of meus) {
+    if (marcas) console.log(`${MARCA_MODULO}${nome} --`);
     const antes = contagem();
     mod.registar(ctx);
     const depois = contagem();
@@ -175,7 +185,7 @@ export async function registaDescobertos({ dir, entryPoint, ctx = {}, contagem, 
     registados.push(nome);
     // Por ESTA ordem (2.a passagem do `plan-auditor`): a contribuicao ja foi conferida acima (um
     // dono com 0 testes reprova antes de haver marca), depois a marca, depois o fim.
-    if (nome === dono) {
+    if (nome === ultimo) {
       console.log(MARCA_FIM_DO_DONO);
       if (soDono) {
         aoFimDoDono();
@@ -184,6 +194,7 @@ export async function registaDescobertos({ dir, entryPoint, ctx = {}, contagem, 
     }
   }
 
+  if (marcas) console.log(MARCA_FIM_DOS_MODULOS);
   if (registados.length === 0) {
     fatal(
       `nenhum dos ${nomes.length} modulo(s) em ${dir} declara \`entryPoint: "${entryPoint}"\`.\n` +

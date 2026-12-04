@@ -233,6 +233,7 @@ export const ISENCOES = [
   { ficheiro: ".claude/hooks/reinject-fronteiras.mjs", literal: "CLAUDE.md", porque: "o ponto de entrada e do projeto (o hook le as Fronteiras DELE)" },
   { ficheiro: ".agent/scripts/lib/mapa-suites.mjs", literal: ".agent/scripts/", porque: "dados da tabela (as suites que cada regra nomeia), e nao uma leitura" },
   { ficheiro: ".agent/scripts/lib/mapa-suites.mjs", literal: ".agent/scripts/tests/", porque: "dados da tabela (as suites que cada regra nomeia), e nao uma leitura" },
+  { ficheiro: ".agent/scripts/lib/ordem-por-alvo.mjs", literal: ".agent/scripts/donos-medidos.json", porque: "o nome do JSON dos donos (#553): le-o a varredura e o gravar-donos, nenhum dos dois no upgrade parcial; o runner nao" },
 ];
 
 const coberto = (p, lista) => lista.some((e) => e === p || (e.endsWith("/") && (p.startsWith(e) || p === e.slice(0, -1))));

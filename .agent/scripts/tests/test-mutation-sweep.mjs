@@ -38,6 +38,7 @@ const listarDirDoRepo = (rel) => {
   }
 };
 import { test, avaliar, registarResultado, resumo } from "./harness/test-sweep-harness.mjs";
+import { confereMedida, ENTRY_MEDIDA } from "./harness/fixture-ordem.mjs";
 import { casosDoDiff, casosDoList } from "./harness/casos-modos.mjs";
 // O verificador falso, a suite falsa, o `sandbox()` e os contadores vivem no harness: a suite
 // passou as 500 linhas e a catraca do Guard 17 exige dividir antes de acrescentar. O que fica
@@ -117,21 +118,57 @@ test("ordem por alvo: sitio morto SO de fora do dono e confirmado e conta", { su
 // com estas chaves exportadas a mao, a baseline corria so o dono e saia verde sobre uma suite
 // parcial, e a "confirmacao na ordem normal" deixava de ser normal. O motor apaga-as do
 // ambiente herdado; sem isso o `zzz` sai por cobrir.
-test("ordem por alvo: SWEEP_ALVO/SWEEP_SO_DONO herdados nao mudam o veredicto", { suite: ".agent/scripts/tests/test-guards.mjs", ordem: "foraDoDono",
-  env: { SWEEP_ALVO: ".agent/scripts/fake-check.mjs", SWEEP_SO_DONO: "1" } }, [], {
+test("ordem por alvo: SWEEP_ALVO/SWEEP_SO_DONO/SWEEP_DONOS/SWEEP_MARCAS herdados nao mudam o veredicto", { suite: ".agent/scripts/tests/test-guards.mjs", ordem: "foraDoDono",
+  env: { SWEEP_ALVO: ".agent/scripts/fake-check.mjs", SWEEP_SO_DONO: "1", SWEEP_DONOS: "tests-outro.mjs", SWEEP_MARCAS: "1" } }, [], {
   code: 0,
   includes: ["fake-check.mjs: 2/2 sitios", "[dono primeiro: 1 confirmacao(oes) na ordem normal, 0 divergencia(s)]"],
   excludes: ["INCOMPLETA", "ORDEM DEPENDENTE"],
 });
 test("ordem por alvo: dono que so fica verde com outro antes -> ORDEM DEPENDENTE, e reprova", { suite: ".agent/scripts/tests/test-guards.mjs", ordem: "dependente", segundoSitio: false }, [], {
   code: 1,
-  includes: ["ORDEM DEPENDENTE  .agent/scripts/fake-check.mjs", "fake-check.mjs: 1/1 sitios", "VARREDURA NAO CONCLUSIVA"],
+  includes: ["ORDEM DEPENDENTE  .agent/scripts/fake-check.mjs", "tambem repetida sozinha — FAIL  dono: preparado; carga ", "fake-check.mjs: 1/1 sitios", "VARREDURA NAO CONCLUSIVA"],
   excludes: ["[dono primeiro:"],
+});
+// Uma prova que falha UMA vez (a carga, #674) repete-se sozinha e passa: o alvo nao perde o ganho (M2 do leitor 2 do #553).
+test("ordem por alvo: a prova do prefixo que falha uma vez so e repetida sozinha, e o dono fica ligado", { suite: ".agent/scripts/tests/test-guards.mjs", ordem: "provaFalhaUmaVez", segundoSitio: false }, [], {
+  code: 0, includes: ["[dono primeiro:", "Cobertura de mutacao completa", "   3 corrida(s)"], excludes: ["ORDEM DEPENDENTE"], // 2 provas + 1 mutante
 });
 test("ordem por alvo: vermelho que so existe na ordem nova -> ORDEM MUDOU O VEREDICTO, vale a normal", { suite: ".agent/scripts/tests/test-guards.mjs", ordem: "diverge" }, [], {
   code: 1,
   includes: ["ORDEM MUDOU O VEREDICTO  .agent/scripts/fake-check.mjs:", "vale o da ordem normal (verde, nao coberto)", "INCOMPLETA", "1/2 sitios cobertos"],
   excludes: ["Cobertura de mutacao completa"],
+});
+// --- O dono MEDIDO (#553): a suite `test-hooks.mjs` (em `MEDIDAS`), o conjunto no JSON dos donos ---------------
+const MEDIDA = ".agent/scripts/tests/test-hooks.mjs";
+const DONOS = (lista) => JSON.stringify({ donos: { "test-hooks.mjs": { ".agent/scripts/fake-check.mjs": lista } } });
+// Com os DOIS modulos no conjunto, os dois sitios morrem dentro dele: 0 confirmacoes. A convencao (so o
+// `tests-fake-check`) daria 1 — logo o 0 prova que o conjunto do JSON e o que corre a frente.
+test("dono medido: o conjunto do JSON corre a frente, pela ordem normal, e os dois sitios morrem nele", { suite: MEDIDA,
+  ordem: { variante: "foraDoDono", medida: true, donos: DONOS(["tests-outro.mjs", "tests-fake-check.mjs"]) } }, [], {
+  code: 0, includes: ["fake-check.mjs: 2/2 sitios", "[dono primeiro: 0 confirmacao(oes) na ordem normal, 0 divergencia(s)]"], excludes: ["ORDEM DEPENDENTE", "DONOS ILEGIVEIS"],
+});
+// A prova do prefixo e UMA por (suite, alvo): a 1.a entrada corre 3 vezes (prova + 2 sitios), a 2.a do mesmo alvo 2.
+// Por entrada eram 3 e 3 — no repo, +44% de CPU no `lib/fronteira.mjs` (11 entradas; P8 do #553).
+test("dono medido: duas entradas do MESMO alvo pagam UMA prova do prefixo", { suite: MEDIDA,
+  ordem: { variante: "foraDoDono", medida: true, duasEntradas: true, donos: DONOS(["tests-outro.mjs", "tests-fake-check.mjs"]) } }, [], {
+  code: 0, includes: ["(par 2 de 2)", "Cobertura de mutacao completa"], excludes: ["ORDEM DEPENDENTE"],
+  extra: (_d, out) => /\s3 corrida\(s\).*\(par 1 de 2\)/.test(out) && /\s2 corrida\(s\).*\(par 2 de 2\)/.test(out) ? [] : ["esperado 3 corridas na entrada 1 e 2 na 2"],
+});
+// A D5: numa suite medida a convencao fica DESLIGADA — sem JSON, a ordem normal, mesmo com um `tests-fake-check.mjs`.
+test("dono medido: sem JSON, a ordem normal (a convencao desligada numa suite medida)", { suite: MEDIDA, ordem: { variante: "foraDoDono", medida: true } }, [], {
+  code: 0, includes: ["fake-check.mjs: 2/2 sitios", "Cobertura de mutacao completa"], excludes: ["[dono primeiro:", "ORDEM DEPENDENTE"],
+});
+// O achado 1 da Fase 0: um conjunto cujos membros ja nao existem e `null` — a ordem normal, nunca `ORDEM DEPENDENTE`.
+test("dono medido: um JSON velho (membros apagados) so custa tempo — ordem normal, verde", { suite: MEDIDA,
+  ordem: { variante: "foraDoDono", medida: true, donos: DONOS(["tests-apagado.mjs"]) } }, [], {
+  code: 0, includes: ["fake-check.mjs: 2/2 sitios", "Cobertura de mutacao completa"], excludes: ["[dono primeiro:", "ORDEM DEPENDENTE"],
+});
+test("dono medido: um JSON ilegivel diz-se, e a ordem normal (o veredicto igual)", { suite: MEDIDA, ordem: { variante: "foraDoDono", medida: true, donos: "{ nao e json" } }, [], {
+  code: 0, includes: ["DONOS ILEGIVEIS  .agent/scripts/donos-medidos.json", "fake-check.mjs: 2/2 sitios", "Cobertura de mutacao completa"], excludes: ["[dono primeiro:"],
+});
+test("dono medido: um conjunto que so fica verde com outro antes -> ORDEM DEPENDENTE, e reprova", { suite: MEDIDA, segundoSitio: false,
+  ordem: { variante: "dependente", medida: true, donos: DONOS(["tests-fake-check.mjs"]) } }, [], {
+  code: 1, includes: ["ORDEM DEPENDENTE  .agent/scripts/fake-check.mjs", "VARREDURA NAO CONCLUSIVA"], excludes: ["[dono primeiro:"],
 });
 
 // --- Um TMPDIR por worker (#170) -----------------------------------------------
@@ -407,6 +444,12 @@ registarResultado(
     (p) => `nao devia ter apontado nada; apontou "${p}"`
   )
 );
+
+// A recusa da fixture da ordem (o par dela em `PARES`): um runner medido sem as tres pecas recusa; o verdadeiro passa.
+registarResultado("fixture-ordem: um ENTRY_MEDIDA cujos replace nao aplicaram recusa, e o verdadeiro passa", (() => {
+  const recusa = (e) => { try { confereMedida(e); return false; } catch { return true; } };
+  return [...(recusa("o runner da convencao") ? [] : ["um runner sem as pecas nao recusou"]), ...(recusa(ENTRY_MEDIDA) ? ["o ENTRY_MEDIDA verdadeiro recusou"] : [])];
+})());
 
 // --- A lista de pastas que a descoberta varre -------------------------------------------
 // `alvosNoDisco` decide QUEM tem de ter par. Uma pasta que lhe falte nao produz erro nenhum:
