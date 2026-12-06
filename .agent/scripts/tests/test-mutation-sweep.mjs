@@ -16,7 +16,8 @@
  *
  * O MOTOR DE MEDICAO vive em `lib/varredura-paralela.mjs` (fila de sitios, uma copia por worker,
  * baselines deduplicadas por suite) e e exercitado por estes testes atraves do varredor — nao
- * tem suite propria, e por isso e aqui que ele esta coberto (e o `lib/varredura-tempos.mjs`, #374b).
+ * tem suite propria, e por isso e aqui que ele esta coberto (e o `lib/varredura-tempos.mjs`, #374b; e o
+ * `lib/causa-rebentou.mjs`, #674, nos casos de `harness/casos-rebentou.mjs`).
  *
  * Sem dependencias e sem package.json, como os outros scripts de `.agent/scripts/`.
  *
@@ -39,6 +40,7 @@ const listarDirDoRepo = (rel) => {
 };
 import { test, avaliar, registarResultado, resumo } from "./harness/test-sweep-harness.mjs";
 import { confereMedida, ENTRY_MEDIDA } from "./harness/fixture-ordem.mjs";
+import { casosDoRebentou } from "./harness/casos-rebentou.mjs";
 import { casosDoDiff, casosDoList } from "./harness/casos-modos.mjs";
 // O verificador falso, a suite falsa, o `sandbox()` e os contadores vivem no harness: a suite
 // passou as 500 linhas e a catraca do Guard 17 exige dividir antes de acrescentar. O que fica
@@ -59,7 +61,7 @@ test("deteta um sitio de aviso que nenhum teste exercita", {}, [], {
 // (`:260`, `:279`) e que la foi remendado a mao, com um lookbehind de cada vez.
 test("suite que REBENTA nao conta como cobertura", { mutacaoRebenta: true }, [], {
   code: 1,
-  includes: ["REBENTOU", "sem nenhum FAIL", "INCOMPLETA", "(rebentou: sem FAIL)", "VARREDURA NAO CONCLUSIVA"],
+  includes: ["REBENTOU", "sem nenhum FAIL", "tambem repetido sozinho", "(exit 1: SyntaxError", "INCOMPLETA", "(rebentou: sem FAIL)", "VARREDURA NAO CONCLUSIVA"],
   // A prova de que isto mede o que diz: sem a exigencia de `FAIL`, este mesmo cenario dava
   // `Cobertura de mutacao completa`. E o unico sitio do repo onde os dois se distinguem.
   excludes: ["Cobertura de mutacao completa"],
@@ -101,9 +103,12 @@ test("mutante que PENDURA: timeout, sitio nomeado, nao medido, e nenhum neto viv
 // que o tecto a corte MUITO antes (o `run()` do harness estoura aos 120 s) e sem `TIMEOUT`.
 test("mutante que IMPRIME sem parar: o tecto de saida corta-o, e e rebentou", { segundoSitio: false, mutacaoTransborda: true }, [], {
   code: 1,
-  includes: ["REBENTOU", "(rebentou: sem FAIL)", "INCOMPLETA"],
+  includes: ["REBENTOU", "(exit ?: a saida passou o tecto e a corrida foi cortada)", "(rebentou: sem FAIL)", "INCOMPLETA"],
   excludes: ["TIMEOUT", "Cobertura de mutacao completa"],
 });
+
+// --- Um REBENTOU repete-se uma vez, sozinho, e diz a causa (#674) — os casos em `harness/casos-rebentou.mjs` ---
+casosDoRebentou(test, registarResultado);
 
 // --- Ordem por alvo (#156) ----------------------------------------------------
 // A suite falsa cumpre o protocolo (`tests/harness/fixture-ordem.mjs`). O que se afirma e o que

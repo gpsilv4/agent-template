@@ -25,7 +25,7 @@
  * Por isso cada copia guarda o PID de quem a criou, e so se apaga o que ja nao tem dono.
  */
 
-import { mkdtempSync, readdirSync, rmSync, statSync } from "fs";
+import { mkdtempSync, readdirSync, rmSync, statSync, cpSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 
@@ -69,6 +69,21 @@ export function processoVivo(pid) {
 export function criaTmp(prefixo) {
   // A copia sai EXACTAMENTE como sairia sem este modulo: nada e escrito la dentro.
   return mkdtempSync(join(tmpdir(), `${prefixo}${process.pid}-`));
+}
+
+/** Uma copia do repo onde a mutacao acontece, sem `.git` (grande e irrelevante), `node_modules`
+ *  e `.next`. Saiu do `mutation-sweep.mjs` quando ele chegou as 500 linhas (#308), e do
+ *  `lib/varredura-paralela.mjs` pela mesma razao (#674; ele reexporta-a); quem limpa as
+ *  copias de corridas interrompidas, e o diz, continua a ser o `mutation-sweep.mjs`.
+ * @param {string} raiz o repo real
+ * @returns {string} a pasta da copia */
+export function copiaDoRepo(raiz) {
+  const dir = criaTmp("mutation-sweep-");
+  const excluir = new Set([".git", "node_modules", ".next", ".DS_Store"]);
+  for (const entrada of readdirSync(raiz)) {
+    if (!excluir.has(entrada)) cpSync(join(raiz, entrada), join(dir, entrada), { recursive: true });
+  }
+  return dir;
 }
 
 /** Os prefixos que as SUITES usam para as suas fixtures.

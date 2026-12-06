@@ -70,7 +70,7 @@ O `--diff` escolhe por **duas vias**: o ficheiro alterado **e** um alvo, ou leva
 
 **Vermelho nao e o mesmo que coberto.** Um sitio so conta como coberto se a suite mutada imprimir
 um `FAIL` — a prova de que um TESTE apanhou a mutacao. Sair `!= 0` sem isso e a suite a rebentar
-(sintaxe partida, import morto), e reporta-se `REBENTOU`, nao cobertura.
+(sintaxe partida, import morto): `REBENTOU` (repetido 1x sozinho, com a causa, #674).
 
 > **Guard 18** (no mesmo modulo do 15): cada `TPn` do catalogo do template tem de ter a sua
 > seccao em `src/docs/anti-patterns-why.md`. A outra direccao ja estava fechada — uma seccao

@@ -221,13 +221,13 @@ export const SUITES = [
   // Os casos da prosa contra a atribuicao sairam do `test-commit-msg` para o harness (#400): a suite importa-os.
   { re: /^\.agent\/scripts\/tests\/harness\/casos-commit-msg-prosa\.mjs$/, verifica: [S("test-commit-msg.mjs")] },
   // Os casos dos modos (`--list`, `--diff`) sairam da suite para o harness (#400): a suite importa-os.
-  { re: /^\.agent\/scripts\/(mutation-sweep\.mjs|tests\/harness\/casos-modos\.mjs)$/, verifica: [S("test-mutation-sweep.mjs")] },
+  { re: /^\.agent\/scripts\/(mutation-sweep\.mjs|tests\/harness\/casos-(?:modos|rebentou)\.mjs)$/, verifica: [S("test-mutation-sweep.mjs")] },
   // A suite falsa MEDIDA da fixture (#553) tambem e a sandbox do `tests-gravar-donos.mjs`, do `test-guards`.
   { re: /^\.agent\/scripts\/tests\/harness\/fixture-ordem\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   // Os DONOS MEDIDOS (#553): o script que os grava, e o JSON que ele gera (o `tests-donos-medidos` le o do repo).
   { re: /^\.agent\/scripts\/(gravar-donos\.mjs|donos-medidos\.json)$/, verifica: [S("test-guards.mjs")] },
-  // A fixture da varredura e tambem usada pelo `tests-varredura-shards.mjs`, do `test-guards` (#308).
-  { re: /^\.agent\/scripts\/tests\/harness\/test-sweep-harness\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  // A fixture da varredura (e a do REBENTOU, #674, que ela importa) e tambem usada pelo `tests-varredura-shards.mjs`, do `test-guards` (#308).
+  { re: /^\.agent\/scripts\/tests\/harness\/(?:test-sweep-harness|fixture-rebenta)\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   // O hook com PRAZO (#650): testado no `tests-hook-com-prazo.mjs` (do `test-guards`), e usado pelo `corre` da `test-hooks`.
   { re: /^\.agent\/scripts\/tests\/harness\/hook-com-prazo\.mjs$/, verifica: [S("test-guards.mjs"), ".claude/hooks/tests/test-hooks.mjs", S("test-modo-upgrade.mjs")] },
   // ESTE ficheiro, e a regra vem ANTES da generica de `lib/` — a ordem da tabela e a
@@ -246,8 +246,8 @@ export const SUITES = [
   // E quem o IMPORTA tambem (#271): o mapa de suites (a ligacao ao `PARES`) e a cobertura da superficie.
   { re: /^\.agent\/scripts\/lib\/pares(?:-hooks|-chavetas|-publicos|-simuladores|-guards)?\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-mapa-suites.mjs"), S("test-test-surface.mjs")] },
   // O `varredura-paralela.mjs` tambem e importado pelo `tests-fail-fast.mjs`, do `test-guards` (#271); e o `varredura-tempos.mjs`
-  // (#374b) alcanca-o o `tests-varredura-shards.mjs`, do mesmo `test-guards`, ao correr o varredor.
-  { re: /^\.agent\/scripts\/lib\/varredura-(?:paralela|tempos)\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  // (#374b) alcanca-o o `tests-varredura-shards.mjs`, do mesmo `test-guards`, ao correr o varredor; o `causa-rebentou` (#674) e dele.
+  { re: /^\.agent\/scripts\/lib\/(?:varredura-(?:paralela|tempos)|causa-rebentou)\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   // Os shards da varredura (#308). A fatia vai na fixture do `test-mutation-sweep` (o varredor
   // importa-a) e e testada no `tests-varredura-shards.mjs`; o portao so no segundo.
   // O `--diff` da varredura, que saiu do `mutation-sweep.mjs` (#317): quem o exercita e a suite dele e o

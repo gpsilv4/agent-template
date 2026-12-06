@@ -20,6 +20,7 @@ import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
 import { montaOrdem } from "./fixture-ordem.mjs";
+import { RAMO_APANHADO, ramoQueRebenta } from "./fixture-rebenta.mjs";
 // O modo fail-fast lido do MESMO sitio que o motor escreve (#157, `TP8`).
 import { FAIL_FAST } from "./relatorio.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -87,7 +88,7 @@ if (r.code === 0 || !r.out.includes("encontrei 'mau'")) { console.log("  FAIL  o
 console.log("ok");
 `;
 
-export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null } = {}) {
+export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sweep-test-"));
   mkdirSync(join(dir, ".agent/scripts"), { recursive: true });
 
@@ -203,6 +204,8 @@ export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<!
             `{ console.log("  FAIL  o verificador nao avisou"); process.exit(1); }`,
             `{ const bloco = "x".repeat(1 << 20) + "\\n"; const um = () => process.stdout.write(bloco, um); um(); }`
           )
+      : mutacaoSaiSemFail // #674: sai 3 com `PENDUROU`, sem `FAIL`, sempre ou so na 1.a corrida (`fixture-rebenta.mjs`)
+        ? FAKE_TEST.replace(RAMO_APANHADO, ramoQueRebenta(mutacaoSaiSemFail, join(dir, "rebentou.marca")))
       : mutacaoPendura
         // #154: com a mutacao, em vez de `FAIL` a suite lanca um NETO que nunca acaba (e grava o
         // pid dele, para o teste confirmar que morreu) e PENDURA. Sem timeout por mutante, a

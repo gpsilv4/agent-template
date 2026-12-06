@@ -32,13 +32,14 @@
  * a ser o **Guard 19** (`guards/isolamento.mjs`).
  */
 
-import { writeFileSync, readFileSync, readdirSync, mkdtempSync, rmSync, cpSync } from "fs";
-import { criaTmp } from "./tmp-limpo.mjs";
+import { writeFileSync, readFileSync, readdirSync, mkdtempSync, rmSync } from "fs";
+export { copiaDoRepo } from "./tmp-limpo.mjs"; // vivia aqui; saiu pelas 500 linhas (#674), e quem a importa daqui nao muda
 import { spawn } from "child_process";
 import { availableParallelism, loadavg, tmpdir } from "os";
 import { join, dirname, basename } from "path";
 import { ORDENA_POR_ALVO, MEDIDAS, ENV_ALVO, ENV_DONOS, ENV_MARCAS, ENV_SO_DONO, MARCA_FIM_DO_DONO, EH_MODULO_DE_TESTE, donoDe } from "./ordem-por-alvo.mjs";
 import { filtraConjunto, causaDoPrefixo } from "./donos-medidos.mjs";
+import { causaDoRebentamento } from "./causa-rebentou.mjs";
 import { ENV_SHARD, ENV_RELATORIO } from "./varredura-fatia.mjs";
 
 /** Quantos processos em paralelo, a partir do que o utilizador pediu.
@@ -136,7 +137,7 @@ const passa = (suiteCopia, cwd, extraEnv, limiteMs = TETO_BASELINE_MS) =>
     const fim = (codigo) => {
       clearTimeout(relogio);
       vivos.delete(filho);
-      resolve({ ok: codigo === 0 && !estourou && !transbordou, out: saida.stdout + saida.stderr, ms: Date.now() - t0, timeout: estourou });
+      resolve({ ok: codigo === 0 && !estourou && !transbordou, codigo, out: saida.stdout + saida.stderr, ms: Date.now() - t0, timeout: estourou, transbordou });
     };
     // `error` (o `node` nao arrancou) e `close` podem chegar os dois; so o primeiro conta.
     let resolvido = false;
@@ -412,7 +413,8 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS, d
   const confirmacoes = medidos.map(() => 0);
   const divergencias = medidos.map(() => 0);
 
-  await emParalelo(itens, workers, async ({ t, i }, w) => {
+  /** Mede o sitio `i` do alvo `t` no worker `w` (com a confirmacao na ordem normal, se for preciso) e repoe a copia. */
+  const medeItem = async ({ t, i }, w) => {
     const m = medidos[t];
     const alvoCopia = join(copias[w], m.alvo);
     writeFileSync(alvoCopia, mutaLinha(m, i));
@@ -441,24 +443,39 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS, d
       r = await corre(w, suite, FAIL_FAST_ENV, limite);
       soma(m, r);
     }
-    const ficouVermelha = !r.ok;
-    // Repor ANTES de o worker pegar no item seguinte (e DEPOIS da confirmacao, que tem de ver a
-    // mesma mutacao): o proximo item pode ser de outro alvo, e uma copia suja envenenava-o.
+    // Repor ANTES do item seguinte (e DEPOIS da confirmacao, que ve a mesma mutacao): uma copia suja envenenava-o.
     writeFileSync(alvoCopia, m.src);
+    return r;
+  };
+  const regista = ({ t, i }, r) => {
+    const m = medidos[t];
     const entrada = { ln: i + 1, txt: m.linhas[i].trim().slice(0, 90) };
     if (r.timeout) {
-      // Impresso NO MOMENTO e nao so no relatorio final: se o job morrer a seguir no tecto, esta
-      // linha ja esta no log — que era exatamente o que faltava.
-      console.log(`  TIMEOUT  ${m.alvo}:${i + 1} a suite nao terminou em ${Math.round(limite / 1000)}s — nao medido`);
+      // Impresso NO MOMENTO e nao so no fim: se o job morrer a seguir no tecto, a linha ja esta no log.
+      console.log(`  TIMEOUT  ${m.alvo}:${i + 1} a suite nao terminou em ${Math.round(limiteDe(m) / 1000)}s — nao medido`);
       naoCobertos[t].push({ ...entrada, motivo: "timeout" });
-    } else if (!ficouVermelha) naoCobertos[t].push(entrada);
+    } else if (r.ok) naoCobertos[t].push(entrada);
     else if (!PROVA_DE_FALHA.test(r.out)) {
-      // Vermelha SEM um unico `FAIL`: a suite rebentou, nao houve teste a apanhar nada. Contar
-      // isto como cobertura e o defeito que o `pares.mjs` ja documentou duas vezes.
-      console.log(`  REBENTOU  ${m.alvo}:${i + 1} saiu != 0 sem nenhum FAIL — nao e cobertura`);
+      // Vermelha SEM um `FAIL`: nenhum teste apanhou nada. Conta-la como cobertura e o defeito que o `pares.mjs` documenta.
+      console.log(`  REBENTOU  ${m.alvo}:${i + 1} saiu != 0 sem nenhum FAIL, tambem repetido sozinho — nao e cobertura (${causaDoRebentamento(r)})`);
       naoCobertos[t].push({ ...entrada, motivo: "rebentou" });
     }
+  };
+  const aRepetir = [];
+  await emParalelo(itens, workers, async (it, w) => {
+    const r = await medeItem(it, w);
+    if (veredicto(r) !== "rebentou") return regista(it, r);
+    console.log(`  A REPETIR  ${medidos[it.t].alvo}:${it.i + 1} rebentou com os workers todos (${causaDoRebentamento(r)}); repete-se sozinho no fim`);
+    aRepetir.push(it); // impresso JA (como o TIMEOUT): se o job morrer no tecto antes da repeticao, o sitio esta no log
   });
+  // Um REBENTOU repete-se UMA vez, sozinho (os workers parados), e vale a 2.a corrida (#674): com 6 workers, um mutante que
+  // deixa um hook lento passa as vezes o prazo do arnes, e sitios diferentes rebentavam em cada varredura (P8 do #553).
+  // Numa ordem ligada a repeticao conta outra confirmacao (os contadores contam corridas, como o `soma`).
+  for (const it of aRepetir) {
+    const r2 = await medeItem(it, 0);
+    if (veredicto(r2) !== "rebentou") console.log(`  INSTAVEL  ${medidos[it.t].alvo}:${it.i + 1} repetido sozinho: ${veredicto(r2)}`);
+    regista(it, r2);
+  }
 
   // Antes de devolver: as pastas de fixture que nenhuma suite apagou (as mortas pelo timeout).
   limpa();
@@ -480,18 +497,4 @@ export async function medeCobertura({ medir, copias, pisoMs = PISO_TIMEOUT_MS, d
       naoCobertos: naoCobertos[t].sort((a, b) => a.ln - b.ln),
     })),
   };
-}
-
-/** Uma copia do repo onde a mutacao acontece, sem `.git` (grande e irrelevante), `node_modules`
- *  e `.next`. Saiu do `mutation-sweep.mjs` quando ele chegou as 500 linhas (#308); quem limpa as
- *  copias de corridas interrompidas, e o diz, continua a ser ele.
- * @param {string} raiz o repo real
- * @returns {string} a pasta da copia */
-export function copiaDoRepo(raiz) {
-  const dir = criaTmp("mutation-sweep-");
-  const excluir = new Set([".git", "node_modules", ".next", ".DS_Store"]);
-  for (const entrada of readdirSync(raiz)) {
-    if (!excluir.has(entrada)) cpSync(join(raiz, entrada), join(dir, entrada), { recursive: true });
-  }
-  return dir;
 }

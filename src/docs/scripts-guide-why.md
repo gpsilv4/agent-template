@@ -455,6 +455,23 @@ deixou de depender de alguem se lembrar do lookbehind certo.
 de controlo negativo, porque uma suite bem escrita deteta-o e reporta `FAIL` — que e o
 comportamento correcto. O cenario tem de partir um modulo **importado**.
 
+### Um `REBENTOU` repete-se uma vez, sozinho, e diz a causa (#674)
+
+**Porque**: na prova do #553 (P8, 4 dez) sitios diferentes rebentaram em cada varredura, e a linha so dizia "saiu
+`!= 0` sem nenhum FAIL" — nao havia como saber se era um hook pendurado no prazo do arnes (`hook-com-prazo`, sai 3 com
+`PENDUROU`), um erro, ou o tecto de saida. Medido a 6 dez: a carga de CPU sozinha **nao** o reproduz (8 corridas do
+`test-hooks` sem mutacao, com carga ate 168, todas verdes); a hipotese mais forte e um mutante que deixa um hook lento,
+perto do prazo.
+
+**O que mudou**: um sitio que rebenta com os workers todos mede-se outra vez no worker 0, com os outros parados, e vale
+a 2.a corrida (`INSTAVEL` se mudou). Se rebentar outra vez, continua `REBENTOU` e reprova. A linha `A REPETIR` sai
+logo na 1.a passagem, com a causa: as repeticoes correm em serie no fim, e se o job morrer no tecto antes delas o sitio
+ja esta no log. A causa e o codigo de saida e a 1.a linha `PENDUROU` ou de erro, ou "a saida passou o tecto"
+(`lib/causa-rebentou.mjs`). Os testes contam as corridas (`2 corrida(s)`): o literal da mensagem nao provava que a
+repeticao acontece, nem que e uma so (leitor do #674). Numa ordem por alvo ligada, a repeticao conta outra confirmacao
+— os contadores contam corridas, como o custo. Os prazos de 2-5 s dos hooks **nao** mudaram: nenhuma medicao os culpa,
+e alarga-los custa ao utilizador quando o `git` pendura.
+
 ## O modulo dono primeiro (#156)
 
 **Porque**: com o fail-fast (#140) uma suite sai no primeiro `FAIL`, mas o teste que matava um
