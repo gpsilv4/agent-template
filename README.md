@@ -311,6 +311,7 @@ not to* line, so every agent sees it.
     │   ├── concurrency-ci.mjs  <- A workflow's top-level `concurrency:` block, and what it lacks (#427, #455)
     │   ├── varredura-paralela.mjs <- The sweep's measuring engine: one repo copy per worker
     │   ├── varredura-tempos.mjs   <- ...and its time summary, by target (moved out at 500 lines, #374b)
+    │   ├── causa-rebentou.mjs     <- ...and why a run crashed: the exit code and the PENDUROU/error line (#674)
     │   ├── varredura-fatia.mjs <- The sweep's shard slice: reads `--shard=k/n` / `SWEEP_SHARD`, splits sites
     │   ├── varredura-shards.mjs <- The gate's check that every sweep shard reported, and all sites were measured
     │   ├── plano-ci.mjs       <- Does the sweep apply to this PR? Read from the BASE commit by the `guard-tests` plan step (drives the `sweep` `if:`), recomputed by the gate (#347)
@@ -359,6 +360,8 @@ not to* line, so every agent sees it.
             ├── relatorio.mjs             <- PASS/FAIL counters and the fail-fast mode, one source
             ├── repo-descartavel.mjs      <- The throwaway git repo the CI gate's real shell runs in, and a git that translates (#400)
             ├── casos-modos.mjs           <- The sweep suite's `--list`/`--diff` cases, called in place (#400)
+            ├── casos-rebentou.mjs        <- The sweep suite's crashed-once/crashed-always cases, called in place (#674)
+            ├── fixture-rebenta.mjs       <- The fake suite's branch that exits 3 with PENDUROU, always or once (#674)
             ├── casos-commit-msg-prosa.mjs <- The commit-msg suite's prose-vs-attribution cases, called in place (#400)
             ├── fecho-parcial.mjs         <- The import closure of the boundary, against upgrade-parcial.md's list (#429)
             ├── expressoes-ci.mjs         <- The CI example suite's readers: if: expressions, steps, variants (#439)

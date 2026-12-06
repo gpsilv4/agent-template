@@ -68,12 +68,13 @@ esses ficheiros leem: a suite `test-modo-upgrade.mjs` calcula-o no template e re
 - `.agent/scripts/lib/jobs-workflow.mjs`
 - `.agent/scripts/lib/regex-literal.mjs`
 - `.agent/scripts/lib/espera-ci.mjs`
-- `.agent/scripts/lib/registo.mjs`: o runner do `test-hooks.mjs`, com os cinco abaixo e o harness.
+- `.agent/scripts/lib/registo.mjs`: o runner do `test-hooks.mjs`, com os seis abaixo e o harness.
 - `.agent/scripts/lib/varredura-paralela.mjs`
 - `.agent/scripts/lib/varredura-fatia.mjs`
 - `.agent/scripts/lib/ordem-por-alvo.mjs`
 - `.agent/scripts/lib/donos-medidos.mjs`: o filtro do conjunto MEDIDO de cada alvo (#553); o JSON fica de fora (so a varredura o le)
 - `.agent/scripts/lib/tmp-limpo.mjs`
+- `.agent/scripts/lib/causa-rebentou.mjs`: a causa de um REBENTOU (#674), que o `varredura-paralela` importa
 - `.agent/scripts/tests/harness/relatorio.mjs`
 - `.agent/scripts/tests/harness/hook-com-prazo.mjs`
 <!-- fecho:fim -->
@@ -109,7 +110,7 @@ libs vem antes de quem as importa, e os testes (que nao estao ligados) no fim.
    depois os hooks (`guard-textos-publicos` incluido), a pasta `.claude/agents/`, e a linha `.claude/state/` no
    `.gitignore` (o estado de runtime dos hooks). O `.claude/hooks/tests/` fica para o passo 4.
 4. **O resto da lista do §2**: as libs do runner do `test-hooks.mjs` (`registo`, `varredura-paralela`, `varredura-fatia`,
-   `ordem-por-alvo`, `donos-medidos`, `tmp-limpo`, o `harness/relatorio.mjs` e o `harness/hook-com-prazo.mjs`) e so depois o `.claude/hooks/tests/`; o `check-backlog.mjs`
+   `ordem-por-alvo`, `donos-medidos`, `tmp-limpo`, `causa-rebentou`, o `harness/relatorio.mjs` e o `harness/hook-com-prazo.mjs`) e so depois o `.claude/hooks/tests/`; o `check-backlog.mjs`
    com as suas libs; e os modulos do `minutos-ci.mjs` (os oito da lista do §2) antes dele, que os importa.
 5. **O `.claude/settings.json`**, escrito pelo utilizador: a ligacao dos hooks e o `deny`/`ask` que o
    `simulate-upgrade --projeto` listou. Um hook copiado e nao ligado nunca dispara, e o `test-hooks` nao o ve: a lista
