@@ -241,7 +241,7 @@ const REPEAT_DO_CD = `|repeat\\s+` + CONTAGEM_DO_CD;
 /** O que vem antes de um `cd` que ainda corre na shell atual (#666): as palavras-chave da lista unica (`CHAVES`), varias
  *  seguidas (`if ! cd`, `then if cd`; os dois leitores do PR), o `time` (com o `-p`) e as atribuicoes (`X=1 cd`). So depois de
  *  um separador, para uma mensagem que diga "... if cd x" nao mandar o guard a `x`. Fora do template, para ter par na varredura. */
-const PALAVRA_ANTES_DO_CD = `(?:(?:${[...CHAVES].map((w) => w.replace(/[{!]/g, "\\$&")).join("|")}|time(?:\\s+-p)?|\\w+=(?:"[^"]*"|'[^']*'|[^\\s"';&|()]*))\\s+)*`;
+const PALAVRA_ANTES_DO_CD = `(?:(?:${[...CHAVES].map((w) => w.replace(/[\\^$.*+?()[\]{}|!]/g, "\\$&")).join("|")}|time(?:\\s+-p)?|\\w+=(?:"[^"]*"|'[^']*'|[^\\s"';&|()]*))\\s+)*`;
 const ANTES_DO_CD = String.raw`(?:(?:${[...MODIFICADORES_ZSH, "builtin", "command"].join("|")}${REPEAT_DO_CD})\s+)*`;
 
 /** Diretorios que o comando visita: o `cwd` do payload mais cada `-C`, `--git-dir`, `cd` e
