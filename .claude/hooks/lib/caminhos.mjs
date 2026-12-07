@@ -280,7 +280,7 @@ export const semCitacoes = (t) => {
   // executa fica de parte (um marcador) e le-se depois, tambem uma so vez: lido pelas aspas de fora, `` `a'` ``
   // escondia o resto do comando, e lido duas vezes, `$(echo "x"#; rm <f>)` perdia o `rm` para um comentario.
   const interiores = [];
-  const base = desaspa(semCorposDeHeredoc(t, (x) => `\u0001${interiores.push(x) - 1}\u0001`));
+  const base = desaspa(raizEscrita(semCorposDeHeredoc(t, (x) => `\u0001${interiores.push(x) - 1}\u0001`)));
   const lidos = new Set();
   const texto = base.replace(/\u0001(\d+)\u0001/g, (m, i) => (interiores[+i] === undefined ? m : (lidos.add(+i), semCitacoes(interiores[+i]))));
   // Um marcador que o `desaspa` engoliu (a linha do `<<` abre aspas: `cat <<EOF "`) julga-se no fim: falha fechado.
@@ -392,8 +392,19 @@ function executados(s) {
   return fora;
 }
 
+/** A RAIZ e o directorio escritos por um comando ou com uma aspa no meio, na forma que o `relativo` resolve (#669):
+ *  `$(pwd)`, `$(pwd -P)`, `` `pwd` `` -> `$PWD`; `$(git rev-parse --show-toplevel)` -> `$__RAIZ__`; e a aspa entre a raiz e
+ *  a barra sai (`"$PWD"/<f>`, `"$PWD""/<f>"`, `"$PWD"'/<f>'`, e os pares vazios `""`/`''` entre elas). Com espacos dentro do
+ *  `$( ... )` e o `2>/dev/null` do habito. Medido no `main` (`96bc70e`): no topo, sem aspas ou com a aspa antes da barra,
+ *  apagavam a fronteira e passavam (so `"$(pwd)/<f>"` e `"$(git rev-parse --show-toplevel)/<f>"` negavam). Nao toca no
+ *  resto do texto, e uma aspa ESCAPADA (`\"`) nao abre nada: tira-la escondia o resto do comando (o 1.o leitor do PR). */
+const SUBST_RAIZ = /\$\(\s*(?:pwd(?:\s+-[LP])?|git rev-parse --show-toplevel)(?:\s+2>\s*\/dev\/null)?\s*\)|`pwd(?:\s+-[LP])?`/g;
+export const raizEscrita = (t) => (!/pwd|PWD|show-toplevel/.test(t) ? t
+  : t.replace(SUBST_RAIZ, (m) => (m.includes("show-toplevel") ? "$__RAIZ__" : "$PWD"))
+    .replace(/(?<=(?:^|[^\\])(?:\\\\)*)"(\$(?:\{PWD\}|PWD|__RAIZ__))"(?:""|'')*(?=["']?\/)/g, "$1"));
+
 /** As aspas percorridas como o shell, numa so passagem: uma string SIMPLES (sem espacos nem
- *  metacaracteres nem expansoes, salvo um `$HOME`/`$PWD` inicial) perde as aspas se for o alvo de
+ *  metacaracteres nem expansoes, salvo um `$HOME`/`$PWD`/`$__RAIZ__` inicial) perde as aspas se for o alvo de
  *  uma redireccao ou tiver um caminho da fronteira; o resto citado e apagado, e os comentarios saltam.
  *
  *  Nao por regex: a versao com regex emparelhava a aspa que FECHA uma string com a que abre a
@@ -455,17 +466,12 @@ function desaspa(t) {
     if (c !== '"' && c !== "'") { out += c; visto(c); k++; continue; }
     const j = c === '"' ? fimAspasDuplas(t, k) : t.indexOf("'", k + 1) < 0 ? t.length : t.indexOf("'", k + 1);
     const dentro = t.slice(k + 1, j);
-    const simples = /^(?:\$\{?(?:HOME|PWD)\}?)?[^\s"'$`\\;&|<>()]*$/.test(dentro);
-    // `"$(pwd)/.claude/..."` e `"$(git rev-parse --show-toplevel)/..."` sao caminhos: a raiz ou o
-    // directorio, escritos por um comando (pre-existente, apanhado pela leitura do 193a9a9).
-    const raiz = dentro.match(/^\$\((pwd|git rev-parse --show-toplevel)\)(\/[^\s"'$`\\;&|<>()]*)$/);
+    // `"$(pwd)/.claude/..."` e `"$(git rev-parse --show-toplevel)/..."` sao caminhos (a leitura do 193a9a9): chegam aqui ja
+    // como `$PWD`/`$__RAIZ__` (o `raizEscrita`, #669).
+    const simples = /^(?:\$\{?(?:HOME|PWD|__RAIZ__)\}?)?[^\s"'$`\\;&|<>()]*$/.test(dentro);
     const alvo = "<>".includes(ultimo) || ("&|!".includes(ultimo) && "<>".includes(penultimo));
-    const fronteira = (x) => alvo || NOMEIA.test(x);
     // Entre aspas DUPLAS, o que o shell executa sai a parte (#229); as simples nao expandem.
-    const fica =
-      simples && fronteira(dentro) ? dentro
-        : raiz && fronteira(raiz[2]) ? `${raiz[1] === "pwd" ? "$PWD" : "$__RAIZ__"}${raiz[2]}`
-          : ' "" ';
+    const fica = simples && (alvo || NOMEIA.test(dentro)) ? dentro : ' "" ';
     // O de dentro le-se pelas MESMAS regras de aspas: tal como foi escrito, `"$(grep -E "a|b" <f>)"`
     // partia no `|` do padrao, e um `"` la dentro desemparelhava o resto.
     if (fica === ' "" ' && c === '"') pendentes.push(...executados(dentro).map(desaspa));

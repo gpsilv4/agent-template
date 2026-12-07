@@ -42,9 +42,25 @@ export const PARES_DAS_CHAVETAS = [
   // (Desde o #664 a leitura expandida e a do `expandeShell`: o `demais` e o ciclo das leituras tem os pares mais abaixo.)
   ...[[/if \(r \|\| !cru\.includes\(.{3}\)\) return r;/, "return r;"],
     [/const r2 = julgaUm\(t, ctx, dentroDoGit, true\);/, "const r2 = null;"], [/expandida && citadoExpande\(texto, ctx\)/, "false"],
-    [/expandeChavetas\(texto\.replace\(\/\[\\x27\\x22\\\\\]\/g, .{2}\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
+    [/expandeChavetas\(semAspas\(texto\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
     [/\(\(e\) => e\.demais \|\| /, "((e) => "]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // A raiz escrita (#669): o portao sem chavetas (o `citadoNormaliza`: o `NOMEIA` sobre o texto sem aspas, a normalizacao),
+  // e o `semAspas` (a raiz, as barras, as aspas). O vermelho esta no `tests-fronteira-pwd.mjs`.
+  ...[[/ && !citadoNormaliza\(texto, ctx\)/, ""], [/\(\(s\) => NOMEIA\.test\(s\) && /, "((s) => NOMEIA.test(texto) && "],
+    [/FRONTEIRA\.test\(normalizaCaminhos\(s, ctx \?\? \{\}\)\)\)\(semAspas/, "FRONTEIRA.test(s))(semAspas"],
+    [/=> raizEscrita\(texto\.replace\(/, "=> ((x) => x)(texto.replace("], [/raizEscrita\(texto\.replace\(\/\\\\\/g, .{2}\)\)/, "raizEscrita(texto)"],
+    [/\)\.replace\(\/\[\\x27\\x22\]\/g, .{2}\);$/, ");"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // ... e no `caminhos.mjs`: o `raizEscrita` no topo, cada forma da substituicao (o `$(pwd)`, o `-P`, o `rev-parse`, a
+  // crase), a raiz de cada uma, a aspa antes da barra, e o `$__RAIZ__` no `simples` do `desaspa`. Sem par, equivalente nos
+  // veredictos (so poupa trabalho): o atalho `!/pwd|PWD|show-toplevel/.test(t) ? t`.
+  ...[[/desaspa\(raizEscrita\(semCorposDeHeredoc\(/, "desaspa((semCorposDeHeredoc("], [/\(\?:pwd\(\?:\\s\+-\[LP\]\)\?\|git/, "(?:pwdQQQ|git"],
+    [/pwd\(\?:\\s\+-\[LP\]\)\?\|git/, "pwd|git"], [/\|git rev-parse --show-toplevel\)/, "|git rev-parse --show-toplevelQQQ)"],
+    [/\\s\*\\\)\|.{18}\/g;$/, "\\s*\\)/g;"], [/\(m\) => \(m\.includes\(.{15}\) \? /, "(m) => (false ? "],
+    [/^ {4}\.replace\(\/.+\);$/, ");"], [/\(\?:\\s\+2>\\s\*\\\/dev\\\/null\)\?/, ""], [/\$\\\(\\s\*\(\?:pwd/, "$\\((?:pwd"],
+    [/\(\?<=\(\?:\^\|\[\^\\\\\]\)\(\?:\\\\\\\\\)\*\)/, ""], [/\(\?:.{2}\|''\)\*\(\?=/, "(?="], [/\(\?:HOME\|PWD\|__RAIZ__\)/, "(?:HOME|PWD)"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/caminhos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // O guard dos branches (#662): o portao, a 2.a passagem do `separa` e os corpos dela, a uniao, o EQUALS nas leituras novas,
   // o codigo citado (em todo o lado; so o que a expansao criou; a recursao), os tectos que negam, os directorios (os do
   // citado tambem) e a mensagem sem repetidos. Sem par, equivalentes nos veredictos (so poupam trabalho): a memoria

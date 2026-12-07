@@ -29,7 +29,7 @@
  * `deny` e os hooks em `ask`, logo a alteracao legitima passa por uma aprovacao humana.
  */
 
-import { levaMarcador, normalizaCaminhos, pedacosDe, REDIRECCAO_INOFENSIVA, semCitacoes, semCorposDeHeredoc, substituicoes } from "./caminhos.mjs";
+import { levaMarcador, normalizaCaminhos, pedacosDe, raizEscrita, REDIRECCAO_INOFENSIVA, semCitacoes, semCorposDeHeredoc, substituicoes } from "./caminhos.mjs";
 // O hook pede o contexto aqui, como antes; a normalizacao de caminhos vive em `caminhos.mjs`.
 export { contextoFronteira, executaCrase } from "./caminhos.mjs";
 // Os caminhos da fronteira (`CAMINHOS_FRONTEIRA`, `ehCaminhoFronteira`, `MAES`), o regex `FRONTEIRA`
@@ -153,10 +153,17 @@ function julga(cru, ctx, dentroDoGit = false) {
 
 /** O codigo citado, sem aspas e barras e com os corpos de heredoc, nomeia a fronteira depois das chavetas e dos parametros
  *  (ou passa um tecto)? */
-//  As aspas por codigo (`\x27\x22`): a varredura le a linha com as strings em branco, e um `'` ou `"` num regex parecia uma.
-//  E com os caminhos normalizados (o 1.o leitor do PR do #664): a leitura do valor da `"$PWD/<f>"`, que o `FRONTEIRA` (um
+//  Com os caminhos normalizados (o 1.o leitor do PR do #664): a leitura do valor da `"$PWD/<f>"`, que o `FRONTEIRA` (um
 //  separador antes de `.claude`) nunca casa — dentro de um `bash -c '...'` passava.
-const citadoExpande = (texto, ctx) => ((e) => e.demais || ((p) => p.demais || p.leituras.some((t) => FRONTEIRA.test(t) || FRONTEIRA.test(normalizaCaminhos(t, ctx ?? {}))))(expandeShell(e.texto)))(expandeChavetas(texto.replace(/[\x27\x22\\]/g, ""), { corpos: true }));
+const citadoExpande = (texto, ctx) => ((e) => e.demais || ((p) => p.demais || p.leituras.some((t) => FRONTEIRA.test(t) || FRONTEIRA.test(normalizaCaminhos(t, ctx ?? {}))))(expandeShell(e.texto)))(expandeChavetas(semAspas(texto), { corpos: true }));
+/** O codigo citado sem barras, com a raiz escrita como o `normalizaCaminhos` a resolve (`$(pwd)`, `` `pwd` ``, `git rev-parse
+ *  --show-toplevel`; o `raizEscrita`) e sem aspas. As aspas por codigo (`\x27\x22`): a varredura le a linha com as strings
+ *  em branco, e um `'` ou `"` num regex parecia uma. */
+const semAspas = (texto) => raizEscrita(texto.replace(/\\/g, "")).replace(/[\x27\x22]/g, "");
+/** O mesmo portao SEM chavetas (#669): `bash -c 'rm "$PWD/<f>"'`, `eval`, um heredoc dado a uma shell passavam (o `FRONTEIRA`
+ *  pede um separador antes de `.claude`, e o `$PWD/` so se resolvia na leitura com chavetas). O `NOMEIA` primeiro, ja sem as
+ *  aspas (`.cl""aude` tem o nome depois delas; a auditoria da Fase 0): sem o nome, o `normalizaCaminhos` nao corre. */
+const citadoNormaliza = (texto, ctx) => ((s) => NOMEIA.test(s) && FRONTEIRA.test(normalizaCaminhos(s, ctx ?? {})))(semAspas(texto));
 
 /** Uma leitura. `expandida`: o portao do ramo citado tambem olha para as chavetas do codigo citado (so nesta). */
 function julgaUm(texto, ctx, dentroDoGit, expandida) {
@@ -198,7 +205,7 @@ function julgaUm(texto, ctx, dentroDoGit, expandida) {
     // E nas chavetas do codigo CITADO que uma shell corre (`bash -c '...'`, `eval '...'`, um corpo de heredoc, #656): so a
     // shell de dentro as expande. Sem aspas e barras e com os corpos, so para decidir se este ramo olha; um `demais` la
     // dentro tambem o faz olhar (o 1.o leitor: o tecto escondia o resto do `bash -c`).
-    if (!FRONTEIRA.test(texto) && !(expandida && citadoExpande(texto, ctx))) return null;
+    if (!FRONTEIRA.test(texto) && !citadoNormaliza(texto, ctx) && !(expandida && citadoExpande(texto, ctx))) return null;
     // So chegam aqui as crases que o `semCitacoes` NAO executou (#568): um comentario, um `<<\EOF`, um `<<'END-X'`.
     // A rede antiga (`` cd `rm -rf <fronteira>` ``) fica; um CAMINHO SOZINHO nao corre nada, e fica isento.
     const crases = (texto.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?^[\t ]*\2[\t ]*$/gm, " ")
