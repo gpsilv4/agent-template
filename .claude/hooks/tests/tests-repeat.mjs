@@ -136,18 +136,22 @@ export function registar({ test, corre, repo, eq, SALTA }) {
     const alvo = repo(ramoAlvo);
     const daqui = repo("feature/x");
     try {
-      eq(corre({ tool_input: { command: `${antes} cd ${alvo} && git commit -m x` }, cwd: daqui }).decisao, esperado, `${antes} cd`);
+      const r = corre({ tool_input: { command: `${antes} cd ${alvo} && git commit -m x` }, cwd: daqui });
+      eq(r.decisao, esperado, `${antes} cd`);
+      // Nega PELO `cd` (TP1; o 3.o leitor do #666): um tecto ou um corpo ilegivel tambem davam `deny`.
+      if (esperado === "deny" && !r.razao.includes(`e um branch protegido (${alvo})`)) throw new Error(`negou por outra razao: ${r.razao.slice(0, 160)}`);
     } finally {
       for (const d of [alvo, daqui]) rmSync(d, { recursive: true, force: true });
     }
   };
-  for (const antes of ["repeat 1", 'repeat "1 + 1"', "repeat $((n + 1))", "repeat 0", "repeat $N", "repeat 1 builtin", "repeat 1 noglob"]) {
+  // O `repeat $((1)+1)` era um CONTORNO ABERTO (abaixo) ate o `)` passar a separador antes do `cd` (o `case`, #666).
+  for (const antes of ["repeat 1", 'repeat "1 + 1"', "repeat $((n + 1))", "repeat 0", "repeat $N", "repeat 1 builtin", "repeat 1 noglob", "repeat $((1)+1)"]) {
     test(`repeat: \`${antes} cd <repo protegido> && git commit\` de um branch de feature NEGA (#640)`, () => decideCd(antes, undefined, "deny"));
   }
   test("repeat: CONTROLO — `repeat 1 cd <outra feature> && git commit` DEIXA (#640)", () => decideCd("repeat 1", "feature/y", "allow"));
   // CONTORNOS registados (criterio do #223; o 2.o leitor): contagens que o `ANTES_DO_CD` nao casa — o `cd` nao e seguido e o
   // commit e julgado no branch de onde se lanca. Ja passavam no `main`. **A ficar VERMELHO e BOA NOTICIA**: alguem as fechou.
-  for (const antes of ["repeat $a[1]", 'repeat "1"2', "repeat $((1)+1)"]) {
+  for (const antes of ["repeat $a[1]", 'repeat "1"2']) {
     test(`repeat: CONTORNO ABERTO — \`${antes} cd <repo protegido> && git commit\` de um branch de feature DEIXA (#640)`, () => decideCd(antes, undefined, "allow"));
   }
   // Do P3 (e) (o mesmo criterio): dentro de um `sh -c '...'`, as chavetas e um `;` citado numa contagem nao partem como fora

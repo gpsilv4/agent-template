@@ -244,7 +244,9 @@ export const PARES_DOS_HOOKS = [
     [/argv\.some\(\(w, k\) => k > v && SHELL_POR_ARGUMENTO\.includes\(nomeBase\(w\)\) && recebePorArgumento\(argv, k\)\);/, "false;"], // `| caffeinate sg g`
     [/return c\.semComando \|\| /, "return "], [/ \|\| \(c\.comandos\.length > 0 && valoresRecebem\(c\.comandos\)\);/, ";"]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/recebe.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
-  ...[[/ \|\| scriptSemComando\(quem\)\)/, ")"], [/ \|\| scriptSemComando\(aJusante\)/, ""]]
+  ...[[/ \|\| scriptSemComando\(quem\)\)/, ")"], [/ \|\| scriptSemComando\(aJusante\)/, ""],
+    // Os do #666 (os corpos no `diretorios`) vivem no `pares-publicos.mjs`, ao lado dos do `corposQueCorrem`.
+  ]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   ...[[/if \(args\[k\]\?\.texto === .{4}\) k\+\+;/, ";"], // o `--` e o `-c` do `sg` (dois sitios)
     [/if \(m\) \{/, "if (false) {"], // o `-c` logo a seguir ao lock do `flock`

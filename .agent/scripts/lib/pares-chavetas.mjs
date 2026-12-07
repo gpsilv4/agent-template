@@ -58,7 +58,7 @@ export const PARES_DAS_CHAVETAS = [
     [/, \.\.\.doCitado\(x, fundo \+ 1\)/, ""], [/if \(fundo > MAX_ANINHADOS\) \{/, "if (false) {"],
     [/if \(\+\+corposLidos > MAX_CORPOS\) \{/, "if (false) {"], [/if \(demaisCitado\) negar\(/, "if (false) negar("],
     [/citados\.push\(x\);/, ";"], [/, \.\.\.extra\]/, "]"], [/\.\.\.\(chavetas \? diretorios\(E\.texto, payload\?\.cwd\) : \[\]\),/, ""],
-    [/\.\.\.citados\.flatMap\(\(t\) => diretorios\(t, payload\?\.cwd\)\)/, ""], [/\[\.\.\.new Set\(perigosas\.map/, "[...(perigosas.map"]]
+    [/\.\.\.\[\.\.\.citados, \.\.\.doCd\]/, "...[...doCd]"], [/\[\.\.\.new Set\(perigosas\.map/, "[...(perigosas.map"]] // os citados ao lado dos corpos do #666
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // Os parametros (#664), no `chavetas.mjs`: o atalho, os heredocs (citados e sem aspas), as duas leituras, as chavetas da
   // palavra (e o tecto delas), o fundo, o `\$` num texto literal, o comentario, as plicas, a descida pelas aspas duplas e
