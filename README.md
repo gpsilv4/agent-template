@@ -440,6 +440,7 @@ not to* line, so every agent sees it.
 │       ├── tests-ambito-agente.mjs <- A subagent's Bash scope, read like the shell reads it
 │       ├── tests-protegidos.mjs    <- protegidos.json: fails closed when missing or broken
 │       ├── tests-guard-tamanho.mjs <- The guard's deadline and its size ceilings
+│       ├── tests-guard-cd-corpos.mjs <- A `cd` inside a body a shell runs (`bash -c`, `eval`, heredoc) (#666)
 │       ├── tests-porcelain.mjs     <- `git status --porcelain -z` parsing
 │       ├── tests-textos-publicos.mjs <- A forbidden name in what gh/git publishes, and what it cannot read
 │       ├── tests-textos-publicos-isencao.mjs <- The commit-msg exemption: one case per condition (#511, #580)

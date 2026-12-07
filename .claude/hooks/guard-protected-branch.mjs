@@ -59,7 +59,8 @@ import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
 import { corpoDe } from "./lib/shell-por-argumento.mjs";
 import { expandeShell } from "./lib/chavetas.mjs";
 import { comandos } from "./lib/comandos.mjs";
-import { corposOpacos, MAX_ANINHADOS, MAX_CORPOS } from "./lib/corpos-opacos.mjs";
+import { corposOpacos, corposQueCorrem, MAX_ANINHADOS, MAX_CORPOS } from "./lib/corpos-opacos.mjs";
+import { CHAVES } from "./lib/posicao.mjs";
 import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
 
 // Os branches protegidos sao do PROJETO (`.claude/hooks/protegidos.json`, #257); a leitura, o
@@ -237,6 +238,10 @@ function seguro(inv) {
 const CONTAGEM_DO_CD = String.raw`(?:"[^"]*"|'[^']*'|\$\(\([^)]*\)\)|\$\((?!\()[^)]*\)|\$\{[^}]*\}|\$\w+|[^\s"'$]\S*)`;
 /** Fora do template de baixo, para ter par na varredura (que le os templates em branco; o 1.o leitor do #640). */
 const REPEAT_DO_CD = `|repeat\\s+` + CONTAGEM_DO_CD;
+/** O que vem antes de um `cd` que ainda corre na shell atual (#666): as palavras-chave da lista unica (`CHAVES`), varias
+ *  seguidas (`if ! cd`, `then if cd`; os dois leitores do PR), o `time` (com o `-p`) e as atribuicoes (`X=1 cd`). So depois de
+ *  um separador, para uma mensagem que diga "... if cd x" nao mandar o guard a `x`. Fora do template, para ter par na varredura. */
+const PALAVRA_ANTES_DO_CD = `(?:(?:${[...CHAVES].map((w) => w.replace(/[\\^$.*+?()[\]{}|!]/g, "\\$&")).join("|")}|time(?:\\s+-p)?|\\w+=(?:"[^"]*"|'[^']*'|[^\\s"';&|()]*))\\s+)*`;
 const ANTES_DO_CD = String.raw`(?:(?:${[...MODIFICADORES_ZSH, "builtin", "command"].join("|")}${REPEAT_DO_CD})\s+)*`;
 
 /** Diretorios que o comando visita: o `cwd` do payload mais cada `-C`, `--git-dir`, `cd` e
@@ -245,7 +250,7 @@ function diretorios(cmd, cwd) {
   const dirs = [];
   // #227: `\S+` levava o `;` de `cd <repo>; git commit` (fuga). Para nos separadores, aceita escapes.
   for (const m of cmd.matchAll(/(?:-C|--git-dir=?|--work-tree=?)\s*("[^"]+"|'[^']+'|\S+)/g)) dirs.push(limpo(m[1]));
-  for (const m of cmd.matchAll(new RegExp(String.raw`(?:(?:^|[;&|({\n])\s*|\b(?:then|do|else)\s+)${ANTES_DO_CD}(?:cd|pushd)\s+(?:(?:-[PLe@]+|--)\s+)*("[^"]+"|'[^']+'|(?:\\.|[^\s;&|()<>\\])+)`, "g"))) dirs.push(limpo(m[1]));
+  for (const m of cmd.matchAll(new RegExp(String.raw`(?:(?:^|[;&|({\n)])\s*|\b(?:then|do|else)\s+)${PALAVRA_ANTES_DO_CD}${ANTES_DO_CD}(?:cd|pushd)(?:\s|\\\n)+(?:(?:-[PLe@qs]+|--)(?:\s|\\\n)+)*("[^"]+"|'[^']+'|(?:\\.|[^\s;&|()<>\\])+)`, "g"))) dirs.push(limpo(m[1]));
   if (cwd) dirs.push(cwd);
   // O filtro corre ANTES do fallback: com ele depois, um comando cuja unica pista de
   // diretorio comece por `-` (`git commit -C -m x`) e sem `cwd` no payload dava lista vazia
@@ -450,9 +455,29 @@ try {
   const perigosas = invs.filter((inv) => !seguro(inv) || executa(inv));
   if (!perigosas.length) process.exit(0);
 
+  // Os corpos que uma shell corre (#666; `bash -c 'cd <repo> && git commit'` julgava o branch do `cwd`): os `corposExecutaveis`
+  // (o `separa` ve a shell a jusante do pipe) e os do `corposQueCorrem`; com chavetas, tambem os da leitura expandida
+  // (`{bash,-c} 'cd <repo>'`; os leitores do PR). Um texto ja lido nao se rele: o heredoc do `bash <<EOF` vem do `cmd` e dos
+  // executaveis, e contava duas vezes no tecto. Uma excepcao aqui sairia pelo `catch` de baixo, que DEIXA: nega, como os tectos.
+  const executaveis = [...corposExecutaveis, ...(chavetas ? E.corposExecutaveis.map(exp) : [])];
+  const orcamento = { resta: MAX_CORPOS };
+  const vistos = new Set();
+  let deShell = [];
+  try {
+    for (const t of [cmd, ...(chavetas ? [E.texto] : []), ...executaveis]) {
+      if (vistos.has(t.trim())) continue;
+      const l = corposQueCorrem(t, { orcamento });
+      for (const x of [t, ...l.textos]) vistos.add(x.trim());
+      deShell.push(l);
+    }
+  } catch {
+    deShell = null;
+  }
+  if (!deShell || deShell.some((l) => l.demais)) negar(`Corpos de shell aninhados em mais de ${MAX_ANINHADOS} niveis, ou mais de ${MAX_CORPOS}, ou que nao consegui ler: demais para verificar o directorio de cada \`cd\`. Partir o comando.`);
+  const doCd = [...executaveis, ...deShell.flatMap((l) => l.textos)];
   // E os directorios do `cd` da leitura expandida (`cd {<repo>,} && git commit`), por uniao (#662).
   const dirs = [...new Set([...diretorios(texto, payload?.cwd), ...(chavetas ? diretorios(E.texto, payload?.cwd) : []),
-    ...citados.flatMap((t) => diretorios(t, payload?.cwd))])];
+    ...[...citados, ...doCd].flatMap((t) => diretorios(t, payload?.cwd))])];
   if (dirs.length > MAX_DIRETORIOS) negar(`O comando muda para mais de ${MAX_DIRETORIOS} directorios: demasiados para verificar o branch de cada um. Partir o comando.`);
   for (const dir of dirs) {
     const br = branchDe(dir);

@@ -66,7 +66,7 @@ const SCRIPT_SHELL = /^[\w./][\w./@+-]*\.(?:sh|bash|zsh)$/;
  *  outras so se consomem AQUI, porque la nao
  *  consumi-las e deliberado (`fronteira-dados.mjs`). O `time` NAO esta: e uma cabeca do `resto()`, que lhe
  *  conhece as flags (`time -p`); tira-lo antes escondia-as. */
-const CHAVES = new Set(["do", "then", "else", "elif", "{", "coproc", "if", "while", "until", "!"]);
+export const CHAVES = new Set(["do", "then", "else", "elif", "{", "coproc", "if", "while", "until", "!"]);
 /** Os que correm um programa nomeado mais a frente, com opcoes proprias pelo meio (`npx -p x node`, `uv run
  *  --with x python`, `script -q /dev/null node`). Depois deles conta a primeira palavra com nome de
  *  interpretador, ou que a shell so conhece ao expandir. Uma lista fechada: um wrapper fora dela so se ve no

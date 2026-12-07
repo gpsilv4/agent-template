@@ -31,6 +31,7 @@
  * set --shell`, um interpretador com `system()`, e o stdin de uma cabeca que expande (`git log | $PAGER` nao e lido).
  */
 import { cabeca, mudaAPasta, temExpansao } from "./cabeca-comando.mjs";
+import { comandos } from "./comandos.mjs";
 import { ELEVAM, NOMES_SHELL, SHELL_POR_ARGUMENTO, SU, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, nomeDoComando } from "./fronteira-dados.mjs";
 import { expande, posicoes, verboEm } from "./posicao.mjs";
 import { corpoDe } from "./shell-por-argumento.mjs";
@@ -218,7 +219,12 @@ export function corposOpacos(cmd, fora = null) {
     }
     if (nome === "env") {
       const v = valorDoEnvS(args);
-      if (v) daPalavra(k, "env -S", v.texto, v.cru);
+      // Como o `sudo` abaixo: o `env` e uma CABECA, e conta como posicao se esta antes do verbo (#666 — o corpo do `-S`
+      // corre; sem isto, o guard dos branches nao lia o `cd` de `env -S 'sh -c "cd <repo> && git commit"'`).
+      if (!v) continue;
+      const { i: verbo } = cabeca(ws);
+      if (verbo < 0 || k < verbo) emPos.add(k);
+      daPalavra(k, "env -S", v.texto, v.cru);
       continue;
     }
     // O `sudo`/`doas` e uma CABECA (o `verboEm` consome-o): conta como posicao de comando se esta antes do verbo.
@@ -250,6 +256,44 @@ export function corposOpacos(cmd, fora = null) {
       // Um `su`/`runuser` numa posicao de comando troca de utilizador mesmo sem corpo proprio (`runuser -u eu -- gh ...`):
       // um registo sem texto, que so arma o externo.
       if (su && emPos.has(k)) out.push({ texto: null, cru: null, legivel: true, origem: nome, emPosicao: true, mudaPasta: false, outroUtilizador: true });
+    }
+  }
+  return out;
+}
+
+/**
+ * Os textos que uma SHELL corre dentro de `texto`, recursivamente (#666): o guard dos branches le neles os `cd`, que antes so
+ * via no comando de topo (`bash -c 'cd <repo-no-main> && git commit'` passava a partir de um branch de feature).
+ *
+ * So os corpos EM POSICAO DE COMANDO: um corpo legivel le-se em qualquer palavra (a regra de alcance do cabecalho), e para
+ * um `cd` isso mandava o guard a um directorio onde nada corre (`echo sh -c 'cd <repo>' >> notas && git commit`; a auditoria
+ * da Fase 0). Os ilegiveis leem-se tambem, como o topo (um `cd $R` nao se resolve em nenhum dos dois). O stdin do wrapper
+ * de fora passa a recursao (`sh -c bash <<EOF`), e o orcamento e partilhado entre os niveis, como no `textosDoComando`.
+ * @param {string} texto o comando (cru: com os heredocs)
+ * @param {{fora?: ReturnType<typeof stdinDe>, orcamento?: {resta: number}, profundidade?: number}} [o]
+ * @returns {{textos: string[], demais: boolean}} `demais`: passou o `MAX_ANINHADOS` ou o `MAX_CORPOS` (quem chama falha fechado)
+ */
+export function corposQueCorrem(texto, { fora = null, orcamento = { resta: MAX_CORPOS }, profundidade = 0 } = {}) {
+  const out = { textos: [], demais: false };
+  for (const cmd of comandos(texto)) {
+    // Com o `xargs` a correr, os corpos do comando contam todos (`echo | xargs bash -c 'cd <repo> && git commit'`; o 2.o leitor
+    // do PR): o `xargs` nao e um executor do `posicao.mjs`, de proposito para a fronteira. Por excesso (`xargs echo sh -c 'cd x'`)
+    // so pode negar a mais.
+    // O `cabeca` so com um `xargs` escrito: e quadratico nas atribuicoes (12k `X=1` custavam 5 s a cada commit perigoso).
+    const viaXargs = cmd.argv.some((w) => nomeDoComando(w.texto) === "xargs") && nomeDoComando(cmd.argv[cabeca(cmd.argv).i]?.texto ?? "") === "xargs";
+    for (const b of corposOpacos(cmd, fora)) {
+      if (!b.emPosicao && !viaXargs) continue;
+      // A forma longa `bash -c "$(cat <<'EOF' ... EOF)"` nao precisa do `corpoDeCat`: o `separa` do guard ja ve o heredoc
+      // dado a uma shell (o controlo C7 do #666 mediu-o).
+      const corpo = b.texto;
+      if (corpo === null) continue;
+      if (profundidade + 1 > MAX_ANINHADOS || orcamento.resta-- <= 0) {
+        out.demais = true;
+        continue;
+      }
+      const dentro = corposQueCorrem(corpo, { fora: stdinDe(cmd) ?? fora, orcamento, profundidade: profundidade + 1 });
+      out.textos.push(corpo, ...dentro.textos);
+      out.demais ||= dentro.demais;
     }
   }
   return out;

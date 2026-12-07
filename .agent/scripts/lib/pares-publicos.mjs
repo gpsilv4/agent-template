@@ -107,4 +107,18 @@ export const PARES_DOS_TEXTOS_PUBLICOS = [
     [/stdinDeFora: stdinDe\(cmd\) \?\? stdinDeFora,/, "stdinDeFora: null,"], [/lista = corpos\(cmd, stdinDeFora\);/, "lista = corpos(cmd, null);"],
     [/ \|\| correAntes\(e\.cmd, cmd\)\)\]/, ")]"], [/ \|\| \(profundidade > 0 && base === null\)/, ""]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/textos-publicos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O `corposQueCorrem` do #666 (o guard dos branches segue um `cd` num corpo): so em posicao, o stdin herdado, a recursao,
+  // o tecto e a sua subida; e o `env -S` a contar como posicao. O vermelho esta no `tests-guard-cd-corpos.mjs`.
+  ...[[/if \(!b\.emPosicao && !viaXargs\) continue;/, ";"], [/ && !viaXargs\) continue;/, ") continue;"],
+    [/fora: stdinDe\(cmd\) \?\? fora, orcamento/, "fora, orcamento"], [/^ {8}out\.demais = true;$/, ""],
+    [/const dentro = corposQueCorrem\(/, "const dentro = ((..._) => ({ textos: [], demais: false }))("],
+    [/out\.demais \|\|= dentro\.demais;/, ";"], [/if \(verbo < 0 \|\| k < verbo\) emPos\.add\(k\);/, ";"],
+    [/(?<=corposQueCorrem\(corpo, \{ fora: stdinDe\(cmd\) \?\? fora, )orcamento/, "orcamento: { resta: MAX_CORPOS }"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/corpos-opacos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // E no guard: os corpos no `diretorios`, os executaveis (crus e expandidos), a leitura expandida, o texto lido uma vez, o
+  // orcamento partilhado, e as palavras antes do `cd` (o template inteiro: a varredura le-o em branco).
+  ...[[/\.\.\.\[\.\.\.citados, \.\.\.doCd\]/, "...[...citados]"], [/const doCd = \[\.\.\.executaveis, /, "const doCd = ["], [/, \.\.\.\(chavetas \? E\.corposExecutaveis\.map\(exp\) : \[\]\)\];/, "];"],
+    [/\.\.\.\(chavetas \? \[E\.texto\] : \[\]\), /, ""], [/if \(vistos\.has\(t\.trim\(\)\)\) continue;/, ";"],
+    [/corposQueCorrem\(t, \{ orcamento \}\)/, "corposQueCorrem(t)"], [/(?<=const PALAVRA_ANTES_DO_CD = )`.+`(?=;)/, '""']]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
 ];
