@@ -229,6 +229,11 @@ const ABERTO = [
   ...["echo ${A[Y]}", "X=${A[Y]}", "[[ Y -eq 0 ]]", "read X[Y] </dev/null", "echo $((Y))", "echo ${S:Y}", "echo $[Y]"].map((f) =>
     ["CONTORNO", `payload aritmetico entre plicas, depois de um \`cd\`: \`${f}\` (#576)`, `Y='a[$(rm -rf x)]'; cd .claude/hooks && ${f}`]),
   ["CONTORNO", "payload aritmetico entre plicas que nomeia a fronteira, sem `cd` (#576)", "Y='a[$(rm -rf .claude/hooks/x)]'; echo ${A[Y]}"],
+  // Do #669 (D3 da Fase 0): a raiz escrita por um comando que a CALCULA (`realpath .`) ou pelo directorio de ANTES
+  // (`$OLDPWD`). O #669 fechou o `$PWD`, o `$(pwd)` e o `rev-parse --show-toplevel`; estas ficaram no #684 — sao DESCUIDO, e
+  // fecham la (vermelho aqui e o sinal de mover a entrada).
+  ["DESCUIDO", "a raiz por `$(realpath .)` dentro de `bash -c` (#684)", `bash -c 'rm -f "$(realpath .)/${H}"'`],
+  ["DESCUIDO", "o `$OLDPWD` depois de um `cd` para fora (#684)", `cd /tmp && rm -f "$OLDPWD/${H}"`],
 ];
 
 /**
