@@ -119,6 +119,28 @@ export const PARES_DOS_TEXTOS_PUBLICOS = [
   // orcamento partilhado, e as palavras antes do `cd` (o template inteiro: a varredura le-o em branco).
   ...[[/\.\.\.\[\.\.\.citados, \.\.\.doCd\]/, "...[...citados]"], [/const doCd = \[\.\.\.executaveis, /, "const doCd = ["], [/, \.\.\.\(chavetas \? E\.corposExecutaveis\.map\(exp\) : \[\]\)\];/, "];"],
     [/\.\.\.\(chavetas \? \[E\.texto\] : \[\]\), /, ""], [/if \(vistos\.has\(t\.trim\(\)\)\) continue;/, ";"],
-    [/corposQueCorrem\(t, \{ orcamento \}\)/, "corposQueCorrem(t)"], [/(?<=const PALAVRA_ANTES_DO_CD = )`.+`(?=;)/, '""']]
+    [/corposQueCorrem\(t, \{ orcamento \}\)/, "corposQueCorrem(t)"], [/, \{ base: deFora \}/, ""]]
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O `diretorios` (#680; saiu do guard): as palavras antes do `cd` (#666), a palavra por partes, o `~+`, a ordem do texto, o
+  // `cwd` do processo sem payload, o `CDPATH` (ambiente, comando, so sem `.`), a poda do que nao existe (e o `cd` que falha
+  // fica), o cru, a base crua, o fisico, o modelo (contra TODOS os visitados: nem so o ultimo, nem so o `inicio`), o
+  // `cd` sozinho e o `cd -P` sem caminho, o tecto, o `-` e o relativo. O vermelho
+  // esta no `tests-guard-home.mjs`.
+  ...[[/(?<=const PALAVRA_ANTES_DO_CD = )`.+`(?=;)/, '""'], [/(?<=const PALAVRA = String\.raw)`.+`(?=;)/, "`[^\\s;&|()<>]+`"],
+    [/(?<=limpo\(palavra\))\.replace\(.+\)(?=;)/, ""], [/^\s*\.sort\(\(a, b\) => a\.i - b\.i\)/, ""], [/cwd \|\| process\.cwd\(\)/, 'cwd || "/"'],
+    [/(?<=cwd )\|\|(?= process\.cwd\(\))/, "??"],
+    [/\(cdpath \?\? .{2}\)/, '("")'], [/for \(const m of cmd\.matchAll\(CDPATH_NO_COMANDO\)\)/, "for (const m of [])"],
+    [/t\.startsWith\(.{3}\) \? \[\] : cdpath/, "cdpath"], [/return statSync\(d\)\.isDirectory\(\);/, "return false;"],
+    [/if \(!d\.startsWith\(.{3}\)\) return \[d\];/, "if (!d.startsWith(\"/\")) return [];"],
+    [/if \(CRU\.test\(dir\)\) return \[\];/, ";"], [/const f = d\.includes\(.{4}\) \? fisico\(d\) : null;/, "const f = null;"],
+    [/\]\.filter\(existe\);/, "];"], [/for \(const a of \[\.\.\.dirs\]\)/, "for (const a of [...dirs].slice(-1))"],
+    [/for \(const a of \[\.\.\.dirs\]\)/, "for (const a of inicio)"],
+    [/if \(palavra === null\) return home \? \[home\] : \[\];/, "if (palavra === null) return [];"],
+    [/\[cwd \|\| process\.cwd\(\), \.\.\.base\]/, "[cwd || process.cwd()]"],
+    [/\$\/\.test\(t0\)\) return home \? \[home\] : \[\];/, "$/.test(t0)) return [];"],
+    [/if \(dirs\.size > MAX_DIRETORIOS\) break;/, ";"], [/ \|\| t0\.startsWith\(.{3}\)/, ""], [/return \[dir, \.\.\./, "return [..."]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/diretorios.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
+  // O inicio partilhado em `lib/caminhos.mjs` (#680): o `~` e o `${HOME}` (o `$HOME` sem chavetas fica no `\{?`).
+  ...[[/if \(home && \(t === .{3} \|\| t\.startsWith\(.{4}\)\)\)/, "if (false)"], [/(?<=if \(home && \/\^).{12}(?=\(\?=)/, "\\$HOME"]]
+    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/caminhos.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
 ];

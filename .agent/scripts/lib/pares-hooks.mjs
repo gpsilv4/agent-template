@@ -230,7 +230,7 @@ export const PARES_DOS_HOOKS = [
     .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/fronteira-dados.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   {
     // O `cd` atras de um `repeat` e seguido no guard: sem isso, `repeat 1 cd <repo em main> && git commit` (de uma feature) passa.
-    alvo: ".claude/hooks/guard-protected-branch.mjs",
+    alvo: ".claude/hooks/lib/diretorios.mjs",
     suite: ".claude/hooks/tests/test-hooks.mjs",
     sinal: /(?<=const REPEAT_DO_CD = ).{13} \+ CONTAGEM_DO_CD/,
     neutro: '""',

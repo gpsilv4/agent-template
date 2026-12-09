@@ -126,7 +126,10 @@ export function registar({ test, corre, repo, eq, contem }) {
 
   test("diretorios: mais de 50 directorios distintos e negado (#227)", () =>
     comRepo((d) => {
-      const cmd = `${Array.from({ length: 51 }, (_, i) => `cd /tmp/d${i}`).join("; ")}; git commit -m x`;
+      // Pastas que EXISTEM: desde o #680 um `cd` para uma que nao existe falha (como na shell) e nao conta.
+      const pastas = Array.from({ length: 51 }, (_, i) => join(d, `d${i}`));
+      for (const p of pastas) mkdirSync(p);
+      const cmd = `${pastas.map((p) => `cd ${p}`).join("; ")}; git commit -m x`;
       const r = corre({ tool_input: { command: cmd }, cwd: d });
       eq(r.decisao, "deny", "51 directorios tem de ser negado");
       contem(r.razao, "directorios", "a razao tem de dizer porque");
@@ -212,7 +215,11 @@ export function registar({ test, corre, repo, eq, contem }) {
 
   test("diretorios: 50 directorios ainda se verificam um a um (#227)", () =>
     comRepo((d) => {
-      const cmd = `${Array.from({ length: 49 }, (_, i) => `cd /tmp/d${i}`).join("; ")}; git commit -m x`;
+      // Pastas que EXISTEM (#680, o 1.o leitor do PR): com as de `/tmp/d<i>`, que nao existem, so contava o cwd, e um `>=` no
+      // tecto passava.
+      const pastas = Array.from({ length: 49 }, (_, i) => join(d, `d${i}`));
+      for (const p of pastas) mkdirSync(p);
+      const cmd = `${pastas.map((p) => `cd ${p}`).join("; ")}; git commit -m x`;
       eq(corre({ tool_input: { command: cmd }, cwd: d }).decisao, "allow", "49 + o cwd = 50 passa (feature/x nao e protegido)");
     }));
 }
