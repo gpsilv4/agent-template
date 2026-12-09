@@ -735,6 +735,11 @@ Dependendo da stack (pergunta 5), ajustar seccoes especificas:
       `.agent/scripts/guards/env-example.mjs`. A ADOCAO de um projeto que ja existia corre-o antes
       de copiar e recusa; num derivado, corre-lo antes de aplicar os `!`. "Limpo" e "sem forma
       conhecida", nao "sem segredo": o `gitleaks` do CI e a rede larga.
+    - **Um nome de exemplo a mais** (`.env.dist`): o `!` no `settings.json`, pelo nome, E o
+      `!.env.dist` no `.gitignore` (pelo mesmo motivo do ponto abaixo: so o versionado chega ao
+      Guard 23 do CI e ao `gitleaks`). O Guard 23 varre cada nome que um `!` do `deny` abre (#630);
+      um `!` que nao nomeia um ficheiro do repo — um glob (`Read(!*.example)`), uma pasta
+      (`Read(!secrets/)`) ou fora do repo (`~/`, `//`) — reprova: nao se sabe o que abre.
     - **Os tres nomes versionam-se** (`.gitignore`: `!.env.example`, `!.env.sample`,
       `!.env.template`): um exemplo ignorado podia guardar valores reais e o agente lia-o; e o
       Guard 23 e o `gitleaks` do CI so verificam o que entra no repo.

@@ -37,6 +37,9 @@ function globParaRegex(glob) {
   return new RegExp(`^${rx}$`);
 }
 
+/** Uma regra `!` de CAMINHO: a ferramenta e o padrao. Um `Bash(!x)` e um comando literal, como era antes do #595. */
+const NEGACAO = /^((?!Bash\()[A-Za-z]+)\(\s*!(.*)\)$/;
+
 /**
  * Alguma regra de `regras` cobre `alvo` para `ferramenta`? Segue a sintaxe documentada do Claude
  * Code (code.claude.com/docs/en/permissions, lida no #301):
@@ -62,7 +65,7 @@ export function cobre(regras, ferramenta, alvo, { cruza = true } = {}) {
   let coberto = false;
   for (const r of regras) {
     // So uma regra de CAMINHO nega: um `Bash(!x)` e um comando literal, como era antes do #595.
-    const neg = typeof r === "string" ? /^((?!Bash\()[A-Za-z]+)\(\s*!(.*)\)$/.exec(r.trim()) : null;
+    const neg = typeof r === "string" ? NEGACAO.exec(r.trim()) : null;
     if (neg) {
       if (coberto && ferramenta !== "Bash" && (cruza || neg[1] === ferramenta) && casa(`${neg[1]}(${neg[2]})`, neg[1], alvo)) coberto = false;
     } else if (casa(r, ferramenta, alvo)) coberto = true;
@@ -116,13 +119,51 @@ export const LEITURAS_NEGADAS = [
 ];
 
 /**
+ * Os nomes dos ficheiros de EXEMPLO do `.env` — a FONTE UNICA (#630). Eram seis copias acertadas a mao (`TP8`): o
+ * Guard 23, o `ABERTAS`, dois testes, e — fora do codigo — os `!` do `settings.json` e do `.gitignore`, presos a esta
+ * pelo teste de igualdade do `tests-settings-exemplos.mjs`. O que um derivado abra a MAIS no `settings.json` o
+ * Guard 23 varre na mesma (`abertosPorExcecao`): nao precisa de editar esta lista.
+ */
+export const NOMES_DE_EXEMPLO = new Set([".env.example", ".env.sample", ".env.template"]);
+
+/** Um nome com glob: o `!` nao diz que ficheiros abre. */
+const GLOB = /[*?[{]/;
+/** Um caminho fora do repo: a casa (`~`, `~/x`, `~user`) ou absoluto (`//x`). O Guard 23 so varre o repo. */
+const FORA_DO_REPO = /^(?:~|\/\/)/;
+
+/**
+ * O que os `!` do `deny` abrem, para o Guard 23 o varrer (#630): o NOME (o basename — o `!` de um nome solto abre-o a
+ * qualquer profundidade, e varrer o nome em todo o lado e o lado seguro para um com caminho) de cada `x(!y)` de
+ * qualquer ferramenta menos o `Bash` (um `Bash(!x)` e um comando literal, `cobre`, e nao abre nada). A parte, os
+ * OPACOS: um `!` que nao nomeia um ficheiro do repo — um glob no nome, uma pasta (`x/`, `.`, `..`, vazio: a negacao
+ * do gitignore reabre-a toda) ou um caminho fora do repo. Nao se sabe o que abrem, logo nao se varrem: reprovam.
+ * @param {unknown[]} deny
+ * @returns {{ nomes: string[], opacos: string[] }}
+ */
+export function abertosPorExcecao(deny) {
+  const nomes = [];
+  const opacos = [];
+  for (const r of Array.isArray(deny) ? deny : []) {
+    const neg = typeof r === "string" ? NEGACAO.exec(r.trim()) : null;
+    if (!neg) continue;
+    // So o NOME conta: um glob na pasta (`apps/*/.env.dist`) abre o nome nalgumas pastas, e varre-lo em todas cobre-as.
+    const caminho = neg[2].trim();
+    const nome = caminho.split("/").pop();
+    if (!nome || nome === "." || nome === ".." || GLOB.test(nome) || FORA_DO_REPO.test(caminho)) opacos.push(r.trim());
+    else nomes.push(nome);
+  }
+  return { nomes: [...new Set(nomes)], opacos };
+}
+
+/**
  * Os ficheiros de EXEMPLO do `.env` (#595): so placeholders, e o agente mantem-nos quando uma variavel muda. Um
  * `deny` que os apanhe e o defeito do derivado F — o utilizador editava-os a mao. NOTA e nao reprovacao: um derivado
  * so os abre editando o `settings.json` a mao, e ate la nao fica vermelho no CI. Uma por ferramenta: e o que da a
  * cada `!` do template um efeito medido no teste de remocao um a um.
  */
 export const ABERTAS = ["Read", "Edit", "Write"].flatMap((ferramenta) =>
-  [".env.example", "a/b/.env.sample", ".env.template"].map((alvo) => ({ ferramenta, alvo })));
+  // Um dos nomes numa subpasta: o `!` e um nome solto, e abre-o a qualquer profundidade.
+  [...NOMES_DE_EXEMPLO].map((n, i) => ({ ferramenta, alvo: i === 1 ? `a/b/${n}` : n })));
 
 /**
  * O resto da fronteira. `lista`: onde a regra TEM de estar — `deny`, ou `ask` (e ai o `deny` tambem

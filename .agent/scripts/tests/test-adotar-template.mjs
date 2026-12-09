@@ -85,9 +85,8 @@ try {
   // O que o `adotar-template.mjs` importa tem de vir com ele (#373: a guarda de entry point partilhada).
   cpSync(join(SCRIPTS, "lib/eh-main.mjs"), join(tpl, ".agent/scripts/lib/eh-main.mjs"));
   cpSync(join(SCRIPTS, "lib/origem-upgrade.mjs"), join(tpl, ".agent/scripts/lib/origem-upgrade.mjs"));
-  // O Guard 23 (#595), que a adocao corre antes de copiar, e as formas de segredo que ele le.
-  cpSync(join(SCRIPTS, "guards/env-example.mjs"), join(tpl, ".agent/scripts/guards/env-example.mjs"));
-  cpSync(join(SCRIPTS, "lib/segredos.mjs"), join(tpl, ".agent/scripts/lib/segredos.mjs"));
+  // O Guard 23 (#595), que a adocao corre antes de copiar, e o que ele importa (as formas de segredo; os nomes, #630).
+  for (const f of ["guards/env-example.mjs", "lib/segredos.mjs", "lib/permissoes.mjs"]) cpSync(join(SCRIPTS, f), join(tpl, ".agent/scripts", f));
   git(tpl, "init", "-q", "-b", "main");
   // O `.gitignore` GLOBAL de quem corre nao entra (`TP3`): o caso do ficheiro nao seguido (#512) conta com que o git o
   // veja, e um `.gitignore` global que o apanhasse punha a suite verde sem medir nessa maquina.

@@ -7,8 +7,11 @@
  * valores realistas". Este guard e o que torna a abertura segura: um exemplo com cara de segredo reprova. E a mesma
  * verificacao trava a ADOCAO de um projeto que ja existia (`adotar-template.mjs`), antes de qualquer sessao do agente.
  *
- * O QUE REPROVA, em cada `.env.{example,sample,template}` da arvore (versionado ou nao — um acabado de escrever pelo
- * agente conta, que e o caso que importa; dentro de um `build/` ou de um `dist/` tambem, porque o `!` abre-os la):
+ * O QUE REPROVA, em cada `.env.{example,sample,template}` da arvore — e em cada nome que um `!` do `deny` do
+ * `settings.json` abra (#630: um derivado que abrisse o `.env.dist` ficava com ele por varrer) — versionado ou nao (um
+ * acabado de escrever pelo agente conta, que e o caso que importa; dentro de um `build/` ou de um `dist/` tambem,
+ * porque o `!` abre-os la):
+ *   - um `!` que nao nomeia um ficheiro do repo (um glob, uma pasta, `~/` ou `//`): nao se sabe o que abre;
  *   - um valor com a forma de um segredo de `lib/segredos.mjs` (chave de fornecedor, JWT, chave privada, URL com
  *     credencial) ou um hash de senha completo (Argon2, bcrypt);
  *   - um exemplo que nao e um ficheiro normal (symlink, pasta, FIFO): o `!` abre-o, e o que esta do outro lado nao e
@@ -40,9 +43,34 @@ import { createHmac } from "crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "fs";
 import { join } from "path";
 import { HASHES_DE_SENHA, SEGREDOS } from "../lib/segredos.mjs";
+import { NOMES_DE_EXEMPLO, abertosPorExcecao } from "../lib/permissoes.mjs";
 
-/** Os nomes de exemplo — os MESMOS que o `!` do `settings.json` abre (`ABERTAS` em `lib/permissoes.mjs`). */
-export const NOMES_DE_EXEMPLO = new Set([".env.example", ".env.sample", ".env.template"]);
+const SETTINGS = ".claude/settings.json";
+
+/**
+ * Os nomes a varrer: os de exemplo (a fonte unica, `lib/permissoes.mjs`) E os que os `!` do `deny` do `settings.json`
+ * abrem (#630) — um derivado que abra o `.env.dist` tem-no varrido sem editar a maquinaria. Os fixos varrem-se SEMPRE:
+ * um derivado sem os `!` nao abre os exemplos, mas um `settings.json` alterado depois abre-os sem passar por aqui.
+ * Um `settings.json` que nao existe nao abre nada; um que nao se le da nota (o Guard 11 reprova-o).
+ * @returns {{ nomes: Set<string>, opacos: string[], notas: string[] }}
+ */
+function nomesAVarrer(raiz) {
+  let texto;
+  try {
+    texto = readFileSync(join(raiz, SETTINGS), "utf8");
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ENOENT") return { nomes: NOMES_DE_EXEMPLO, opacos: [], notas: [] };
+    return { nomes: NOMES_DE_EXEMPLO, opacos: [], notas: [`${SETTINGS}: nao consegui ler (${err instanceof Error ? err.message : String(err)}) — varro so os nomes de exemplo fixos`] };
+  }
+  let deny;
+  try {
+    deny = JSON.parse(texto)?.permissions?.deny;
+  } catch {
+    return { nomes: NOMES_DE_EXEMPLO, opacos: [], notas: [`${SETTINGS}: nao consegui ler (JSON invalido) — varro so os nomes de exemplo fixos`] };
+  }
+  const { nomes, opacos } = abertosPorExcecao(deny);
+  return { nomes: new Set([...NOMES_DE_EXEMPLO, ...nomes]), opacos, notas: [] };
+}
 
 /** So o que nunca e do projeto. Um `build/` ou um `vendor/` ficam DENTRO: o `!` e um nome solto e abre-os a qualquer
  *  profundidade, logo o que ele abre tem de ser varrido (leitura independente do #595). */
@@ -83,9 +111,11 @@ function jwtPublico(token) {
  * Os exemplos sob `raiz`, relativos a ela: tudo o que tem nome de exemplo (ficheiro ou nao). Segue um symlink de pasta,
  * dentro ou fora da raiz (o `!` abre o exemplo pelo caminho pedido), uma vez por alvo real — um ciclo para na segunda
  * visita. Uma pasta que nao se le vai em `ilegiveis`.
+ * @param {string} raiz
+ * @param {Set<string>} [nomes] os nomes a varrer (o defeito: os de exemplo fixos)
  * @returns {{ exemplos: string[], ilegiveis: string[] }}
  */
-export function exemplosEm(raiz) {
+export function exemplosEm(raiz, nomes = NOMES_DE_EXEMPLO) {
   const real = realpathSync(raiz);
   const vistas = new Set([real]);
   const exemplos = [];
@@ -100,10 +130,10 @@ export function exemplosEm(raiz) {
     }
     for (const e of entradas.sort((a, b) => a.name.localeCompare(b.name))) {
       const r = rel ? `${rel}/${e.name}` : e.name;
-      if (NOMES_DE_EXEMPLO.has(e.name)) exemplos.push(r);
+      if (nomes.has(e.name)) exemplos.push(r);
       if (FORA.has(e.name)) continue;
       if (e.isDirectory()) desce(r);
-      else if (e.isSymbolicLink() && !NOMES_DE_EXEMPLO.has(e.name)) {
+      else if (e.isSymbolicLink() && !nomes.has(e.name)) {
         let alvo;
         try {
           alvo = statSync(join(raiz, r)).isDirectory() ? realpathSync(join(raiz, r)) : null;
@@ -143,10 +173,12 @@ export function achadosDe(texto) {
  * @returns {{ exemplos: string[], problemas: string[], notas: string[] }}
  */
 export function problemasDosExemplos(raiz) {
-  const { exemplos, ilegiveis } = exemplosEm(raiz);
-  const problemas = [];
+  const { nomes, opacos, notas: doSettings } = nomesAVarrer(raiz);
+  const { exemplos, ilegiveis } = exemplosEm(raiz, nomes);
+  // Um `!` opaco (glob, pasta, fora do repo) reprova: o guard nao sabe que ficheiros ele abre, logo nao os varre (#630).
+  const problemas = opacos.map((o) => `${SETTINGS}: \`${o}\`: um \`!\` que nao nomeia um ficheiro do repo (um glob, uma pasta, ou fora do repo) abre o que o Guard 23 nao sabe varrer — abrir cada exemplo pelo nome`);
   const naoLe = "o agente tambem nao o le (o mesmo utilizador), logo nao abre nada, mas nao foi verificado";
-  const notas = ilegiveis.map((d) => `${d}/: nao consegui ler a pasta — ${naoLe}`);
+  const notas = [...doSettings, ...ilegiveis.map((d) => `${d}/: nao consegui ler a pasta — ${naoLe}`)];
   for (const f of exemplos) {
     let st;
     try {
@@ -169,7 +201,7 @@ export function guardEnvExemplo({ warn, ok, skip, note, ROOT }) {
   const r = problemasDosExemplos(ROOT);
   for (const n of r.notas) note(`Guard 23: ${n}`);
   if (r.exemplos.length === 0 && r.problemas.length === 0) {
-    skip("Guard 23 (exemplos do `.env` sem segredos) — nenhum `.env.example`/`.env.sample`/`.env.template` no repo");
+    skip(`Guard 23 (exemplos do \`.env\` sem segredos) — nenhum ${[...NOMES_DE_EXEMPLO].map((n) => `\`${n}\``).join("/")}, nem um nome aberto por um \`!\` do \`deny\`, no repo`);
     return 0;
   }
   for (const p of r.problemas) warn(p);
