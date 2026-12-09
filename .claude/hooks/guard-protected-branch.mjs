@@ -38,8 +38,9 @@
  *
  * O DETALHE QUE O TORNA CORRETO: o branch alvo deriva do `cwd` do payload **e de todos os
  * `-C <dir>`, `--git-dir`, `cd <dir>` e `pushd <dir>` do comando**. Ler so o texto do comando
- * deixava passar um `cd sub` numa chamada e um `git commit` na seguinte. Sem nenhuma pista de
- * diretorio, cai no `cwd` do proprio hook — antes devolvia lista vazia e **permitia**.
+ * deixava passar um `cd sub` numa chamada e um `git commit` na seguinte. Cada caminho resolve-se
+ * contra o `cwd` do payload (e os encadeados contra o anterior, #680: `lib/diretorios.mjs`); sem
+ * `cwd` no payload, contra o do proprio hook — antes devolvia lista vazia e **permitia**.
  *
  * CONTRATO DE SAIDA: sai `0` em tudo excepto na negacao explicita. Um hook avariado **nunca**
  * bloqueia trabalho legitimo; um hook que rebenta a decidir para todos e pior que nao existir.
@@ -60,8 +61,9 @@ import { corpoDe } from "./lib/shell-por-argumento.mjs";
 import { expandeShell } from "./lib/chavetas.mjs";
 import { comandos } from "./lib/comandos.mjs";
 import { corposOpacos, corposQueCorrem, MAX_ANINHADOS, MAX_CORPOS } from "./lib/corpos-opacos.mjs";
-import { CHAVES } from "./lib/posicao.mjs";
-import { ELEVA_CURTA_SRC, ELEVAM, MODIFICADORES_ZSH, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
+// Os directorios de cada `cd`/`-C` (o `~`, o `$HOME`, os encadeados) vivem a parte desde o #680.
+import { diretorios, MAX_DIRETORIOS } from "./lib/diretorios.mjs";
+import { ELEVA_CURTA_SRC, ELEVAM, SHELL_DO_STDIN, SHELLS, SUDO_LOGIN_SRC, SUDO_SHELL_SRC, temEquals } from "./lib/fronteira-dados.mjs";
 
 // Os branches protegidos sao do PROJETO (`.claude/hooks/protegidos.json`, #257); a leitura, o
 // default e a comparacao normalizada vivem em `lib/protegidos.mjs`.
@@ -229,37 +231,6 @@ function seguro(inv) {
   return !normalizaFlags(inv.args).some((a) => insegura.test(a));
 }
 
-/** O que pode vir antes de um `cd` que ainda o corre (#606): os modificadores do zsh (a lista unica) e o `builtin`/`command`.
- *  Sem isto, `noglob cd <repo em main> && git commit` lancado de um branch de feature julgava o branch da feature (o 1.o
- *  leitor do #606); o `builtin cd`/`command cd` ja tinham a mesma falha. E o `repeat <contagem>` (#640), com qualquer contagem:
- *  seguir um `cd` so ACRESCENTA directorios (o `cwd` fica sempre), logo ate o `repeat 0` so nega mais. As alternativas da
- *  contagem sao DISJUNTAS pelo 1.o caracter: com `\S+` e `"..."` a casarem o mesmo `"1"`, cada `repeat` tinha duas leituras, e
- *  o retrocesso de um match que falha era exponencial — na thread principal, abaixo dos 4000 caracteres (a 3.a auditoria). */
-const CONTAGEM_DO_CD = String.raw`(?:"[^"]*"|'[^']*'|\$\(\([^)]*\)\)|\$\((?!\()[^)]*\)|\$\{[^}]*\}|\$\w+|[^\s"'$]\S*)`;
-/** Fora do template de baixo, para ter par na varredura (que le os templates em branco; o 1.o leitor do #640). */
-const REPEAT_DO_CD = `|repeat\\s+` + CONTAGEM_DO_CD;
-/** O que vem antes de um `cd` que ainda corre na shell atual (#666): as palavras-chave da lista unica (`CHAVES`), varias
- *  seguidas (`if ! cd`, `then if cd`; os dois leitores do PR), o `time` (com o `-p`) e as atribuicoes (`X=1 cd`). So depois de
- *  um separador, para uma mensagem que diga "... if cd x" nao mandar o guard a `x`. Fora do template, para ter par na varredura. */
-const PALAVRA_ANTES_DO_CD = `(?:(?:${[...CHAVES].map((w) => w.replace(/[\\^$.*+?()[\]{}|!]/g, "\\$&")).join("|")}|time(?:\\s+-p)?|\\w+=(?:"[^"]*"|'[^']*'|[^\\s"';&|()]*))\\s+)*`;
-const ANTES_DO_CD = String.raw`(?:(?:${[...MODIFICADORES_ZSH, "builtin", "command"].join("|")}${REPEAT_DO_CD})\s+)*`;
-
-/** Diretorios que o comando visita: o `cwd` do payload mais cada `-C`, `--git-dir`, `cd` e
- *  `pushd`. Sem nenhuma pista, o `cwd` do proprio hook — nunca lista vazia, que PERMITIA. */
-function diretorios(cmd, cwd) {
-  const dirs = [];
-  // #227: `\S+` levava o `;` de `cd <repo>; git commit` (fuga). Para nos separadores, aceita escapes.
-  for (const m of cmd.matchAll(/(?:-C|--git-dir=?|--work-tree=?)\s*("[^"]+"|'[^']+'|\S+)/g)) dirs.push(limpo(m[1]));
-  for (const m of cmd.matchAll(new RegExp(String.raw`(?:(?:^|[;&|({\n)])\s*|\b(?:then|do|else)\s+)${PALAVRA_ANTES_DO_CD}${ANTES_DO_CD}(?:cd|pushd)(?:\s|\\\n)+(?:(?:-[PLe@qs]+|--)(?:\s|\\\n)+)*("[^"]+"|'[^']+'|(?:\\.|[^\s;&|()<>\\])+)`, "g"))) dirs.push(limpo(m[1]));
-  if (cwd) dirs.push(cwd);
-  // O filtro corre ANTES do fallback: com ele depois, um comando cuja unica pista de
-  // diretorio comece por `-` (`git commit -C -m x`) e sem `cwd` no payload dava lista vazia
-  // e PERMITIA — o mesmo defeito que o fallback existe para fechar, mais estreito.
-  const validos = dirs.filter((d) => d && !d.startsWith("-"));
-  if (!validos.length) validos.push(process.cwd());
-  return [...new Set(validos)];
-}
-
 function branchDe(dir) {
   try {
     const opcoes = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, killSignal: "SIGKILL" };
@@ -276,7 +247,6 @@ function branchDe(dir) {
 const CABECA_VARIAVEL = /^\s*(?:\w+=\S*\s+)*\$/;
 const PIPE_PARA_VARIAVEL = /\|&?\s*\$/;
 const MAX_COMANDO = 100_000;
-const MAX_DIRETORIOS = 50; // cada directorio distinto e um `git`: 9k eram 44 s (leitura do #226)
 
 try {
   const payload = isMainThread ? await comPrazo(import.meta.url) : workerData;
@@ -476,8 +446,9 @@ try {
   if (!deShell || deShell.some((l) => l.demais)) negar(`Corpos de shell aninhados em mais de ${MAX_ANINHADOS} niveis, ou mais de ${MAX_CORPOS}, ou que nao consegui ler: demais para verificar o directorio de cada \`cd\`. Partir o comando.`);
   const doCd = [...executaveis, ...deShell.flatMap((l) => l.textos)];
   // E os directorios do `cd` da leitura expandida (`cd {<repo>,} && git commit`), por uniao (#662).
-  const dirs = [...new Set([...diretorios(texto, payload?.cwd), ...(chavetas ? diretorios(E.texto, payload?.cwd) : []),
-    ...[...citados, ...doCd].flatMap((t) => diretorios(t, payload?.cwd))])];
+  // Os corpos herdam os directorios do texto de fora como base (#680): `cd ~ && bash -c 'cd main && git commit'`.
+  const deFora = [...new Set([...diretorios(texto, payload?.cwd), ...(chavetas ? diretorios(E.texto, payload?.cwd) : [])])];
+  const dirs = [...new Set([...deFora, ...[...citados, ...doCd].flatMap((t) => diretorios(t, payload?.cwd, { base: deFora }))])];
   if (dirs.length > MAX_DIRETORIOS) negar(`O comando muda para mais de ${MAX_DIRETORIOS} directorios: demasiados para verificar o branch de cada um. Partir o comando.`);
   for (const dir of dirs) {
     const br = branchDe(dir);

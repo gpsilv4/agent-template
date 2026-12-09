@@ -421,7 +421,8 @@ not to* line, so every agent sees it.
 │   │                                  command position `posicao`, who runs stdin as code
 │   │                                  `recebe`, and their import-free leaf
 │   │                                  `fronteira-dados`), git verbs, the branch guard's git
-│   │                                  invocations (`invocacoes-git`), the guard's deadline
+│   │                                  invocations (`invocacoes-git`) and the directories
+│   │                                  each `cd`/`-C` reaches (`diretorios`), the guard's deadline
 │   │                                  (`resposta`), porcelain parsing, a subagent's scope
 │   │                                  (`ambito-agente`), the protected-branch list
 │   │                                  (`protegidos`), what a command publishes

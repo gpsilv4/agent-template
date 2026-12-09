@@ -33,21 +33,30 @@ export function contextoFronteira(cwd = process.cwd()) {
   return { raiz, cwd, prefixo, home: homedir() };
 }
 
+/** O inicio de um caminho como a shell o expande: `~`, `~/`, `$HOME`, `${HOME}` -> `home`; `$PWD`, `${PWD}` -> `dir` (o
+ *  directorio corrente; `null` se for incerto, e o caminho tambem). O resto do texto fica. Partilhado pela fronteira (o
+ *  `relativo`) e pelo guard dos branches (`lib/diretorios.mjs`, #680: `cd ~/<repo> && git commit` passava). */
+export function expandeInicio(tok, { home, dir }) {
+  let t = tok;
+  if (home && (t === "~" || t.startsWith("~/"))) t = home + t.slice(1);
+  // O `$HOME` e o `~` escrito de outra maneira (#223): `cd $HOME/proj/.claude/hooks` passava.
+  if (home && /^\$\{?HOME\}?(?=\/|$)/.test(t)) t = home + t.replace(/^\$\{?HOME\}?/, "");
+  if (/^\$\{?PWD\}?(?=\/|$)/.test(t)) {
+    if (dir === null) return null;
+    t = `${dir || "."}${t.replace(/^\$\{?PWD\}?/, "")}`;
+  }
+  return t;
+}
+
 /** Um caminho escrito, relativo a raiz — ou `null` se cair FORA (ou for incerto). `~` e `$PWD`
  *  (o directorio corrente) expandem-se; `..`, `//`, `/./` colapsam; um absoluto perde a raiz. */
 function relativo(tok, dir, ctx) {
-  let t = tok;
-  if (ctx.home && (t === "~" || t.startsWith("~/"))) t = ctx.home + t.slice(1);
-  // O `$HOME` e o `~` escrito de outra maneira (#223): `cd $HOME/proj/.claude/hooks` passava.
-  if (ctx.home && /^\$\{?HOME\}?(?=\/|$)/.test(t)) t = ctx.home + t.replace(/^\$\{?HOME\}?/, "");
+  let t = expandeInicio(tok, { home: ctx.home, dir });
+  if (t === null) return null;
   // `$__RAIZ__` e o `"$(git rev-parse --show-toplevel)"` que o `desaspa` reconheceu (#229).
   if (/^\$__RAIZ__(?=\/|$)/.test(t)) {
     if (!ctx.raiz) return null;
     t = ctx.raiz + t.slice("$__RAIZ__".length);
-  }
-  if (/^\$\{?PWD\}?(?=\/|$)/.test(t)) {
-    if (dir === null) return null;
-    t = `${dir || "."}${t.replace(/^\$\{?PWD\}?/, "")}`;
   }
   if (t.startsWith("/")) {
     const r = posix.normalize(t);
