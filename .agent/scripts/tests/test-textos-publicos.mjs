@@ -7,7 +7,8 @@
  *
  * O que se afirma: os tres resultados (0 limpo, 1 achado, 2 nao medido) e que o `2` nunca diz "limpo"; que um
  * nome numa tag e CONHECIDO e nao conta; que a leitura cortada no limite nao passa; e que o output cita a linha
- * da lista e nunca o nome.
+ * da lista e nunca o nome — nem no url, nem no nome de uma tag, que saem mascarados (#626); e que num repo PRIVADO com
+ * achados a mensagem aponta o interruptor por repo, e num publico nao.
  *
  *   node .agent/scripts/tests/test-textos-publicos.mjs
  */
@@ -89,6 +90,26 @@ afirma("limpo: sai 0 e diz o que leu", corre({ ler: leitor(LIMPO) }), { code: 0,
 afirma("um achado: sai 1, com o url, o campo e a LINHA da lista (nunca o nome), e avisa do historico de edicoes", corre({ ler: leitor(SUJO) }),
   { code: 1, includes: ["https://x/pull/2 (corpo): o nome da linha 2 da lista", "1 achado(s)", "renamed from"], naoInclui: ["Nenhum nome da lista"] });
 afirma("o repo lido aparece no output", corre({ ler: () => ({ ...leitor(LIMPO)(), repo: "https://github.com/x/y" }) }), { code: 0, includes: ["Lidos de https://github.com/x/y:"] });
+// --- O que vem de fora sai MASCARADO (#626): um nome no url ou no nome de uma tag sai como `[linha N]` ----------------
+const NO_URL = [{ url: "https://github.com/dono/projeto-secreto/issues/12", campo: "corpo", texto: "visto no projeto-secreto" }];
+afirma("#626: o url de um achado com um nome da lista sai mascarado, com o resto intacto", corre({ ler: leitor(NO_URL) }),
+  { code: 1, includes: ["https://github.com/dono/[linha 2]/issues/12 (corpo): o nome da linha 2 da lista"] });
+afirma("#626: o url do repo com um nome da lista sai mascarado", corre({ ler: () => ({ ...leitor(LIMPO)(), repo: "https://github.com/dono/Projeto_Secreto" }) }),
+  { code: 0, includes: ["Lidos de https://github.com/dono/[linha 2]:"], naoInclui: ["Projeto_Secreto"] });
+afirma("#626: o nome de uma tag com um nome da lista sai mascarado", corre({ ler: leitor(LIMPO, [{ nome: "projeto-secreto-v1", texto: "do projeto secreto" }]) }),
+  { code: 0, includes: ["tag [linha 2]-v1: o nome da linha 2 da lista"] });
+afirma("#626: um url que casa duas linhas mascara as duas", corre({ lista: `${LISTA}cliente-x\n`, ler: leitor([{ url: "https://github.com/cliente-x/projeto-secreto/pull/3", campo: "titulo", texto: "cliente x" }]) }),
+  { code: 1, includes: ["https://github.com/[linha 3]/[linha 2]/pull/3 (titulo): o nome da linha 3 da lista"], naoInclui: ["cliente-x"] });
+
+// --- Num repo PRIVADO com achados, a mensagem aponta o interruptor; num publico, nao (#626) ------------------------
+const SUGESTAO = ["Este repo e PRIVADO", "nunca um agente", `git config --local ${INTERRUPTOR} desligado`, "Nunca tirar a linha da lista global"];
+afirma("#626: repo privado com achados: sai 1, e a mensagem aponta o interruptor, que so o utilizador liga", corre({ ler: () => ({ ...leitor(SUJO)(), privado: true }) }),
+  { code: 1, includes: ["1 achado(s)", ...SUGESTAO] });
+afirma("#626 controlo: o mesmo repo, publico: sai 1, sem a sugestao", corre({ ler: () => ({ ...leitor(SUJO)(), privado: false }) }),
+  { code: 1, includes: ["1 achado(s)"], naoInclui: SUGESTAO });
+afirma("#626 controlo: repo privado sem achados: sai 0, sem a sugestao", corre({ ler: () => ({ ...leitor(LIMPO)(), privado: true }) }),
+  { code: 0, includes: ["Nenhum nome da lista"], naoInclui: SUGESTAO });
+
 afirma("um repo DESLIGADO (`git config --local`): sai 2, e diz que esta desligado", corre({ desligado: true, ler: leitor(SUJO) }),
   { code: 2, includes: ["DESLIGADA neste repo"], naoInclui: ["Nenhum nome da lista"] });
 
@@ -110,7 +131,7 @@ afirma("um nome numa tag e outro num texto editavel: sai 1", corre({ ler: leitor
 
 // --- O leitor real, sobre o que o `gh` e o `git` devolveriam --------------------------------------------
 /** Um `corre` de fixture: responde por subcomando, e guarda as chamadas. */
-function falsoCorre({ issues = 1, prs = 1, reviews = 1, lixo = false } = {}) {
+function falsoCorre({ issues = 1, prs = 1, reviews = 1, lixo = false, repo = {} } = {}) {
   const chamadas = [];
   const corre = (cmd, args) => {
     chamadas.push([cmd, ...args].join(" "));
@@ -118,7 +139,7 @@ function falsoCorre({ issues = 1, prs = 1, reviews = 1, lixo = false } = {}) {
     if (args[0] === "issue") return JSON.stringify(Array.from({ length: issues }, (_, i) => ({ url: `u/i/${i}`, title: "t", body: null })));
     if (args[0] === "pr") return JSON.stringify(Array.from({ length: prs }, (_, i) => ({ url: `u/p/${i}`, title: "t", body: "b", reviews: i ? [] : Array.from({ length: reviews }, () => ({ body: "r" })) })));
     if (lixo && args[0] === "api") return '  "texto": "visto no projeto-secreto"\n';
-    if (args[0] === "repo") return JSON.stringify({ url: "u", description: "d", homepageUrl: "" });
+    if (args[0] === "repo") return JSON.stringify({ url: "u", description: "d", homepageUrl: "", ...repo });
     return `${JSON.stringify({ url: "u/c/1", texto: "c", nome: "n" })}\n${JSON.stringify({ url: "u/c/2", texto: "c2", nome: "n2" })}\n`;
   };
   return { corre, chamadas };
@@ -144,6 +165,17 @@ function falsoCorre({ issues = 1, prs = 1, reviews = 1, lixo = false } = {}) {
     if (JSON.stringify(l.cortadas) !== JSON.stringify([fonte])) p.push(`${fonte} no limite: cortadas ${JSON.stringify(l.cortadas)}`);
   }
   registar("leitor: issues ou PRs que chegam ao limite sao CORTADOS, cada um pelo seu nome", p);
+}
+{
+  // #626: o leitor pede o `isPrivate`, e so um `true` booleano faz o repo privado — em falta, ou em string, e publico.
+  const p = [];
+  const { corre: c, chamadas } = falsoCorre({ repo: { isPrivate: true } });
+  if (leGitHub(c).privado !== true) p.push("isPrivate: true nao deu privado");
+  if (!chamadas.some((c2) => c2.startsWith("gh repo view") && /--json \S*isPrivate/.test(c2))) p.push("o `gh repo view` nao pede o isPrivate");
+  for (const [rotulo, repo] of [["sem o campo", {}], ["em string", { isPrivate: "true" }], ["false", { isPrivate: false }]]) {
+    if (leGitHub(falsoCorre({ repo }).corre).privado !== false) p.push(`${rotulo}: devia ser publico`);
+  }
+  registar("#626 leitor: o repo e privado so com o isPrivate a true (booleano); em falta ou em string, publico", p);
 }
 {
   const l = leGitHub(falsoCorre({ reviews: LIMITE_DE_REVIEWS }).corre);
