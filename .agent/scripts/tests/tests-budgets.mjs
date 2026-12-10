@@ -119,11 +119,15 @@ export function registar() {
   // #694: cada `{{...}}` conta como os 40 bytes que um derivado lhe pode por. Um ficheiro a 11990 com um
   // `{{PROJECT_NAME}}` (16) passava no template e saia do tecto num derivado com um nome de 27 caracteres.
   const enche = (cabeca, total) => cabeca + "z".repeat(total - Buffer.byteLength(cabeca));
+  // Montado por partes, como no `tests-intacto.mjs`: o bootstrap e o `/upgrade` substituem cada placeholder escrito
+  // por inteiro em TODOS os ficheiros, os testes incluidos — num derivado o caso ficava sem placeholder e nao reprovava
+  // (apanhado pelos tres simuladores do pos-commit do #694).
+  const PH = "{" + "{" + "PROJECT_NAME" + "}" + "}";
   test("G1e #694: um workflow a 11990 bytes com um placeholder reprova (como num derivado)", (dir) => {
-    writeF(dir, ".agent/workflows/debug.md", enche("# debug {{PROJECT_NAME}}\n\n", 11990));
+    writeF(dir, ".agent/workflows/debug.md", enche(`# debug ${PH}\n\n`, 11990));
   }, { code: 1, includes: [".agent/workflows/debug.md = 12014 bytes (11990 escritos, +24 com 1 placeholder(s) a pelo menos 40 bytes"] });
   test("G1b #694: uma referencia a 11990 bytes com um placeholder reprova (como num derivado)", (dir) => {
-    writeF(dir, ".agent/rules/novo-ref.md", enche("# novo {{PROJECT_NAME}}\n\n", 11990));
+    writeF(dir, ".agent/rules/novo-ref.md", enche(`# novo ${PH}\n\n`, 11990));
   }, { code: 1, includes: [".agent/rules/novo-ref.md = 12014 bytes (11990 escritos"] });
   test("G1e #694 controlo: os mesmos 11990 bytes SEM placeholder (como num derivado, com o valor ja posto) ficam em NOTE", (dir) => {
     bootstrapado(dir);
