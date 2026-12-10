@@ -87,6 +87,11 @@ export const SEGUROS = new Set([
   "diff-tree", "diff-index", "diff-files", "check-ignore", "check-attr", "var", "show-ref",
   "show-branch", "for-each-ref", "verify-commit", "verify-tag", "fsck", "archive", "bundle",
   "format-patch", "range-diff", "annotate", "notes", "submodule",
+  // `merge-file` (#587): o merge a tres de TRES FICHEIROS — nao faz commits, nao mexe em refs, nem
+  // precisa de um repo; o `--object-id` so escreve um objeto solto. O que escreve (o 1.o ficheiro,
+  // sem `-p`) e da fronteira, que o nega sobre um caminho dela (`fronteira-piso.mjs`). Negado aqui,
+  // travava a contagem de conflitos da Fase 0 de um `/upgrade`, em `main` antes de haver branch.
+  "merge-file",
   // Estes dois so passam na forma exigida (ver `FORMA_EXIGIDA` no hook).
   "pull", "push",
   // FORA de proposito: `difftool` (`-x <cmd>`) e `bisect` (`bisect run <cmd>`) correm comandos
