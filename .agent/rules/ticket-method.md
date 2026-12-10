@@ -119,8 +119,10 @@ Um loop cujo objetivo e "ficar verde" tem uma **solucao degenerada: enfraquecer 
 **Corrigido um defeito, varrer pelo PADRAO e nao pelo ficheiro.** Tres rondas de revisao
 seguidas encontraram a mesma forma: a licao e aprendida, escrita com clareza, e aplicada **num
 sitio** — enquanto o irmao com a mesma forma fica, e volta a custar uma ronda. Um `grep` pelo
-padrao que se acabou de corrigir custa cinco segundos. Medido: a correccao de `out === src` num
-ficheiro deixou a mesma linha noutro, **no mesmo commit**.
+padrao acabado de corrigir custa cinco segundos (`-why`).
+
+**Tres correcoes do MESMO defeito sem o fechar: parar antes das 5** e perguntar se e o desenho
+(`debug.md` §4, `-why`).
 
 Ao chegar as 5, **parar e apresentar** o que falha e o que ja se tentou — e e o mesmo
 ponto de decisao da Fase 3: o agente nao decide sozinho abandonar nem insistir. O
@@ -188,8 +190,8 @@ uma ronda.
 Um leitor **sem o raciocinio de quem escreveu**: no Claude Code o subagente `code-reviewer`;
 noutro agente (Gemini, Cursor, Copilot, Codex), uma sessao nova ou outro modelo, com
 `.claude/agents/code-reviewer.md` como prompt. Recebe o diff, os criterios de "pronto" da Fase
-0 e o angulo; **nao** a avaliacao do autor ("esta solido", "ja verifiquei X") — porque:
-`ticket-method-why.md`.
+0 (que julga primeiro) e o angulo; **nao** a avaliacao do autor ("esta solido", "ja
+verifiquei X") — porque: `ticket-method-why.md`.
 
 | Ticket | Corre? |
 |--------|--------|

@@ -27,10 +27,24 @@ Para quando tiveres percorrido o diff INTEIRO pelo angulo que te foi pedido. Nao
 
 Cada achado e re-confirmado contra o ficheiro real antes de entrar no relatorio, e marcado **CONFIRMADO** (viste a linha, percebeste o contexto) ou **PLAUSIVEL** (suspeita fundamentada, sem prova). **Descarta o que nao conseguires confirmar** em vez de o reportar com uma ressalva — um achado falso custa mais tempo do que um achado em falta, porque manda alguem procurar um defeito que nao existe.
 
+## Conformidade com a Fase 0 (so quando o pedido traz os criterios de "pronto")
+
+E a pergunta que so um leitor sem o raciocinio do autor responde bem: **o diff faz o que a Fase
+0 prometeu, e so isso?** Antes dos achados:
+
+- **Uma linha por criterio**: implementado / parcial / nao, e o teste que o prova (`ficheiro` e
+  o nome do caso) — ou **"sem prova"**, se nenhum teste falharia sem ele. Um criterio que so a
+  prosa do autor afirma e "sem prova", nao "implementado".
+- **Fora do ambito**: o que o diff muda e nenhum criterio pede. Nao e defeito por si — e o que o
+  autor tem de justificar ou tirar (a correcao minima, `ticket-method` Fase 1).
+
+Sem criterios no pedido, diz isso numa linha e segue para os achados.
+
 ## Formato do relatorio (e a unica coisa que o chamador ve)
 
 - **Veredicto** em duas frases + severidade dominante.
 - **Angulo** pelo qual leste o diff.
+- **Conformidade com a Fase 0** (se vieram os criterios): a linha de cada criterio, e o que fica fora do ambito.
 - **Achados** ordenados por severidade (Critico/Alto/Medio/Baixo), cada um com `ficheiro:linha`, CONFIRMADO/PLAUSIVEL, o problema numa frase e a correcao concreta.
 - **O que verificaste e estava bem** — curto, para o chamador saber a cobertura.
 - **O que NAO conseguiste verificar.**
