@@ -49,7 +49,7 @@ Producao (main branch + {{BACKEND}} PROD)
 
 - [ ] **Guards de documentacao**: `node .agent/scripts/check-doc-versions.mjs` — sem WARN
 - [ ] **`.agent/context/session.md`** limpo — tarefas concluidas e proximos passos atualizados?
-- [ ] **Testes dos guards** passam (`test-guards.mjs`, `test-bundle-sizes.mjs`, `test-backlog.mjs`, `test-mutation-sweep.mjs`, `test-test-surface.mjs` e `.claude/hooks/tests/test-hooks.mjs`)?
+- [ ] **Testes dos guards** passam (cada `.agent/scripts/tests/test-*.mjs` e o `.claude/hooks/tests/test-hooks.mjs`)?
 - [ ] Se algum `check-*.mjs` mudou neste ciclo: `node .agent/scripts/mutation-sweep.mjs` exit 0?
 - [ ] **Superficie de teste**: `node .agent/scripts/check-test-surface.mjs` exit 0 (nenhum teste apagado nem desativado desde a base)?
 - [ ] **Codigo morto**: `node .agent/scripts/check-codigo-morto.mjs` exit 0 (nenhum import por usar)?
@@ -170,8 +170,8 @@ gh pr merge --squash         # (ou merge pela UI do GitHub)
 # (adaptar ao backend do projeto)
 
 # 3. SO NO ULTIMO PR DO SPRINT (ou da release): criar a tag da versao. UMA por sprint, NUNCA uma por
-#    PR — os PRs de um sprint entram sem tag. Num repo privado cada tag e um job cobrado (o
-#    `release.yml`; o custo medido esta em `src/docs/scripts-guide-why.md`, #347).
+#    PR — os PRs de um sprint entram sem tag. Num repo privado cada tag e um job cobrado
+#    (o `release.yml`, #347; o custo no `scripts-guide-why.md`).
 #    No commit de merge em main, NAO no branch de feature
 #    (apos squash merge o main local esta desatualizado: sincronizar primeiro)
 #    SO NO TEMPLATE DE ORIGEM: o `.agent/TEMPLATE_VERSION` tem de dizer `vX.Y.Z` ANTES da tag —
@@ -205,7 +205,7 @@ git push origin vX.Y.Z
 | "Cada PR merece a sua tag." | A tag e do sprint, nao do PR: num privado cada tag e um job do `release.yml` cobrado ao minuto (#347, secao 7). |
 | "A tag chega, o Release faz-se depois." | O Release cria-se sozinho da tag; sem o `release.yml` ficaram 50 de 55 tags sem ele (#277). Confirmar que apareceu (secao 7). |
 | **No template:** "Subo a versao depois da tag." | O `.agent/TEMPLATE_VERSION` sobe ANTES da tag; o `simulate-upgrade` reprova se ficar atras (secao 7, M6 do #195). |
-| **No template:** "A bateria local esta verde, faco push." | O `simulate-derived` entrou porque a sua ausencia deixou passar um PR vermelho (`process-rules.md`): os quatro verificadores correm depois do commit (o `simulate-derived` duas vezes, a segunda com `SIMULATE_PRIVADO=1`). |
+| **No template:** "A bateria local esta verde, faco push." | Os quatro verificadores correm depois do commit (`process-rules.md`, onde esta porque): o `simulate-derived` duas vezes, a 2.a com `SIMULATE_PRIVADO=1`. |
 | "O Security Audit esta verde." | No CI do template e informativo (`continue-on-error`), e no de um job o de dev tambem: verde nao e limpo. Ler o relatorio (secao 2). |
 
 ## 8. Verificacao Pos-Deploy

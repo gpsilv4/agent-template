@@ -53,7 +53,7 @@
 
 A varredura corre em ate **8 processos** (num PC um a menos; `SWEEP_WORKERS`), cada um com a **sua
 copia do repo** — a copia por worker nao e detalhe. `--workers=1` devolve o sequencial, para
-comparar sem mudar mais nada. Ganho medido e o custo da copia partilhada: `scripts-guide-why.md`.
+comparar sem mudar mais nada. Ganho e custo medidos: `scripts-guide-why.md`.
 Cada corrida mutada tem **timeout** (5x a baseline da suite, piso 60 s): um timeout e **nao
 medido**, nomeia o sitio no momento e reprova (`#154`, porque em `lib/varredura-paralela.mjs`).
 O **dono** do alvo corre **primeiro** (`#156`): no `test-guards` o `tests-<alvo>.mjs`; no `test-hooks` o
@@ -62,7 +62,7 @@ esconder um REBENTOU, #676). Verde sozinho; o resto, confirmado na ordem normal.
 
 **Os tempos nao se escrevem aqui.** Vivem no cabecalho do `mutation-sweep.mjs`, que e codigo e
 nao tem orcamento, com a visibilidade do repo ao lado (publico/privado duplica); a evidencia esta
-no `-why`. Duas copias de um numero medido a concordar a mao e o `TP8`, e ja envelheceram uma vez.
+no `-why`. Duas copias de um numero a concordar a mao e o `TP8`.
 
 O `--diff` escolhe por **duas vias**: o ficheiro alterado **e** um alvo, ou leva a uma **suite**
 (e ai varrem-se todos os alvos que a usam). Sem baseline resoluvel **reprova**; sem alvos,

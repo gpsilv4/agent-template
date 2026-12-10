@@ -103,6 +103,11 @@ export const PARES_DOS_GUARDS = [
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\|\| FORA_DO_REPO\.test\(caminho\)/, neutro: "" },
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=else )nomes\.push\(nome\)/, neutro: "void 0" },
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\.split\(.{3}\)\.pop\(\)/, neutro: "" },
+  // Os guards 1b e 1e medem como num derivado (#694): cada placeholder conta a 40 bytes. Cada neutro devolve o que o `main` media (o 2.o sem a normalizacao de CRLF, que os testes nao usam),
+  // onde se media o que estava escrito — e um workflow a 11990 bytes com um `{{...}}` passava no template e reprovava
+  // num derivado. Um sitio por guard: o `medida(c)` da 1b e o da 1e.
+  { alvo: ".agent/scripts/guards/budgets.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /bytes: bytes \+ extra/, neutro: "bytes: bytes" },
+  { alvo: ".agent/scripts/guards/budgets.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /medida\(c\)/, neutro: "({ bytes: Buffer.byteLength(c), porque: \"\" })" },
   {
     // Guard 24 (um SDK de analytics, #495): so emite NOTE — o sinal e o `note(`, e nao o `warn(` dos outros. Com o
     // `warn(`, a varredura completa nao encontrava nenhum sitio e dava SINAL ERRADO (a 2.a leitura do plan-auditor).
