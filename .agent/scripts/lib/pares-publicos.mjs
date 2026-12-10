@@ -60,6 +60,12 @@ export const PARES_DOS_TEXTOS_PUBLICOS = [
     sinal: /(?<![\w.$])(?<!function\s)achado\(/,
     neutro: "(() => {})(",
   },
+  // #626: o que vem de fora (o url de um achado e o do repo, o nome de uma tag) sai por `mascara(`: desligada, sai
+  // `undefined` no lugar do url, e o nome da lista no url passava a ser escrito. Cada chamada fora de um template literal.
+  ...[/(?<![\w.$])(?<!function\s)mascara\(/,
+    // ...e num repo PRIVADO com achados, a saida prevista (o interruptor, so do utilizador) sai por `sugereInterruptor(`.
+    /(?<![\w.$])(?<!function\s)sugereInterruptor\(/]
+    .map((sinal) => ({ alvo: ".agent/scripts/check-textos-publicos.mjs", suite: ".agent/scripts/tests/test-textos-publicos.mjs", sinal, neutro: "(() => {})(" })),
   // #607 PR 2: os textos publicos leem o CORPO de um wrapper opaco. Aqui, e nao no `pares-hooks.mjs` (que esta a 495 linhas
   // do Guard 17): e o que chega a um texto publico. O vermelho esta no `tests-textos-publicos-corpos.mjs` (no `test-hooks`).
   // As opcoes da shell (`--`, as longas e as letras com valor, o `-c`/`-s`, o `/dev/stdin`, o `--command`/`-C` do fish):
