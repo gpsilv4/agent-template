@@ -54,6 +54,18 @@ testes assim, todos escritos na mesma sessao em que o `TP1` estava a ser documen
 foi encontrado a ler — os tres sairam do **controlo negativo**, que e precisamente a regra que
 a Fase 1 impoe.
 
+## Fase 2 — porque se varre pelo padrao, e se para a terceira correcao
+
+- **Varrer pelo padrao.** Medido: a correccao de `out === src` num ficheiro deixou a mesma linha
+  noutro, **no mesmo commit**.
+- **Tres correcoes do mesmo defeito sem o fechar: parar** (`debug.md` §4). Medido no #680:
+  quatro leitores acharam regressoes em versoes sucessivas, e foram precisos tres redesenhos
+  ate ao modelo que fechou. Cada correcao so mudava o sitio onde o defeito aparecia; a pergunta
+  "e o desenho que esta errado?" veio tarde. O tecto de 5 tentativas mede o loop ate ficar
+  verde; este mede outra coisa — o mesmo defeito a mudar de sitio.
+
+---
+
 ## Fase 3 — porque a paragem e um ponto de decisao e nao um numero
 
 > **"A ultima passagem nao encontrou nada" nao e "esta limpo".** Nesta sessao mediu-se as

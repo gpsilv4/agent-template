@@ -69,6 +69,12 @@ Workflow metodico para isolar e corrigir bugs no {{PROJECT_NAME}}. Nunca adivinh
 - Correr `npx tsc --noEmit` — deve passar com 0 erros
 - Verificar que cache keys afetadas sao invalidadas
 
+> **Tres correcoes seguidas que nao fecham o defeito: parar.** Se cada correcao (ou redesenho)
+> so muda o sitio onde o defeito aparece, o problema e o **desenho**, nao a quarta tentativa.
+> Apresentar ao utilizador o que cada tentativa revelou e a pergunta "e o desenho que esta
+> errado?", e esperar — antes de tentar a quarta. (Origem: #680, tres redesenhos ate ao modelo
+> que fechou; a pergunta veio tarde.)
+
 ## 5. Verificar — e o criterio de saida
 
 **Nao esta feito ate existir um teste que ficaria VERMELHO antes da correcao.** E a unica
@@ -103,6 +109,7 @@ verificacao que nao depende de alguem se lembrar de repetir os passos daqui a se
 | "Passa aqui, logo esta corrigido." | `TP3`: um teste que depende do estado do repo passa no template e falha num derivado. E o que os simuladores apanham (`process-rules.md`). |
 | "Vi o teste verde." | `TP1`: um teste que nunca se viu VERMELHO pode nao afirmar nada. O controlo negativo e o criterio de saida (secao 5). |
 | "Encontrei a causa." | Sem a causa provada, e um palpite. Dizer o que foi testado e o que falta custa menos do que um palpite apresentado como conclusao (secao 5). |
+| "Mais esta correcao e fecha." | #680: quatro leitores acharam regressoes em versoes sucessivas, e foram precisos tres redesenhos. A terceira correcao falhada e o sinal de parar e perguntar pelo desenho (secao 4). |
 | "Ja que estou aqui, corrijo isto tambem." | A correcao e minima (secao 5): o que vai alem da causa raiz justifica-se ou sai — e ticket proprio. |
 
 ## 6. Sincronizacao de Conhecimento (Docs Sync)
