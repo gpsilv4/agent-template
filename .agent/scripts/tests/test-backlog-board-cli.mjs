@@ -226,6 +226,24 @@ async function ate(cond, prazo = PRAZO) {
   }
   return cond();
 }
+/**
+ * Espera que o contador ASSENTE: `janela` ms seguidos sem mudar, com o `PRAZO` como tecto (#609). Devolve se assentou.
+ * Um evento do arranque que chegue tarde (o `fseventsd` lento, com a maquina carregada) sobe o contador depois de
+ * uma base lida cedo demais, e o controlo contava-o como uma geracao "sem razao" (5 em 8, a 20 nov).
+ */
+async function quieto(v, janela = ESPERA * 10) {
+  const fim = Date.now() + PRAZO;
+  let n = v.n();
+  let desde = Date.now();
+  while (Date.now() < fim) {
+    await dorme(25);
+    if (v.n() !== n) {
+      n = v.n();
+      desde = Date.now();
+    } else if (Date.now() - desde >= janela) return true;
+  }
+  return false;
+}
 /** Grava ate o contador passar `base` (o 1.o evento pode perder-se enquanto o watch arma), com um prazo. */
 async function gravaAteMudar(v, base, grava) {
   const fim = Date.now() + PRAZO;
@@ -283,6 +301,8 @@ await caso("o arquivo criado depois de arrancar volta a gerar", async () =>
   ));
 await caso("CONTROLO: sem gravar (ou a gravar outro ficheiro), nao volta a gerar", async () =>
   comVigia(async (dir, v) => {
+    // A base so depois de o contador assentar (#609): sem isso, um evento tardio do arranque contava como "sem razao".
+    if (!(await quieto(v))) return [`o vigia nunca assentou (o contador mudou ate ao prazo): ${v.n()}`];
     const base = v.n();
     writeFileSync(ctxDe(dir, "outro.md"), "x");
     await dorme(ESPERA * 10);
