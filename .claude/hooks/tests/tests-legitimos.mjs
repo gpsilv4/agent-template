@@ -152,6 +152,11 @@ const LEGITIMOS = [
   ["grep -eTODO (o O e do padrao)", "git grep -eTODO"],
   ["grep -O sem valor (paginador por omissao)", "git grep -O foo"],
   ["EDITOR=vim na tag da release", "EDITOR=vim git tag -a v1.2.0"],
+  // #587: o merge a tres da Fase 0 de um `/upgrade` (contar os conflitos dos customizados), em `main`
+  // antes de haver branch. Nao faz commits nem mexe em refs; o que escreve e da fronteira.
+  ["merge-file numa pasta fora do repo (#587)", "cd /tmp && git merge-file a b c"],
+  ["merge-file com os caminhos absolutos fora do repo (#587)", "git merge-file /tmp/a /tmp/b /tmp/c"],
+  ["merge-file -p so escreve no stdout (#587)", "git merge-file -p a b c"],
 ];
 
 for (const [nome, comando] of LEGITIMOS) {
