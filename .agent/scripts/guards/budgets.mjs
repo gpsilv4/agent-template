@@ -25,8 +25,8 @@ export function guardBudgets({ read, warn, note, ok, skip, listDir, ehDerivado }
   // #694: uma referencia ou um workflow mede-se como um DERIVADO o vai ter. O bootstrap troca cada `{{...}}` pelo
   // valor do projeto, e um nome de 30 caracteres pos cinco ficheiros da maquinaria acima do tecto, que o derivado
   // nao deve editar; o `simulate-derived` (tudo a `ProjetoDerivado`, 15) nao o via. Cada placeholder conta como
-  // PELO MENOS 40 bytes: e o piso de um valor de linha (um nome, uma stack), nao um tecto. Os de BLOCO (`{{PROJECT_STRUCTURE}}`,
-  // `{{ENV_VARS_TEMPLATE}}`, `{{TEST_ENV_VARS}}`) tornam-se centenas de bytes e nao tem limite que se possa medir aqui;
+  // PELO MENOS 40 bytes: e o piso de um valor de linha (um nome, uma stack), nao um tecto. Os de BLOCO (`{{ PROJECT_STRUCTURE }}`,
+  // `{{ ENV_VARS_TEMPLATE }}`, `{{ TEST_ENV_VARS }}`) tornam-se centenas de bytes e nao tem limite que se possa medir aqui;
   // os ficheiros que os tem (`setup.md`, `e2e-tests.md`) estavam a mais de 3700 bytes do tecto no #694. Num derivado
   // ja nao ha placeholders (os que sobrem, o Guard 13 apanha). As rules CARREGADAS (Guard 1) sao do projeto, que as
   // condensa: ficam de fora (#696).

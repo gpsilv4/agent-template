@@ -117,7 +117,7 @@ export function registar() {
   }, { code: 0, includes: ["NOTE  .agent/workflows/debug.md = ", "(workflow, perto do limite"] });
 
   // #694: cada `{{...}}` conta como os 40 bytes que um derivado lhe pode por. Um ficheiro a 11990 com um
-  // `{{PROJECT_NAME}}` (16) passava no template e saia do tecto num derivado com um nome de 27 caracteres.
+  // `{{ PROJECT_NAME }}` (16) passava no template e saia do tecto num derivado com um nome de 27 caracteres.
   const enche = (cabeca, total) => cabeca + "z".repeat(total - Buffer.byteLength(cabeca));
   // Montado por partes, como no `tests-intacto.mjs`: o bootstrap e o `/upgrade` substituem cada placeholder escrito
   // por inteiro em TODOS os ficheiros, os testes incluidos — num derivado o caso ficava sem placeholder e nao reprovava
