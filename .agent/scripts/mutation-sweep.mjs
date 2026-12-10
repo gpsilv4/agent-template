@@ -145,6 +145,9 @@ const modoDiff = process.argv.includes("--diff");
 // (#192): um sitio novo sem teste reprova o PR que o traz.
 const modoSkips = process.argv.includes("--skips");
 const SINAL_SKIPS = /(?<![\w.$])(?:skip|note)\(/;
+// O neutro do `--skips` e o de uma CHAMADA, e nao o do par (#630): o neutro de um par e escrito para o sinal DELE
+// (`NOMES_DE_EXEMPLO`, `[].map(`), e posto no lugar de um `note(` dava JavaScript invalido — `REBENTOU`, no CI.
+const NEUTRO_SKIPS = "(() => {})(";
 // `--shard=k/n` (#308): so a fatia `k` de `n` dos sitios, para o CI repartir a perna completa
 // por maquinas (no CI vem em `SWEEP_SHARD`: o comando fica o de sempre, e o `allow` tambem); com
 // `SWEEP_RELATORIO=<ficheiro>` deixa a prova que o portao confere (`lib/varredura-shards.mjs`).
@@ -354,8 +357,13 @@ try {
   // Se o pre-voo do --only ja reprovou, nao ha alvos para varrer.
   if (selecionados.length === 0) throw { __preflight: true };
 
-  for (const { alvo, suite, sinal: sinalDoPar, neutro, opcional } of selecionados) {
+  // No `--skips` o sinal e o mesmo para todos os pares: cada alvo (com a sua suite) mede-se UMA vez, e nao uma por par.
+  const jaNoSkips = new Set();
+  for (const { alvo, suite, sinal: sinalDoPar, neutro: neutroDoPar, opcional } of selecionados) {
+    if (modoSkips && jaNoSkips.has(`${alvo}\0${suite}`)) continue;
+    jaNoSkips.add(`${alvo}\0${suite}`);
     const sinal = modoSkips ? SINAL_SKIPS : sinalDoPar;
+    const neutro = modoSkips ? NEUTRO_SKIPS : neutroDoPar;
     let src;
     try {
       // Ler SEMPRE do repo real: e o estado que se quer avaliar.

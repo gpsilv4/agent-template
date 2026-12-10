@@ -17,7 +17,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { pathToFileURL } from "url";
-import { test, writeF, registarResultado } from "./harness/test-harness.mjs";
+import { test, writeF, patchSettings, registarResultado } from "./harness/test-harness.mjs";
 import { problemasDosExemplos } from "../guards/env-example.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -161,6 +161,56 @@ export function registar() {
     writeF(dir, ".env.example", LIMPO);
     symlinkSync(".", join(dir, "ciclo"));
   }, { code: 0, anyOut: ["exemplos do `.env` sem segredos com forma conhecida (.env.example)"] });
+
+  // O que o `settings.json` ABRE varre-se, e nao so os tres nomes fixos (#630): medido no `main` (`f5d8f0e`), um
+  // derivado que acrescentasse `Read(!.env.dist)` deixava o agente ler o `.env.dist`, o Guard 11 calado e este guard
+  // sem o varrer. Os `!` vao logo a seguir aos do template (antes do `secrets/**`, como o BOOTSTRAP §2.9 manda).
+  const abre = (...regras) => (c) => {
+    const i = c.permissions.deny.indexOf("Write(!.env.template)");
+    c.permissions.deny.splice(i + 1, 0, ...regras);
+  };
+  const ABRE_DIST = ["Read", "Edit", "Write"].map((f) => `${f}(!.env.dist)`);
+  test("G23: um `!.env.dist` no `deny` faz varrer o `.env.dist`, e um segredo la reprova (#630)", (dir) => {
+    patchSettings(dir, abre(...ABRE_DIST));
+    writeF(dir, ".env.dist", `GITHUB_TOKEN=${GITHUB}\n`);
+  }, { code: 1, includes: [".env.dist:1: token do GitHub"], excludes: [GITHUB] });
+  test("G23: CONTROLO — sem o `!`, o `.env.dist` e um segredo negado, e nao se varre (#630)", (dir) => {
+    writeF(dir, ".env.dist", `GITHUB_TOKEN=${GITHUB}\n`);
+  }, { code: 0, anyOut: ["SKIP  Guard 23"], excludes: [".env.dist"] });
+  test("G23: o `!` com caminho (`./`, uma subpasta) abre o nome a qualquer profundidade, e varre-se (#630)", (dir) => {
+    patchSettings(dir, abre("Read(!./.env.dist)", "Edit(!apps/web/.env.local.example)"));
+    writeF(dir, "x/.env.dist", `GITHUB_TOKEN=${GITHUB}\n`);
+    writeF(dir, "apps/web/.env.local.example", `GITHUB_TOKEN=${GITHUB}\n`);
+  }, { code: 1, includes: ["x/.env.dist:1: token do GitHub", "apps/web/.env.local.example:1: token do GitHub"] });
+  test("G23: CONTROLO — um `Bash(!.env.dist)` e um comando literal e nao abre nada (#630)", (dir) => {
+    patchSettings(dir, abre("Bash(!.env.dist)"));
+    writeF(dir, ".env.dist", `GITHUB_TOKEN=${GITHUB}\n`);
+  }, { code: 0, excludes: [".env.dist"] });
+  test("G23: um `!` com glob nao diz que ficheiros abre, e reprova (#630)", (dir) => {
+    patchSettings(dir, abre("Read(!*.example)"));
+  }, { code: 1, includes: ["`Read(!*.example)`: um `!` que nao nomeia um ficheiro do repo"] });
+  // O leitor do #630: um `!` que reabre uma PASTA (o nome final vazio, `.` ou `..`) ou que abre FORA do repo saia em
+  // silencio — nem varrido nem reprovado.
+  test("G23: um `!` de uma pasta (`x/`, `x/.`, `*/`) ou fora do repo (`~/`, `//`) reprova (#630)", (dir) => {
+    patchSettings(dir, abre("Read(!secrets/)", "Read(!secrets/.)", "Edit(!*/)", "Read(!~/.ssh/config)", "Read(!//etc/x)"));
+  }, { code: 1, includes: ["`Read(!secrets/)`: um `!`", "`Read(!secrets/.)`: um `!`", "`Edit(!*/)`: um `!`", "`Read(!~/.ssh/config)`: um `!`", "`Read(!//etc/x)`: um `!`"] });
+  test("G23: CONTROLO — um `!` de um nome com caminho (`apps/x/.env.dist`) nao e opaco (#630)", (dir) => {
+    patchSettings(dir, abre("Read(!apps/x/.env.dist)"));
+  }, { code: 0, excludes: ["nao nomeia um ficheiro do repo"] });
+  registarResultado("G23: com o `settings.json` ilegivel, os tres nomes fixos varrem-se na mesma, e diz-se numa nota (#630)", (() => {
+    const raiz = mkdtempSync(join(tmpdir(), "g23-"));
+    try {
+      writeF(raiz, ".claude/settings.json", "{ nao e json");
+      writeF(raiz, ".env.sample", `GITHUB_TOKEN=${GITHUB}\n`);
+      const { problemas, notas } = problemasDosExemplos(raiz);
+      const f = [];
+      if (!problemas.some((p) => p.startsWith(".env.sample:1: token do GitHub"))) f.push(`o .env.sample devia reprovar: ${JSON.stringify(problemas)}`);
+      if (!notas.some((n) => n.startsWith(".claude/settings.json: nao consegui ler"))) f.push(`faltou a nota do settings: ${JSON.stringify(notas)}`);
+      return f;
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  })());
 
   // O que NAO se le da nota: o agente, com o mesmo utilizador, tambem nao o le. Como root as permissoes nao contam, e
   // o caso nao se monta: SKIP visivel. Uma PASTA sem permissao nao se apaga com a sandbox (o `rmSync` nao a lista):

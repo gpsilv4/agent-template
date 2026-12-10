@@ -290,7 +290,7 @@ const PARES_DO_TEMPLATE = [
   // `config/superficie-de-teste.mjs` fica FORA de proposito: os globs dela sao do projeto, e um par
   // exigiria ao template um teste para cada um. Os que ainda sao os do template tem teste chaveado
   // pelo texto (`tests-surface-cobertura.mjs`); os do projeto, testa-os ele (parte C do #183). No `--skips` o sinal e o mesmo para todos os pares, logo este alvo
-  // mede o seu `note(` duas vezes: uma corrida a mais, sem falso vermelho.
+  // mede o seu `note(` uma vez so, com o neutro de uma chamada (#630: o motor salta o par repetido).
   {
     alvo: ".agent/scripts/check-test-surface.mjs",
     suite: ".agent/scripts/tests/test-test-surface.mjs",
@@ -462,6 +462,9 @@ const PARES_DO_TEMPLATE = [
     sinal: /(?<=^\s*)falhou = true;/,
     neutro: "falhou = falhou;",
   },
+  // O `--skips` com o neutro de uma chamada e cada alvo uma vez (#630): cada neutro devolve o motor de antes.
+  { alvo: ".agent/scripts/mutation-sweep.mjs", suite: ".agent/scripts/tests/test-mutation-sweep.mjs", sinal: /(?<=const neutro = )modoSkips \? NEUTRO_SKIPS : /, neutro: "" },
+  { alvo: ".agent/scripts/mutation-sweep.mjs", suite: ".agent/scripts/tests/test-mutation-sweep.mjs", sinal: /if \(modoSkips && jaNoSkips/, neutro: "if (false && jaNoSkips" },
 ];
 
 // Os pares dos guards PROPRIOS do projeto vivem na config, que o `/upgrade` nunca substitui. Este

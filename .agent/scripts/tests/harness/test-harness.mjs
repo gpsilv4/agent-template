@@ -27,6 +27,7 @@ import { fileURLToPath, pathToFileURL } from "url";
 import { dirname, resolve, join } from "path";
 import { tmpdir } from "os";
 import { TETOS } from "../../guards/sizes.mjs";
+import { NOMES_DE_EXEMPLO } from "../../lib/permissoes.mjs";
 // Re-exportado para as suites nao terem de conhecer dois caminhos: quem monta uma fixture
 // importa tudo do harness.
 import { recongelarContexto } from "./recongelar-contexto.mjs";
@@ -408,7 +409,7 @@ function syntheticSandbox() {
       deny: ["Read(./.env)", "Read(./.env.*)", "Read(./**/.env)", "Read(./**/.env.*)", "Edit(./**/.env*)", "Write(./**/.env*)",
         // Os exemplos do `.env` abertos (#595), logo a seguir as regras do `.env` — e ANTES de outra regra de caminho
         // que um `!` pudesse cortar (o `secrets/**`). Ver `ABERTAS` em `lib/permissoes.mjs`.
-        ...["Read", "Edit", "Write"].flatMap((f) => [".env.example", ".env.sample", ".env.template"].map((n) => `${f}(!${n})`)),
+        ...["Read", "Edit", "Write"].flatMap((f) => [...NOMES_DE_EXEMPLO].map((n) => `${f}(!${n})`)),
         "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/id_rsa*)", "Read(./**/.npmrc)", "Read(./**/credentials*)", "Read(./**/secrets/**)",
         "Read(./**/id_*)", "Read(./**/.envrc)", "Read(./**/.netrc)", "Read(./**/.pgpass)", "Read(./**/.git-credentials)", "Read(./**/*.p12)", "Read(./**/*.pfx)", "Read(./**/*.jks)",
         "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.npmrc)", "Read(~/.config/gh/**)",

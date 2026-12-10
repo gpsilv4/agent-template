@@ -10,7 +10,11 @@
 import { posix } from "path";
 import { pathToFileURL } from "url";
 import { test, patchSettings, registarResultado } from "./harness/test-harness.mjs";
-import { cobre, emFalta } from "../lib/permissoes.mjs";
+import { readFileSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+import { abertosPorExcecao, cobre, emFalta, NOMES_DE_EXEMPLO } from "../lib/permissoes.mjs";
+import { ehDerivado } from "../lib/derivado.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -24,7 +28,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 export const entryPoint = "test-guards.mjs";
 
 /** O `deny` do `.env` do template, na ordem dele: as largas, e logo a seguir os `!`, antes do `secrets/**`. */
-const EXEMPLOS = [".env.example", ".env.sample", ".env.template"];
+const EXEMPLOS = [...NOMES_DE_EXEMPLO];
 const ABRE = (f) => EXEMPLOS.map((n) => `${f}(!${n})`);
 const DENY = [
   "Read(./.env)", "Read(./.env.*)", "Read(./**/.env)", "Read(./**/.env.*)",
@@ -40,7 +44,7 @@ const falhas = (casos) => casos.filter(([, obtido, esperado]) => obtido !== espe
 
 export function registar() {
   registarResultado("G11: com os `!`, os exemplos abrem-se e os segredos continuam negados, nas tres ferramentas (#595)", falhas([
-    ...["Read", "Edit", "Write"].flatMap((f) => [".env.example", "apps/web/.env.sample", ".env.template"].map((a) => [`${f} ${a}`, cobre(DENY, f, a), false])),
+    ...["Read", "Edit", "Write"].flatMap((f) => EXEMPLOS.map((n, i) => (i === 1 ? `apps/web/${n}` : n)).map((a) => [`${f} ${a}`, cobre(DENY, f, a), false])),
     ...["Read", "Edit", "Write"].flatMap((f) => SEGREDOS.filter((a) => f === "Read" || !a.startsWith("secrets/")).map((a) => [`${f} ${a}`, cobre(DENY, f, a), true])),
   ]));
   // O controlo de cada um: sem os `!` o exemplo esta fechado; um `!` ANTES da regra larga nao tira nada (a doc: "A `!`
@@ -86,4 +90,33 @@ export function registar() {
       c.permissions.deny.push("Read(!.env.example)");
     });
   }, { synthetic: true, code: 1, includes: ["nenhuma regra `deny` cobre a leitura de `secrets/.env.example`"] });
+
+  // A IGUALDADE (#630): as copias que nao sao codigo — os `!` do `settings.json` (por ferramenta) e os do `.gitignore`
+  // — sao exatamente a fonte unica. So no TEMPLATE: um derivado pode abrir um nome a mais (o Guard 23 varre-o) ou
+  // nenhum, e nao edita esta suite. Cada controlo parte o repo real de um lado so.
+  const raiz = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const ler = (p) => { try { return readFileSync(join(raiz, p), "utf8"); } catch { return null; } };
+  if (ehDerivado(ler)) {
+    console.log("  SKIP  G11/G23: a igualdade dos nomes de exemplo e so do template (um derivado pode abrir outros, #630)");
+    return;
+  }
+  const deny = JSON.parse(ler(".claude/settings.json") ?? "{}").permissions?.deny ?? [];
+  const gitignore = ler(".gitignore") ?? "";
+  registarResultado("G11/G23: os `!` do `settings.json` (em cada ferramenta) e do `.gitignore` sao os `NOMES_DE_EXEMPLO` (#630)",
+    divergencias(deny, gitignore));
+  registarResultado("G11/G23: CONTROLO — um `!` a mais no `settings.json`, ou um a menos no `.gitignore`, diverge (#630)", [
+    ["um Edit(!.env.dist) a mais", divergencias([...deny, "Edit(!.env.dist)"], gitignore)],
+    ["sem o !.env.sample do .gitignore", divergencias(deny, gitignore.replace(/^!\.env\.sample$/m, ""))],
+  ].filter(([, d]) => d.length === 0).map(([o]) => `${o}: devia divergir`));
+}
+
+/** O que separa os `!` do `deny` (cada ferramenta por si) e os `!.env…` do `.gitignore` da fonte unica. */
+function divergencias(deny, gitignore) {
+  const esperado = [...NOMES_DE_EXEMPLO].sort().join(", ");
+  const lados = [
+    ...["Read", "Edit", "Write"].map((f) => [`settings.json, ${f}`, abertosPorExcecao(deny.filter((r) => typeof r === "string" && r.trim().startsWith(`${f}(`))).nomes]),
+    [".gitignore", [...gitignore.matchAll(/^!(\.env[^\s/]*)\s*$/gm)].map((m) => m[1])],
+  ];
+  return lados.filter(([, nomes]) => [...new Set(nomes)].sort().join(", ") !== esperado)
+    .map(([lado, nomes]) => `${lado}: ${[...new Set(nomes)].sort().join(", ") || "(nenhum)"} — a fonte (lib/permissoes.mjs) tem ${esperado}`);
 }

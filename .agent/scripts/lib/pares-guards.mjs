@@ -89,6 +89,20 @@ export const PARES_DOS_GUARDS = [
     sinal: /(?<![\w.$])warn\(/,
     neutro: "(() => {})(",
   },
+  // O Guard 23 varre o que o `settings.json` abre (#630). Cada neutro devolve o comportamento do `main`, onde so os tres
+  // nomes fixos se varriam: o `.env.dist` aberto, o `!` opaco e o JSON ilegivel passavam sem nada. ANTES do Guard 24:
+  // o bloco deste ficheiro acaba nele (o `tests-pares.mjs` prende o vizinho do bloco seguinte).
+  { alvo: ".agent/scripts/guards/env-example.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /new Set\(\[\.\.\.NOMES_DE_EXEMPLO, \.\.\.nomes\]\)/, neutro: "NOMES_DE_EXEMPLO" },
+  { alvo: ".agent/scripts/guards/env-example.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=const problemas = )opacos\.map\(/, neutro: "[].map(" },
+  { alvo: ".agent/scripts/guards/env-example.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /JSON\.parse\(texto\)/, neutro: "({})" },
+  { alvo: ".agent/scripts/guards/env-example.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=if \()nomes\.has\(e\.name\)\) exemplos/, neutro: "NOMES_DE_EXEMPLO.has(e.name)) exemplos" },
+  { alvo: ".agent/scripts/guards/env-example.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /exemplosEm\(raiz, nomes\)/, neutro: "exemplosEm(raiz)" },
+  // `lib/permissoes.mjs`: o que um `!` abre (o nome) e o que nao se sabe (o opaco: glob, pasta, fora do repo).
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=if \()!nome \|\| /, neutro: "" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\|\| GLOB\.test\(nome\) /, neutro: "" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\|\| FORA_DO_REPO\.test\(caminho\)/, neutro: "" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=else )nomes\.push\(nome\)/, neutro: "void 0" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\.split\(.{3}\)\.pop\(\)/, neutro: "" },
   {
     // Guard 24 (um SDK de analytics, #495): so emite NOTE — o sinal e o `note(`, e nao o `warn(` dos outros. Com o
     // `warn(`, a varredura completa nao encontrava nenhum sitio e dava SINAL ERRADO (a 2.a leitura do plan-auditor).

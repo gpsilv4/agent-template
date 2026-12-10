@@ -41,7 +41,7 @@ const listarDirDoRepo = (rel) => {
 import { test, avaliar, registarResultado, resumo } from "./harness/test-sweep-harness.mjs";
 import { confereMedida, ENTRY_MEDIDA } from "./harness/fixture-ordem.mjs";
 import { casosDoRebentou } from "./harness/casos-rebentou.mjs";
-import { casosDoDiff, casosDoList } from "./harness/casos-modos.mjs";
+import { casosDoDiff, casosDoList, casosDoSkips } from "./harness/casos-modos.mjs";
 // O verificador falso, a suite falsa, o `sandbox()` e os contadores vivem no harness: a suite
 // passou as 500 linhas e a catraca do Guard 17 exige dividir antes de acrescentar. O que fica
 // aqui sao as ASSERCOES — que e o que se le quando se quer saber o que esta garantido.
@@ -216,6 +216,7 @@ test("--skips sem um unico skip() nao anuncia cobertura completa", {}, ["--skips
   includes: ["SEM SKIPS", "NADA MEDIDO", "NAO e cobertura completa", "(modo --skips)"],
   excludes: ["Cobertura de mutacao completa"],
 });
+casosDoSkips(test);
 
 // O reverso: com sitios a serem medidos, o veredicto sai normal — e diz QUANTOS. Sem esta
 // metade, apagar o `sitiosMedidos +=` deixava tudo verde por "nada medido" nunca disparar

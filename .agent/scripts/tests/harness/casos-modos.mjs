@@ -6,8 +6,33 @@
  * descoberto: a suite importa-o e chama cada funcao NO SITIO de onde o bloco saiu, com o `test` dela (os contadores sao
  * dela). Sem sitios de recusa: so regista casos.
  */
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { join } from "path";
+
+/** @param {Function} test  o `test` do `test-sweep-harness.mjs` */
+export function casosDoSkips(test) {
+  // --- `--skips` com um par de neutro PROPRIO no mesmo alvo (#630) --------------------
+  // O `--skips` troca o sinal de cada par pelo `skip(`/`note(`, e usava o NEUTRO do par: os pares do Guard 23, com
+  // neutros escritos para o sinal deles, deixavam o `note(` em JavaScript invalido e o CI dizia `REBENTOU`. Aqui o
+  // alvo tem um `note(` coberto e dois pares, o PRIMEIRO (o que se mede) com um neutro que parte qualquer chamada: tem
+  // de dar 1/1, uma vez so. (O aviso troca-se por regex: o nome dele escrito aqui contava como um sitio de recusa.)
+  test("--skips usa o neutro de uma chamada, e mede cada alvo uma vez, com um par de neutro proprio (#630)", {
+    segundoSitio: false,
+    prepara: (dir) => {
+      const f = join(dir, ".agent/scripts/fake-check.mjs");
+      writeFileSync(f, readFileSync(f, "utf8")
+        .replace("const alvo", "const note = (m) => { console.log(\"  NOTE  \" + m); avisos++; };\nconst alvo")
+        .replace(/\w+(?=\("encontrei 'mau'"\))/, "note"));
+      const p = join(dir, ".agent/scripts/lib/pares.mjs");
+      writeFileSync(p, readFileSync(p, "utf8").replace("export const PARES = [",
+        "export const PARES = [{ alvo: \".agent/scripts/fake-check.mjs\", suite: \".agent/scripts/fake-test.mjs\", sinal: /avisos > 0/, neutro: \"]]\" }, "));
+    },
+  }, ["--skips"], {
+    code: 0,
+    includes: ["fake-check.mjs: 1/1 sitios", "Cobertura de mutacao completa — 1 sitios medidos"],
+    excludes: ["REBENTOU", "INCOMPLETA"],
+  });
+}
 
 /** @param {Function} test  o `test` do `test-sweep-harness.mjs` */
 export function casosDoList(test) {

@@ -88,7 +88,7 @@ if (r.code === 0 || !r.out.includes("encontrei 'mau'")) { console.log("  FAIL  o
 console.log("ok");
 `;
 
-export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null } = {}) {
+export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null, prepara = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sweep-test-"));
   mkdirSync(join(dir, ".agent/scripts"), { recursive: true });
 
@@ -389,9 +389,9 @@ export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<!
       `  { alvo: ".agent/scripts/fake-check-2.mjs", suite: ".agent/scripts/fake-test.mjs", sinal: /(?<![\\w.$])warn\\(/, neutro: "(() => {})(" },\n` +
       `];\n`);
   }
-
-  // A ordem por alvo (#156) vive noutro modulo: este estava a 481 linhas (Guard 17).
+  // A ordem por alvo (#156) vive noutro modulo: este estava a 481 linhas (Guard 17). O `prepara`: o que so um caso precisa (#630).
   if (ordem) montaOrdem(dir, ordem);
+  prepara?.(dir);
   return dir;
 }
 
