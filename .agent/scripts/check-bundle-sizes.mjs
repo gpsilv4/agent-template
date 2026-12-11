@@ -36,8 +36,8 @@
  * Consequencia pratica: para App Router, o UNICO caminho que conta chunks proprios
  * da pagina e o varrimento de `.next/static/chunks/app/<rota>/page-*.js` mais abaixo.
  * Esse varrimento **nao cobre route groups** — com `app/(grupo)/rota/page.tsx` o chunk
- * fica em `static/chunks/app/(grupo)/rota/`, e o caminho procurado nao bate.
- * Se o teu projeto usa route groups, adapta o `pageChunkDir()` abaixo.
+ * fica em `static/chunks/app/(grupo)/rota/`, e o caminho procurado nao bate. So conta nas
+ * versoes anteriores ao Next 16: o manifesto RSC (acima) cobre os grupos (#673).
  *
  * Quando o script nao consegue resolver os chunks proprios de uma rota que esta em
  * TARGETS, **falha** em vez de reportar so a baseline partilhada como se fosse o total.
@@ -108,6 +108,40 @@ function addFiles(files, seen) {
   return { total, counted };
 }
 
+const MANIFESTO_RSC = "page_client-reference-manifest.js";
+
+/** O ficheiro do manifesto RSC de uma rota, ou `null` se nao houver EXATAMENTE um (#673).
+ *
+ *  Com um route group (`app/(grupo)/rota/page.tsx`) o Next escreve-o em `server/app/(grupo)/rota/`, e o URL nao
+ *  leva o grupo: o caminho direto nao o encontra e TODAS as rotas do grupo ficavam por resolver. Por isso, sem o
+ *  direto, desce-se por `server/app/` entrando SO em pastas `(grupo)` (aninhadas incluidas) e nos segmentos da rota.
+ *  Dois candidatos sao um `.next/` que o verificador nao percebe (o Next recusa dois grupos com o mesmo URL):
+ *  prefere reprovar a escolher. A descida so entra em pastas que o `readdirSync` lista (nunca `.` nem `..`): nao sai
+ *  de `server/app/`. */
+function ficheiroManifestoRsc(route) {
+  const base = join(NEXT_DIR, "server", "app");
+  const segs = route === "/" ? [] : route.slice(1).split("/");
+  const direto = join(base, ...segs, MANIFESTO_RSC);
+  if (existsSync(direto)) return direto;
+  const achados = [];
+  const desce = (dir, resto) => {
+    if (resto.length === 0 && existsSync(join(dir, MANIFESTO_RSC))) achados.push(join(dir, MANIFESTO_RSC));
+    let nomes;
+    try {
+      nomes = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const d of nomes) {
+      if (!d.isDirectory()) continue;
+      if (/^\(.+\)$/.test(d.name)) desce(join(dir, d.name), resto);
+      else if (resto.length > 0 && d.name === resto[0]) desce(join(dir, d.name), resto.slice(1));
+    }
+  };
+  desce(base, segs);
+  return achados.length === 1 ? achados[0] : null;
+}
+
 /** Os chunks proprios de uma rota, lidos do **manifesto RSC** que o Next escreve por rota.
  *
  *  PORQUE EXISTE: o varrimento de `.next/static/chunks/app/<rota>/` era "o unico caminho que
@@ -123,9 +157,8 @@ function addFiles(files, seen) {
  *  `__RSC_MANIFEST["/resultados/[id]/page"]`. Uma regex com `\[[^\]]+\]` para no `]` de `[id]`
  *  e a rota fica por resolver com o manifesto ali ao lado. Casa-se a STRING entre aspas. */
 function chunksDoManifestoRsc(route) {
-  const rel = route === "/" ? "" : route.slice(1);
-  const f = join(NEXT_DIR, "server", "app", rel, "page_client-reference-manifest.js");
-  if (!existsSync(f)) return null;
+  const f = ficheiroManifestoRsc(route);
+  if (f === null) return null;
   let bruto;
   try {
     bruto = readFileSync(f, "utf8");

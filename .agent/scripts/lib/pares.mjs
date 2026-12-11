@@ -335,6 +335,10 @@ const PARES_DO_TEMPLATE = [
     sinal: /process\.exit\(1\)/,
     neutro: "process.exit(0)",
   },
+  // Os route groups (#673): sem a descida, as rotas de um grupo ficam por resolver; aceitando o primeiro de dois
+  // candidatos, um `.next/` ambiguo passa a medir um deles. O `process.exit(1)` acima nao mede nenhum dos dois.
+  { alvo: ".agent/scripts/check-bundle-sizes.mjs", suite: ".agent/scripts/tests/test-bundle-sizes.mjs", opcional: true, sinal: /^  desce\(base, segs\);$/m, neutro: "  void desce;" },
+  { alvo: ".agent/scripts/check-bundle-sizes.mjs", suite: ".agent/scripts/tests/test-bundle-sizes.mjs", opcional: true, sinal: /(?<=achados\.length )===(?= 1 \?)/, neutro: ">=" },
   {
     // O detector de codigo morto. Teve TRES defeitos antes de estar certo, e nenhum apareceu
     // numa leitura: o regex de string a comer 92% do ficheiro, as interpolacoes de template
