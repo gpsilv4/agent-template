@@ -120,6 +120,10 @@ const PARES_DO_TEMPLATE = [
     sinal: /(?<![\w.$])throw new Error\(/,
     neutro: "(() => {})(",
   },
+  // O ambiente isolado do `git` das fixtures (#611): sem o filtro, um `GIT_DIR` herdado aponta a fixture para outro
+  // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
+  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },
+  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /(?<=\.\.\.limpo, )GIT_CONFIG_GLOBAL(?=:)/, neutro: "GIT_IGNORADA" },
   {
     // O construtor de fixture do Guard 21. Tem UM sitio de recusa — o "o patch nao aplicou" —
     // e ele nao e decorativo: sem ele, uma fixture que nao consegue re-congelar segue em frente

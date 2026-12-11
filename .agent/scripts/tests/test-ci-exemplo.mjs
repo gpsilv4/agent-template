@@ -37,6 +37,7 @@ import { avalia, comSquash, comT80, conjuntos, cortesDosIf, depoisDeFalha, event
 import { casosDoCache, IF_SQUASH, problemasDoSalto, tabelaDoSalto } from "./harness/casos-salto-cache.mjs";
 import { casosDoDependabot } from "./harness/casos-dependabot-exemplo.mjs";
 import { casosDasFalhasFechadas, casosDoModoCompleto } from "./harness/casos-modo-completo.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const EXEMPLO = "src/docs/exemplos/ci-sem-maquinaria.yml";
@@ -182,14 +183,16 @@ function problemasDaTabela(passos, comT80) {
 
 // --- O shell de um passo, corrido ---
 
-function git(cwd, ...args) {
-  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+/** O `git` das fixtures, isolado do ambiente `de` (#611): por omissao o do processo; o caso do #611 passa um envenenado. */
+const gitEm = (de) => (cwd, ...args) => {
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", env: gitIsolado(de) });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
-}
+};
+const git = gitEm(process.env);
 /** Um repo cujo HEAD e um merge (o merge ref de um PR): `HEAD^1` a base, e o ramo com `muda(dir)`. `base(dir)` corre
  *  antes do primeiro commit. */
-function repoDePR(raiz, muda, base = () => {}) {
+function repoDePR(raiz, muda, base = () => {}, git = gitEm(process.env)) {
   const dir = join(raiz, "repo");
   mkdirSync(join(dir, "src"), { recursive: true });
   mkdirSync(join(dir, "docs"), { recursive: true });
@@ -209,14 +212,14 @@ function repoDePR(raiz, muda, base = () => {}) {
 }
 /** Corre o corpo de um passo como o runner: `bash -e`, com `GITHUB_OUTPUT`, `RUNNER_TEMP` e o `env` do passo.
  *  Devolve as saidas escritas no `GITHUB_OUTPUT` (`{ k: v }`). */
-function correPasso(corpo, dir, raiz, env, path = process.env.PATH) {
+function correPasso(corpo, dir, raiz, env, path = process.env.PATH, de = process.env) {
   const script = join(raiz, "passo.sh");
   writeFileSync(script, corpo);
   const out = join(raiz, "output");
   writeFileSync(out, "");
   const temp = join(raiz, "runner-temp");
   mkdirSync(temp, { recursive: true });
-  const r = spawnSync("bash", ["-e", script], { cwd: dir, encoding: "utf8", env: { ...process.env, PATH: path, GITHUB_OUTPUT: out, RUNNER_TEMP: temp, ...env } });
+  const r = spawnSync("bash", ["-e", script], { cwd: dir, encoding: "utf8", env: { ...gitIsolado(de), PATH: path, GITHUB_OUTPUT: out, RUNNER_TEMP: temp, ...env } });
   const saidas = Object.fromEntries([...readFileSync(out, "utf8").matchAll(/^([\w-]+)=(.*)$/gm)].map((m) => [m[1], m[2]]));
   return { status: r.status, saidas, saida: `${r.stdout}${r.stderr}` };
 }
@@ -233,8 +236,8 @@ function comRepo(fn) {
 // --- O passo `scope`, corrido ---
 
 /** O `scope` como o runner o corre, com o `EVENTO` do `env:` dele. */
-function correScope(corpo, dir, raiz, evento, path = process.env.PATH) {
-  const r = correPasso(corpo, dir, raiz, { EVENTO: evento }, path);
+function correScope(corpo, dir, raiz, evento, path = process.env.PATH, de = process.env) {
+  const r = correPasso(corpo, dir, raiz, { EVENTO: evento }, path, de);
   return { status: r.status, app: r.saidas.app ?? null, maquinaria: r.saidas.maquinaria ?? null, saida: r.saida };
 }
 
@@ -348,10 +351,32 @@ const CASOS_SCOPE = [
 for (const c of CASOS_SCOPE) {
   caso(`scope: ${c.nome}`, () => comRepo((raiz) => {
     if (scopeCorpo === null) return ["nao encontrei o corpo do passo `scope`"];
-    const r = correScope(scopeCorpo, repoDePR(raiz, c.muda), raiz, c.evento);
-    return r.status === 0 && r.app === c.app ? [] : [`saiu ${r.status}, app=${r.app} (esperava 0, app=${c.app}): ${r.saida.trim()}`];
+    const dir = repoDePR(raiz, c.muda);
+    const r = correScope(scopeCorpo, dir, raiz, c.evento);
+    if (r.status === 0 && r.app === c.app) return [];
+    // #611: falhou uma vez sem deixar rasto. O que o `scope` viu vai na mensagem, para o proximo FAIL dizer a causa.
+    const viu = spawnSync("git", ["diff", "--name-only", "--no-renames", "HEAD^1", "HEAD"], { cwd: dir, encoding: "utf8", env: gitIsolado() });
+    return [`saiu ${r.status}, app=${r.app} (esperava 0, app=${c.app}): ${r.saida.trim()} | o diff da fixture: ${JSON.stringify(viu.stdout)} ${viu.stderr.trim()}`];
   }));
 }
+caso("scope: um GIT_DIR herdado e um hook global que reprova nao chegam a fixture", () => comRepo((raiz) => {
+  const hooks = join(raiz, "hooks-globais");
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\necho hook-global-correu >&2\nexit 1\n");
+  chmodSync(join(hooks, "pre-commit"), 0o755);
+  writeFileSync(join(raiz, "gitconfig-global"), `[core]\n\thooksPath = ${hooks}\n`);
+  // As duas portas da config global: a variavel e o `~/.gitconfig` (pelo `HOME`), que o git le sem ela.
+  writeFileSync(join(raiz, ".gitconfig"), `[core]\n\thooksPath = ${hooks}\n`);
+  const de = { ...process.env, GIT_DIR: join(raiz, "nao-e-este-repo"), GIT_CONFIG_GLOBAL: join(raiz, "gitconfig-global"), HOME: raiz };
+  const g = gitEm(de);
+  try {
+    const r = correScope(scopeCorpo ?? "", repoDePR(raiz, (d) => g(d, "mv", "src/a.ts", "docs/a.ts"), undefined, g), raiz, "pull_request", process.env.PATH, de);
+    // O `app=true` sozinho nao chega: um `git diff` que falha cai no "verifica tudo", que tambem da `app=true`.
+    return r.status === 0 && r.app === "true" && !/verifica tudo/.test(r.saida) ? [] : [`saiu ${r.status}, app=${r.app}: ${r.saida.trim()}`];
+  } catch (e) {
+    return [`a fixture herdou o ambiente: ${e instanceof Error ? e.message : String(e)}`];
+  }
+}));
 casosDasFalhasFechadas(caso, { scopeCorpo: scopeCorpo ?? "", correScope, repoDePR, comRepo, git });
 caso("scope: um evento desconhecido sai != 0 (e nao escreve app)", () => comRepo((raiz) => {
   const dir = repoDePR(raiz, (d) => writeFileSync(join(d, "src", "a.ts"), "a2\n"));
