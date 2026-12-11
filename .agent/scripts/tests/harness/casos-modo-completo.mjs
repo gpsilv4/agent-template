@@ -192,6 +192,9 @@ export function casosDoModoCompleto(caso, { texto, ciTemplate, noTemplate, probl
     { nome: "um PR so da app -> maquinaria=false (o controlo)", evento: "pull_request", muda: toca("src/b.ts"), app: "true", maq: "false" },
     { nome: "um PR com a app E a maquinaria -> as duas a true (o ciclo nao para na primeira)", evento: "pull_request", muda: (d) => (toca("src/b.ts")(d), toca(".agent/scripts/x.mjs")(d)), app: "true", maq: "true" },
     { nome: "push -> maquinaria=false", evento: "push", muda: toca(".agent/scripts/x.mjs"), app: "false", maq: "false" },
+    { nome: "um PR que so muda um alvo do `config/bundles.mjs` -> app=true, maquinaria=false (#596)", evento: "pull_request", muda: toca(".agent/scripts/config/bundles.mjs"), app: "true", maq: "false" },
+    { nome: "um PR que toca o `check-bundle-sizes.mjs` -> maquinaria=true (o verificador, nao a config)", evento: "pull_request", muda: toca(".agent/scripts/check-bundle-sizes.mjs"), app: "false", maq: "true" },
+    ...["guards-do-projeto", "superficie-de-teste", "sdks-de-analytics"].map((n) => ({ nome: `um PR que toca o \`config/${n}.mjs\` -> maquinaria=true (lido por uma suite; a excecao do #596 nao e a pasta)`, evento: "pull_request", muda: toca(`.agent/scripts/config/${n}.mjs`), app: "false", maq: "true" })),
   ];
   for (const c of CASOS) {
     caso(`scope (#472): ${c.nome}`, () => comRepo((raiz) => {

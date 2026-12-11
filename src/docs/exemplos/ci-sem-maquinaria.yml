@@ -105,7 +105,9 @@ jobs:
             { echo "app=true"; echo "maquinaria=true"; } >> "$GITHUB_OUTPUT"; echo "  sem base: verifica tudo."; exit 0
           fi
           # ADAPTAR: os caminhos da app.
-          APP='^(src/|tests/|public/|package(-lock)?\.json$|tsconfig\.json$|eslint\.config\.|vitest\.config\.|\.nvmrc$|\.github/workflows/)'
+          # O `config/bundles.mjs` sao os alvos de tamanho DESTE projeto, e nenhuma suite o le: conta como app, nao como
+          # maquinaria (#596). Os outros `config/*.mjs` sao lidos por suites e ficam na maquinaria.
+          APP='^(src/|tests/|public/|package(-lock)?\.json$|tsconfig\.json$|eslint\.config\.|vitest\.config\.|\.nvmrc$|\.github/workflows/|\.agent/scripts/config/bundles\.mjs$)'
           # A maquinaria do template (so conta no MODO COMPLETO, abaixo): muda num `/upgrade`, quase nunca noutro PR. O
           # `.github/workflows/` tambem: um PR que so tire uma suite da lista do `guard-tests` (ou lhe ponha um
           # `|| true`) e julgado pelas suites que o leem (#477).
@@ -120,7 +122,7 @@ jobs:
           maquinaria=false
           while IFS= read -r -d '' f; do
             if [[ "$f" =~ $APP ]]; then app=true; fi
-            if [[ "$f" =~ $MAQUINARIA ]]; then maquinaria=true; fi
+            if [[ "$f" =~ $MAQUINARIA && "$f" != ".agent/scripts/config/bundles.mjs" ]]; then maquinaria=true; fi
           done < "$tocados"
           { echo "app=$app"; echo "maquinaria=$maquinaria"; } >> "$GITHUB_OUTPUT"
           echo "  app=$app maquinaria=$maquinaria"
