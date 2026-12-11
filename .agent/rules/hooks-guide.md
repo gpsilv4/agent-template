@@ -53,8 +53,7 @@
 > **O limite da varredura, e o `TP7`.** Ela mede se cada sitio de aviso **existente** e
 > observado; **nao** mede se um ramo nunca dispara, nem ve um falso positivo. Um `note()` nao e
 > sitio de aviso, e um `warn()` inalcancavel por construcao passa igualmente — ela nao tem como
-> distinguir "coberto" de "impossivel". Medido: `26/26` no Guard 15 antes **e** depois de fechar
-> um ramo que era codigo morto. O que apanha isto e o **controlo negativo por ramo** — desligar
+> distinguir "coberto" de "impossivel" (medido no Guard 15). O que apanha isto e o **controlo negativo por ramo** — desligar
 > cada metade da correcao, uma por vez, e exigir vermelho em cada uma. Historia completa e as
 > licoes transferiveis em `src/docs/anti-patterns-why.md` (`TP7`).
 

@@ -68,6 +68,9 @@ a Fase 1 impoe.
 
 ## Fase 3 — porque a paragem e um ponto de decisao e nao um numero
 
+> **Porque cada passagem diz onde esta** (`Fase 3 · passagem 2 de 4`). Medido: numa sessao longa
+> o utilizador teve de perguntar "ainda falta muito?" — o que o metodo devia emitir sozinho.
+
 > **"A ultima passagem nao encontrou nada" nao e "esta limpo".** Nesta sessao mediu-se as
 > duas faces. Cinco de seis passagens renderam num ticket `L`, e declarar "rendimento
 > decrescente" a quarta estava errado — a quinta encontrou tanto como a segunda, porque mudou

@@ -145,7 +145,7 @@ Checklist de revisao de codigo antes de fazer commit no {{PROJECT_NAME}}.
 - [ ] **Testes dos guards** (se mexeste em `.agent/scripts/`, `.claude/hooks/` ou `.githooks/`): as que o job `guard-tests` do `ci.yml` corre (a lista esta la, e e a fonte) — sem eles, um guard partido parece um guard a passar
 - [ ] **Se mexeste num `check-*.mjs`**: `node .agent/scripts/mutation-sweep.mjs` — as suites acima ficarem verdes nao prova que afirmam algo; a varredura desliga cada aviso e exige vermelho. Sai `!= 0` tambem se um verificador novo vier sem suite
 - [ ] **Imports por usar**: `node .agent/scripts/check-codigo-morto.mjs` — um import morto viaja para todos os derivados no proximo `/upgrade`
-- [ ] **Guards de documentacao**: `node .agent/scripts/check-doc-versions.mjs` (bytes das rules, paridade CLAUDE/GEMINI, paridade workflows↔wrappers + tabelas, versao CHANGELOG, termos banidos) — sem WARN
+- [ ] **Guards de documentacao**: `node .agent/scripts/check-doc-versions.mjs` (o que mede: `scripts-guide.md`) — sem WARN
 - [ ] **Superficie de teste nao encolheu**: `node .agent/scripts/check-test-surface.mjs` — testes apagados, `skip`/`only` novos, contagens a descer, ou a selecao do runner estreitada. Mede a **arvore de trabalho**, logo corre antes do commit e ve o que esta a ser commitado (ver `TP4`)
 
 ## 11. Leitor Independente (Fase 4)  — a partir de `L`

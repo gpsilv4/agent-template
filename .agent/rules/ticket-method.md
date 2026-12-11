@@ -19,8 +19,7 @@ decisao do utilizador (Fases 2 e 3).
 
 **Cada passagem abre dizendo onde esta** — `Fase 3 · passagem 2 de 4 (M) · angulo: clone
 fresco` — e ao mudar de fase diz-se qual fecha e qual abre. Sem isto ninguem distingue "a meio
-do orcamento" de "prestes a parar e perguntar". Medido: numa sessao longa o utilizador teve de
-perguntar "ainda falta muito?" — o que o metodo devia emitir sozinho.
+do orcamento" de "prestes a parar e perguntar" (`-why`).
 
 > Depois do commit ha um quarto instrumento, que **nao e do agente e nao se numera: usar** o
 > que mudou — o unico que apanha uma **decisao errada**. Porque as Fases 2-3, a Fase 4 e o

@@ -22,6 +22,22 @@
 export function guardBudgets({ read, warn, note, ok, skip, listDir, ehDerivado }) {
   let corridos = 0;
 
+  // #694: uma referencia ou um workflow mede-se como um DERIVADO o vai ter. O bootstrap troca cada `{{...}}` pelo
+  // valor do projeto, e um nome de 30 caracteres pos cinco ficheiros da maquinaria acima do tecto, que o derivado
+  // nao deve editar; o `simulate-derived` (tudo a `ProjetoDerivado`, 15) nao o via. Cada placeholder conta como
+  // PELO MENOS 40 bytes: e o piso de um valor de linha (um nome, uma stack), nao um tecto. Os de BLOCO (`{{ PROJECT_STRUCTURE }}`,
+  // `{{ ENV_VARS_TEMPLATE }}`, `{{ TEST_ENV_VARS }}`) tornam-se centenas de bytes e nao tem limite que se possa medir aqui;
+  // os ficheiros que os tem (`setup.md`, `e2e-tests.md`) estavam a mais de 3700 bytes do tecto no #694. Num derivado
+  // ja nao ha placeholders (os que sobrem, o Guard 13 apanha). As rules CARREGADAS (Guard 1) sao do projeto, que as
+  // condensa: ficam de fora (#696).
+  const PIOR_PLACEHOLDER = 40;
+  const medida = (c) => {
+    const bytes = Buffer.byteLength(c.replace(/\r\n/g, "\n"), "utf8");
+    const ph = c.match(/\{\{[A-Z_]+\}\}/g) ?? [];
+    const extra = ph.reduce((soma, p) => soma + Math.max(0, PIOR_PLACEHOLDER - p.length), 0);
+    return { bytes: bytes + extra, porque: extra ? ` (${bytes} escritos, +${extra} com ${ph.length} placeholder(s) a pelo menos ${PIOR_PLACEHOLDER} bytes, como num derivado)` : "" };
+  };
+
   // --- Guard 1: orcamento de bytes das rules sempre-carregadas ---
   // Duas listas distintas: a ausencia de uma rule OBRIGATORIA e um defeito (o `@import`
   // em CLAUDE.md fica pendurado); a das duas geradas no bootstrap e esperada NO TEMPLATE. Num
@@ -146,13 +162,13 @@ export function guardBudgets({ read, warn, note, ok, skip, listDir, ehDerivado }
       const file = `.agent/rules/${nome}.md`;
       const c = read(file);
       if (c === null) continue;
-      const bytes = Buffer.byteLength(c.replace(/\r\n/g, "\n"), "utf8");
+      const { bytes, porque } = medida(c);
       if (bytes > REF_ABANDONO_BYTES) {
-        warn(`${file} = ${bytes} bytes > ${REF_ABANDONO_BYTES} — a este tamanho deixa de ser lida e passa a ser consultada por grep, que e outra coisa; separar instrucoes de evidencia (a evidencia e para src/docs/)`);
+        warn(`${file} = ${bytes} bytes${porque} > ${REF_ABANDONO_BYTES} — a este tamanho deixa de ser lida e passa a ser consultada por grep, que e outra coisa; separar instrucoes de evidencia (a evidencia e para src/docs/)`);
       } else if (bytes > REF_MAX_BYTES) {
-        warn(`${file} = ${bytes} bytes > ${REF_MAX_BYTES} — referencia grande demais para ser reaberta a cada ticket; separar instrucoes de evidencia (a evidencia e para src/docs/)`);
+        warn(`${file} = ${bytes} bytes${porque} > ${REF_MAX_BYTES} — referencia grande demais para ser reaberta a cada ticket; separar instrucoes de evidencia (a evidencia e para src/docs/)`);
       } else if (bytes > REF_NOTE_BYTES) {
-        note(`${file} = ${bytes} bytes (maior que uma rule carregada; considerar separar)`);
+        note(`${file} = ${bytes} bytes${porque} (maior que uma rule carregada; considerar separar)`);
       } else {
         ok(`${file} = ${bytes} bytes (referencia)`);
       }
@@ -184,13 +200,13 @@ export function guardBudgets({ read, warn, note, ok, skip, listDir, ehDerivado }
       const c = read(file);
       if (c === null) continue;
       lidos++;
-      const bytes = Buffer.byteLength(c.replace(/\r\n/g, "\n"), "utf8");
+      const { bytes, porque } = medida(c);
       if (bytes > maior.bytes) maior = { file, bytes };
       if (bytes > REF_MAX_BYTES) {
-        warn(`${file} = ${bytes} bytes > ${REF_MAX_BYTES} (${tipo}) — condensar; a evidencia e o racional vao para src/docs/`);
+        warn(`${file} = ${bytes} bytes${porque} > ${REF_MAX_BYTES} (${tipo}) — condensar; a evidencia e o racional vao para src/docs/`);
         avisados++;
       } else if (bytes > REF_NOTE_BYTES) {
-        note(`${file} = ${bytes} bytes (${tipo}, perto do limite ${REF_MAX_BYTES})`);
+        note(`${file} = ${bytes} bytes${porque} (${tipo}, perto do limite ${REF_MAX_BYTES})`);
       }
     }
     // Um por um seriam 14 linhas de `OK` a cada corrida. O que interessa e o MAIOR: se ele
