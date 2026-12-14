@@ -349,6 +349,10 @@ const PARES_DO_TEMPLATE = [
     sinal: /(?<![\w.$])morto\(/,
     neutro: "(() => {})(",
   },
+  // As templates aninhadas (#599): o texto de uma template nao e codigo, e uma template dentro de um `${...}` le-se
+  // como template (e nao como codigo). O `morto(` acima nao mede nenhum dos dois.
+  { alvo: ".agent/scripts/check-codigo-morto.mjs", suite: ".agent/scripts/tests/test-codigo-morto.mjs", sinal: /(?<=\} )else j\+\+;/, neutro: "else codigo += l[j++];" },
+  { alvo: ".agent/scripts/check-codigo-morto.mjs", suite: ".agent/scripts/tests/test-codigo-morto.mjs", sinal: /template\(j \+ 1\)/, neutro: "({ codigo: l[j], fim: j + 1 })" },
   {
     // O gate do `check-test-surface` (#285): o `on:` e os passos da maquinaria. O sitio e o `warn(`
     // injetado — desliga-lo deixava passar `paths-ignore: ['**']`.

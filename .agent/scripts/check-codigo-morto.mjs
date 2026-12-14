@@ -71,6 +71,60 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
  *  excecoes legitimas, e um verificador que varresse `src/` era ruido no dia 1. */
 const PASTAS = [".agent/scripts", ".claude/hooks", ".githooks"];
 
+/** Uma LINHA com cada template string trocada pelo codigo das suas interpolacoes (`""` se nao tiver nenhuma).
+ *
+ *  PORQUE NAO UM REGEX (#599): `` /`[^`]*`/ `` acaba na PRIMEIRA crase — a de uma template ANINHADA num `${...}`, ou
+ *  uma crase escapada num `String.raw`. O `${createHmac(...).update(`${h}`)...}` ficava cortado antes do `}`, a
+ *  interpolacao perdia-se, e o import era dado por morto (duas vezes, e das duas reescreveu-se codigo correto). Aqui
+ *  le-se caracter a caracter: o texto sai, o `\x` salta, um `${` conta chavetas ate ao seu `}`, e uma crase la dentro
+ *  abre outra template. Uma template SEM fecho na linha fica como estava (codigo): o erro barato, um uso a mais. */
+function semTemplates(l) {
+  const template = (j) => {
+    let codigo = "";
+    while (j < l.length) {
+      if (l[j] === "\\") j += 2;
+      else if (l[j] === "`") return { codigo, fim: j + 1, fechou: true };
+      else if (l[j] === "$" && l[j + 1] === "{") {
+        const r = interpolacao(j + 2);
+        codigo += ` ${r.codigo} `;
+        j = r.fim;
+      } else j++;
+    }
+    return { codigo, fim: j, fechou: false };
+  };
+  const interpolacao = (j) => {
+    let codigo = "";
+    let prof = 1;
+    while (j < l.length) {
+      const c = l[j];
+      if (c === "`") {
+        const r = template(j + 1);
+        codigo += ` ${r.codigo} `;
+        j = r.fim;
+        continue;
+      }
+      if (c === "{") prof++;
+      else if (c === "}" && --prof === 0) return { codigo, fim: j + 1 };
+      codigo += c;
+      j++;
+    }
+    return { codigo, fim: j };
+  };
+  let out = "";
+  let i = 0;
+  while (i < l.length) {
+    if (l[i] !== "`") {
+      out += l[i++];
+      continue;
+    }
+    const r = template(i + 1);
+    if (!r.fechou) return out + l.slice(i);
+    out += r.codigo.trim() ? r.codigo : '""';
+    i = r.fim;
+  }
+  return out;
+}
+
 /** O texto sem o que NAO e codigo: strings e comentarios.
  *
  *  Nao e cosmetico — e a diferenca entre um veredicto certo e um errado, nos dois sentidos. Um
@@ -113,10 +167,8 @@ function soCodigo(src) {
       const semComentario = l.replace(/\/\/[^\n]*$/, "");
       // As INTERPOLACOES de uma template string sao CODIGO: `${GUARD_MODULES}/x.mjs` USA o nome.
       // Apagar a string inteira dava-o por morto — e este detector acusou dois nomes em uso por
-      // causa disso. Um deles partiu uma suite quando eu acreditei nele e o removi.
-      return semComentario
-        .replace(/`[^`]*`/g, (m) => [...m.matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]).join(" ") || '""')
-        .replace(/'[^']*'|"[^"]*"/g, '""');
+      // causa disso. Um deles partiu uma suite quando eu acreditei nele e o removi. Aninhadas: `semTemplates` (#599).
+      return semTemplates(semComentario).replace(/'[^']*'|"[^"]*"/g, '""');
     })
     .join("\n");
 }

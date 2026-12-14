@@ -104,8 +104,8 @@ export const INLINE_SEM_ISENCAO = new RegExp(`${INTERPRETADOR}${FLAG_INLINE}`);
 // script") negava `node --test | grep "<fronteira>"`. As letras agrupadas, o `php -r` e o `data:` decidem-se
 // por posicao (`posicao.mjs`, #336); o heredoc lido como texto e o PR (c) do #336.
 const RECEBE = `(?:${NOME(NOMES_INTERPRETADOR)}|${SHELL})`;
-// Os nomes em constantes, e nao `${ELEVAM.join("|")}` dentro da template string: o `check-codigo-morto` nao ve esse
-// uso, e dava o import por morto (#599).
+// Os nomes em constantes: nasceram quando o `check-codigo-morto` nao via um `${ELEVAM.join("|")}` dentro da template
+// string e dava o import por morto. Ja ve (#599); as constantes ficam, e leem-se melhor.
 const ELEVAM_SRC = ELEVAM.join("|");
 const SU_SRC = SU.join("|");
 const SHELL_ELEVADA = String.raw`(?:(?:${ELEVAM_SRC})(?:\s+-\S+)*\s+-[A-Za-z]*[si]\b|(?<![\w.-])(?:${SU_SRC})(?![\w.-]))`;
