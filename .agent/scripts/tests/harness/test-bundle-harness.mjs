@@ -102,12 +102,13 @@ export const ligarAlvos = (dir) => porConfig(dir, { alvosReprovam: true });
 
 /** Escreve o manifesto RSC de uma rota, na forma que o Next escreve.
  *  A chave leva o caminho da rota — e numa rota dinamica leva parenteses rectos, que e a
- *  armadilha que a regex tem de sobreviver. */
-export function manifestoRsc(dir, route, chunksPorModulo, { chaveLiteral = null, corpo = null } = {}) {
-  const rel = route === "/" ? "" : route.slice(1);
+ *  armadilha que a regex tem de sobreviver. `grupos` (#673): as pastas `(grupo)` onde a rota vive,
+ *  por ordem; o Next poe-nas no caminho e na chave, e nunca no URL. */
+export function manifestoRsc(dir, route, chunksPorModulo, { chaveLiteral = null, corpo = null, grupos = [] } = {}) {
+  const rel = join(...grupos, route === "/" ? "" : route.slice(1));
   const f = join(dir, ".next", "server", "app", rel, "page_client-reference-manifest.js");
   mkdirSync(dirname(f), { recursive: true });
-  const chave = chaveLiteral ?? `${route === "/" ? "" : route}/page`;
+  const chave = chaveLiteral ?? `${grupos.map((g) => "/" + g).join("")}${route === "/" ? "" : route}/page`;
   const obj = corpo ?? {
     moduleLoading: { prefix: "/_next/" },
     clientModules: Object.fromEntries(

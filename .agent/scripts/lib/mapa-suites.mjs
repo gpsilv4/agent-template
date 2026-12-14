@@ -180,7 +180,7 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/tests\/harness\/test-derived-harness\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // O harness do verificador de bundles, extraido pela mesma catraca. E a `config/` do
   // projeto: mexer na configuracao obriga a correr quem a le.
-  { re: /^\.agent\/scripts\/(tests\/harness\/test-bundle-harness\.mjs|config\/bundles\.mjs)$/, verifica: [S("test-bundle-sizes.mjs")] },
+  { re: /^\.agent\/scripts\/(tests\/harness\/(?:test-bundle-harness|casos-bundle-grupos)\.mjs|config\/bundles\.mjs)$/, verifica: [S("test-bundle-sizes.mjs")] },
   // Os guards e os pares PROPRIOS do projeto (#176): o `check-doc-versions` chama-os e o
   // `lib/pares.mjs` junta-os a varredura. Mexer na lista obriga a correr os dois.
   { re: /^\.agent\/scripts\/config\/guards-do-projeto\.mjs$/, verifica: [S("test-guards.mjs"), S("test-mutation-sweep.mjs")] },

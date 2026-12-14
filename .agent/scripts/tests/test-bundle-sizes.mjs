@@ -34,6 +34,7 @@ import {
   manifestoRsc,
   manifest,
 } from "./harness/test-bundle-harness.mjs";
+import { casosDosGrupos } from "./harness/casos-bundle-grupos.mjs";
 
 // Os contadores sao da SUITE, nao do harness: quem monta fixtures nao conta veredictos.
 let passed = 0;
@@ -436,6 +437,9 @@ test("o checker importa os NOMES que a fixture escreve", () => {
 // A assercao deste teste esta no SETUP, nao no output: a sandbox fica vazia e o checker sai 1 a
 // pedir o build, como em qualquer outro teste sem manifest. O que se mede e o `throw` acima.
 }, { code: 1, includes: ["nao encontrado", "npm run build"] });
+
+// Os route groups (#673): os casos vivem no harness, a suite estava perto das 500 linhas.
+casosDosGrupos(test);
 
 // --- Resumo -----------------------------------------------------------------
 
