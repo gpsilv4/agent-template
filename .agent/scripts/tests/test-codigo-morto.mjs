@@ -145,6 +145,36 @@ test(
   { code: 1, inclui: ["`PASTA`"] }
 );
 
+// --- O terceiro defeito: as template strings ANINHADAS (#599) ----------------
+// O regex da template acabava na primeira crase — a da template aninhada num `${...}` — e a interpolacao perdia-se.
+// Os dois primeiros sao as linhas reais que obrigaram a reescrever codigo correto (#595 e #566).
+test(
+  "(#599) nome num `${...}` com uma template ANINHADA conta como uso",
+  { ".agent/scripts/x.mjs": 'import { createHmac } from "crypto";\nexport const t = (h, p, s) => `${h}.${p}.${createHmac("sha256", s).update(`${h}.${p}`).digest("base64url")}`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#599) `${nome.metodo(...)}` num `String.raw` com chavetas e parenteses conta como uso",
+  { ".agent/scripts/x.mjs": 'import { ELEVAM } from "./a.mjs";\nexport const R = String.raw`(?:(?:${ELEVAM.join("|")})(?:\\s+-\\S+)*\\s+-[A-Za-z]*[si]\\b|(?<![\\w.-])x)`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#599) tres niveis de template aninhada: o nome no mais fundo conta como uso",
+  { ".agent/scripts/x.mjs": 'import { fundo } from "./a.mjs";\nexport const t = `a${`b${`c${fundo()}`}`}`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+// Os contra-casos: ler a aninhada nao pode virar "preservar o texto dela", nem as strings do codigo interpolado.
+test(
+  "(#599) nome so no TEXTO da template aninhada continua morto",
+  { ".agent/scripts/x.mjs": 'import { createHmac } from "crypto";\nexport const t = (h) => `${h}.${[h].map((x) => `createHmac ${x}`).join("")}`;\n' },
+  { code: 1, inclui: ["`createHmac`"] }
+);
+test(
+  "(#599) nome so numa STRING dentro do `${...}` continua morto",
+  { ".agent/scripts/x.mjs": 'import { createHmac } from "crypto";\nconst f = (x) => x;\nexport const t = `${f("createHmac")}`;\n' },
+  { code: 1, inclui: ["`createHmac`"] }
+);
+
 // --- Formas de import que nao podem enganar ---------------------------------
 test(
   "`a as b`: conta o nome pelo qual o ficheiro o usa",
