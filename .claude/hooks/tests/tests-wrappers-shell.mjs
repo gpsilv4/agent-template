@@ -74,11 +74,18 @@ const FORCES = [
   // A jusante, com redireccoes e mais comandos na linha (o 2.o leitor: liam-se como argumentos, e o `script` tinha "comando").
   `cat <<EOF | script -q /dev/null 2>/dev/null\n${FORCE}\nEOF`, `cat <<EOF | script -q /dev/null 2> /tmp/e\n${FORCE}\nEOF`,
   `cat <<EOF | script -q /dev/null | tee log\n${FORCE}\nEOF`, `cat <<EOF | script -q /dev/null; echo ok\n${FORCE}\nEOF`,
+  // #704 (A1, o `/audit` da v0.64.1): a cabeca de um heredoc lia-se por um regex que so via o `$` no inicio — com chavetas,
+  // aspas, um wrapper antes ou uma atribuicao com espacos, o corpo nao se varria (passavam). O `$(command -v bash)` e o pipe
+  // `| ${SHELL}` ja negavam por outro caminho (a shell no preambulo, o regex do pipe): prendem-se, com a troca do regex.
+  `\${SHELL} <<EOF\n${FORCE}\nEOF`, `"$SHELL" <<EOF\n${FORCE}\nEOF`, `sudo $SHELL <<EOF\n${FORCE}\nEOF`, `sudo -E $SHELL <<EOF\n${FORCE}\nEOF`,
+  `$(command -v bash) <<EOF\n${FORCE}\nEOF`, `X="a b" \${SHELL} <<EOF\n${FORCE}\nEOF`, `cat <<EOF | tee log | \${SHELL}\n${FORCE}\nEOF`,
 ];
 /** PR 1b, CONTROLOS no ramo do `script` (num branch de feature, com o force-push no corpo): o `script` COM comando, e o nome
  *  como argumento, nao abrem shell nenhuma — o corpo e texto. Pelo nome numa lista, negavam (a auditoria da Fase 0). */
 const DEIXA_FEATURE = [`script -q /tmp/log cat <<EOF\n${FORCE}\nEOF`, `cat docs/script <<EOF\n${FORCE}\nEOF`, `npm run script <<EOF\n${FORCE}\nEOF`,
-  `script -p /tmp/log <<EOF\n${FORCE}\nEOF`];
+  `script -p /tmp/log <<EOF\n${FORCE}\nEOF`,
+  // #704: a expansao como ARGUMENTO, e nao a cabeca, nao faz do corpo codigo.
+  `cat \${F} <<EOF\n${FORCE}\nEOF`, `cat <<EOF | tee \${LOG}\n${FORCE}\nEOF`, `cat "$(pwd)/x" <<EOF\n${FORCE}\nEOF`];
 
 /** Num branch PROTEGIDO, DEIXA: um verbo seguro atras deles, e uma cabeca opaca sem git. Hoje ja deixam — tem de continuar. */
 const DEIXA_PROTEGIDO = [

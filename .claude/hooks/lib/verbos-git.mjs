@@ -17,6 +17,15 @@
 import { fimSubst } from "./caminhos.mjs";
 import { ATRIBUICAO_LARGA, nomeDoComando } from "./fronteira-dados.mjs";
 
+/** O `git` aceita qualquer prefixo SEM ambiguidade de uma opcao longa (#704, medido num repo descartavel): `--de`/`--del` sao
+ *  o `--delete` (o `--del` apagou o ref remoto) e `--m`/`--mi` o `--mirror`; o `--d` e os `--f*` recusa-os como ambiguos. A
+ *  igualdade deixava as abreviaturas passar em qualquer branch. O `--force` nao tem abreviatura aceite: fica por igualdade. */
+export const ehDelete = (a) => a.length >= 4 && "--delete".startsWith(a);
+export const ehMirror = (a) => a.length >= 3 && "--mirror".startsWith(a);
+/** O `push` apaga refs: o `--delete` (e as abreviaturas) ou um `-d` agrupado (`-dv`). Um so sitio (o `FORMA_EXIGIDA` e o
+ *  `refsApagados` do guard): o #704 teve de os editar aos dois em sincronia (o 2.o leitor). */
+export const temDelete = (args) => args.some((a) => ehDelete(a) || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a));
+
 /** Verbos que exigem uma FORMA para serem seguros (nao basta faltar-lhes a forma insegura).
  *
  *  Existe porque o `deploy.md`, o `CONTRIBUTING.md` e o `process-rules.md` mandam correr
@@ -55,7 +64,7 @@ export const FORMA_EXIGIDA = {
     const semVersao = /^v?\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?$/;
     if (
       semFlags.length >= 2 &&
-      !args.some((a) => a.includes(":") || a === "--delete" || a === "-d") &&
+      !args.some((a) => a.includes(":") || ehDelete(a) || a === "-d") &&
       semFlags.slice(1).every((r) => semVersao.test(r) && !ehProtegido(r))
     ) {
       return true;
@@ -68,8 +77,8 @@ export const FORMA_EXIGIDA = {
     // protegida para branquear o comando inteiro, logo `git push origin :fix/x main`
     // empurrava o `main`.
     const refs = semFlags.slice(1); // o primeiro posicional e o remoto
-    const temDelete = args.some((a) => a === "--delete" || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a));
-    const todosApagam = refs.length > 0 && refs.every((r) => temDelete || r.startsWith(":"));
+    const apaga = temDelete(args);
+    const todosApagam = refs.length > 0 && refs.every((r) => apaga || r.startsWith(":"));
     if (!todosApagam) return false;
     return !(ctx?.refsApagados?.(args) ?? []).some((r) => ehProtegido(r));
   },

@@ -90,6 +90,10 @@ const LIGACOES = [
   ["o tecto por palavra (so virgulas)", `rm -rf .cl{aude,x}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}`, "chavetas-demais"],
   ["o tecto do comando (64 KB)", `cat README.md ${"{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b} ".repeat(200)}`, "chavetas-demais"],
   ["o fundo (33 niveis)", `cat README.md ${"{a,".repeat(33)}b${"}".repeat(33)}`, "chavetas-demais"],
+  // Acima de 2^53 o `for` da sequencia nao acabava: o hook esgotava a memoria e abortava (134), e o comando corria (#704).
+  // O de 400 digitos PRIMEIRO: sem o tecto, o de 2^53 prende a propria suite (o 2.o leitor), e este da um FAIL limpo antes.
+  ["uma sequencia com 400 digitos (#704)", `echo {1..${"9".repeat(400)}}`, "chavetas-demais"],
+  ["uma sequencia acima de 2^53 (#704)", "echo {9007199254740993..9007199254740993}; git push --force origin main", "chavetas-demais"],
   // O interior de um `$(...)` e o stdin.
   ["o interior de `$(...)`", `echo "$({rm,-rf,${H}})"`, "verbo-nao-e-leitura:rm"],
   ["a jusante por pipe", `ls -d .cl{aude,}/hooks/x.mjs | ${PY}`, "codigo-inline"],
@@ -97,6 +101,8 @@ const LIGACOES = [
 
 /** Usos LEGITIMOS: deixam (como a forma ja expandida no `main`). */
 const DEIXA = [
+  // #704: no limite, 2^53 - 1 ainda e um inteiro exato — a sequencia expande-se, e nao e `chavetas-demais`.
+  "echo {9007199254740990..9007199254740991}",
   `cat .claude/hooks/lib/{chavetas,posicao}.mjs`, `wc -l .claude/hooks/lib/{fronteira,caminhos}.mjs`,
   `grep -n FRONTEIRA .claude/hooks/lib/{fronteira,fronteira-dados}.mjs`, `ls .claude/{hooks,agents,commands}`,
   `diff .claude/{settings.json,settings.local.json}`, `git diff -- .claude/{hooks,settings.json}`,

@@ -210,6 +210,11 @@ const BYPASSES = [
   // O valor de uma atribuicao com espacos partia a varredura antes de chegar ao `git`.
   ["atribuicao com espacos", 'GIT_AUTHOR_DATE="2020-01-01 00:00" git commit -m x'],
   ["atribuicao com espacos (push)", 'GIT_SSH_COMMAND="ssh -i k" git push origin main'],
+  // #704 (A2): com mais de duas palavras, so a 2.a era consumida e a 3.a passava a ser o comando.
+  ["atribuicao com tres palavras (#704)", 'GIT_COMMITTER_DATE="2026-12-14 10:00:00 +0000" git commit -am x'],
+  ["o valor de uma flag com tres palavras (#704)", "sudo -p 'a b c' git commit -am x"],
+  ["tres palavras antes de um `bash -c` com o `;` citado (#704)", `X="a b c" bash -c 'git status; git commit -am x'`],
+  ["o valor de uma flag com tres palavras antes de um `bash -c` (#704)", `sudo -p "a b c" bash -c 'git status; git commit -am x'`],
 
   // O reverso do falso positivo acima: julgar pelo alvo tem de continuar a NEGAR o alvo
   // protegido. A correcao "obvia" (tirar so o `-d`, porque o git recusa apagar um branch nao
@@ -294,6 +299,11 @@ const FORCES = [
     [`\`${antes}\` antes do git (#639)`, `${antes} git push --force origin main`]),
   // E o segundo `git` por caminho: a regra compara o NOME (`nome()`), e nao a palavra literal.
   ["`sudo -u git` antes de `/usr/bin/git` (#639)", "sudo -u git /usr/bin/git push --force origin main"],
+  // #704 (A2): o valor de uma atribuicao com mais de duas palavras — era um CONTORNO ABERTO, e a palavra le-se pelas aspas.
+  ["um valor de atribuicao com tres palavras (#704)", 'FOO="a b c" git push --force origin main'],
+  ["tres palavras entre plicas, depois do `env` (#704)", "env FOO='a b c' git push --force origin main"],
+  // #704 (B): o git aceita qualquer prefixo sem ambiguidade de uma opcao longa (medido: `--de` apaga o ref remoto).
+  ...["--de", "--dele", "--m", "--mirr"].map((a) => [`a abreviatura \`${a}\` (#704)`, `git push ${a} origin main`]),
 ];
 for (const [nome, comando] of FORCES) {
   test(`force-push (branch nao protegido): ${nome}`, () => {
@@ -357,8 +367,6 @@ const CONTORNOS_ABERTOS = [
   ["`su -g git root -c`: o verbo fica `root`", "su -g git root -c 'git push --force origin main'"],
   ["`sudo -u git bash -s` com o force-push no corpo", "sudo -u git bash -s <<'EOF'\ngit push --force origin main\nEOF"],
   ["`env -u git sh` com o force-push no corpo", "env -u git sh <<'EOF'\ngit push --force origin main\nEOF"],
-  // Outra classe (nao ha `git` valor): o valor de uma atribuicao com mais de duas palavras. Registada aqui por ter sido medida.
-  ["OUTRA CLASSE — um valor de atribuicao com tres palavras", 'FOO="a b c" git push --force origin main'],
   ["`sudo -u git sh -c`: um wrapper depois do `git` valor", "sudo -u git sh -c 'git push --force origin main'"],
   ["`sudo -u git env git`: um wrapper depois do `git` valor", "sudo -u git env git push --force origin main"],
   ["`sudo -u git nohup git`: um wrapper depois do `git` valor", "sudo -u git nohup git push --force origin main"],

@@ -8,6 +8,7 @@
  * Nao tem sitios de recusa — e uma tabela. O formato de cada entrada esta no `pares.mjs`.
  */
 import { PARES_DAS_CHAVETAS } from "./pares-chavetas.mjs"; // os das chavetas (#656), no fim deste bloco
+import { PARES_DO_GUARD_DOS_BRANCHES } from "./pares-branches.mjs"; // os do #704 (e o da cabeca opaca do #607), depois deles
 export const PARES_DOS_HOOKS = [
   {
     // O sinal de um guard-hook e a negacao. Mutar `negar(` deixa o hook a permitir tudo em
@@ -151,8 +152,9 @@ export const PARES_DOS_HOOKS = [
     // Uma aspa que nao fecha ocupa so o 1.o cru: juntar ate ao fim do segmento escondia o `git` (`repeat 1"x git commit`).
     alvo: ".claude/hooks/lib/invocacoes-git.mjs",
     suite: ".claude/hooks/tests/test-hooks.mjs",
-    sinal: /if \(aspa\) return \{ fim: ic, conhecida: false \};/,
-    neutro: ";",
+    // No `fimDaPalavra` (#704): o mutante "junta ate ao fim" como o defeito original, na `contagem` e na atribuicao.
+    sinal: /^ {2}return null;$/,
+    neutro: "  return crus.length - 1;",
   },
   {
     // O `)` que o `$((...))` deixa: sem o consumir, `sh -c 'repeat $(( n + 1 )) git push --force'` para no `)`.
@@ -220,9 +222,6 @@ export const PARES_DOS_HOOKS = [
     [/if \(anteriorEraFlag && \(WRAPPERS_OPACOS\.has\(base\) \|\| t\.startsWith\(.{3}\) \|\| t\.includes\(OPACO\)\)\) return AMBOS;/, ";"],
     [/o === AMBOS \? seg \+ .{4} \+ parte\(seg\) :/, "o === AMBOS ? parte(seg) :"],
   ].map(([sinal, neutro]) => ({ alvo: ".claude/hooks/lib/invocacoes-git.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
-  // O heredoc dado a uma cabeca que nao se le (`$SHELL <<EOF`, `cat <<EOF | $SHELL`; o 1.o leitor).
-  ...[[/ \|\| opaca\(equals\);/, ";"], [/(?<=const opaca = \(equals\) => )\(aVista\(equals\)\.length === 0 && CABECA_VARIAVEL\.test\(quem\)\) \|\| /, ""]]
-    .map(([sinal, neutro]) => ({ alvo: ".claude/hooks/guard-protected-branch.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal, neutro })),
   // As listas: o `sg`/`flock`/`script` no posicional; o `sg`/`flock` na lista unica (perdem a opacidade: o teste do
   // `viaWrapperOpaco` mata-o); o `sg` no stdin (o corpo de `sg g <<EOF` deixa de se varrer).
   ...[[/(?<=export const COM_POSICIONAL = \[\.\.\.SU), .{4}, .{7}, .{8}(?=\];)/, ""],
@@ -496,4 +495,5 @@ export const PARES_DOS_HOOKS = [
     neutro,
   })),
   ...PARES_DAS_CHAVETAS,
+  ...PARES_DO_GUARD_DOS_BRANCHES,
 ];

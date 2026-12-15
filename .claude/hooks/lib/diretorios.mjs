@@ -3,8 +3,8 @@
  *
  * NAO e um hook: e o `diretorios()` do `guard-protected-branch.mjs`, que saiu dele no #680 (o guard estava nas 499 linhas).
  * O guard decide o branch pelo directorio do `git`: o `cwd` do payload e cada `cd`/`pushd`/`-C`/`--git-dir`/`--work-tree` do
- * comando. Seguir um `cd` so ACRESCENTA directorios (o `cwd` fica sempre, e o guard nega se QUALQUER for protegido): ler a
- * mais so nega a mais.
+ * comando — e, desde o #704, o do AMBIENTE dele (`GIT_DIR=`/`GIT_WORK_TREE=`, `env --chdir`, `sudo -D`). Seguir um `cd` so
+ * ACRESCENTA directorios (o `cwd` fica sempre, e o guard nega se QUALQUER for protegido): ler a mais so nega a mais.
  *
  * PORQUE MUDOU (#680): medido a 8 dez com o hook real e o efeito em bash e zsh, 28 formas faziam um commit no protegido a
  * partir de um branch de feature: o `~`/`$HOME`/`${HOME}`/`~+` nunca expandiam (o caminho ia cru para o `git -C`, sem shell),
@@ -40,6 +40,14 @@ const ANTES_DO_CD = String.raw`(?:(?:${[...MODIFICADORES_ZSH, "builtin", "comman
 const PALAVRA = String.raw`(?:"[^"]*"|'[^']*'|\\.|[^\s;&|()<>\\"'])+`;
 /** Um `-C`/`--git-dir`/`--work-tree` e o caminho dele. */
 const OPCAO_DIR = new RegExp(String.raw`(?:-C|--git-dir=?|--work-tree=?)\s*(${PALAVRA})`, "g");
+/** O directorio dado pelo AMBIENTE do comando (#704): o `GIT_DIR=`/`GIT_WORK_TREE=` de uma atribuicao (tambem depois de
+ *  `env`, `export` ou outra atribuicao), o `--chdir` do `env`/`sudo`, e o `-D` numa cadeia de flags do `sudo`. O branch
+ *  julgado era o do `cwd`, e o commit caia noutro repo. Sem `\s*` depois do `=`: `GIT_DIR= git` capturava o `git`. Uma
+ *  constante por forma, para cada uma ter o seu par na varredura (que le os templates em branco). */
+const DIR_GIT_ENV = String.raw`(?:^|[\s;&|("'])GIT_(?:DIR|WORK_TREE)=`;
+const DIR_CHDIR = String.raw`--chdir(?:=|\s+)`;
+const DIR_SUDO = String.raw`(?:^|[\s;&|(])sudo(?:\s+-[^\sD]\S*(?:\s+[^-\s]\S*)?)*\s+-D\s*`;
+const DIR_DO_AMBIENTE = new RegExp(`(?:${DIR_GIT_ENV}|${DIR_CHDIR}|${DIR_SUDO})(${PALAVRA})`, "g");
 /** Um `cd`/`pushd` em posicao de comando (#227: o caminho para nos separadores), com as flags (`-P`, `-L`, `-e`, `-@`, `-q`,
  *  `-s`, `--`, e a linha continuada), e o caminho — ou NENHUM: o `cd` sozinho e a HOME (o `(?=...)` e o fim do comando). O
  *  `pushd` sozinho troca o topo da pilha: lido como a HOME, a mais (so nega a mais). */
@@ -110,7 +118,7 @@ export function diretorios(cmd, cwd, { base = [], home = homedir(), cdpath = pro
   for (const m of cmd.matchAll(CDPATH_NO_COMANDO)) doCdpath.push(...limpo(m[1]).split(":"));
   // Sem repetidos: `CDPATH=/:/:/...` multiplicava os `statSync` de cada `cd` (o 1.o leitor do PR).
   const caminhos = [...new Set(doCdpath.filter((c) => c.startsWith("/")))];
-  const achados = [...[...cmd.matchAll(OPCAO_DIR)].map((m) => ({ i: m.index, p: m[1] })), ...[...cmd.matchAll(CD)].map((m) => ({ i: m.index, p: m[1] ?? null }))]
+  const achados = [...[...cmd.matchAll(OPCAO_DIR), ...cmd.matchAll(DIR_DO_AMBIENTE)].map((m) => ({ i: m.index, p: m[1] })), ...[...cmd.matchAll(CD)].map((m) => ({ i: m.index, p: m[1] ?? null }))]
     .sort((a, b) => a.i - b.i);
   // O que um caminho alcanca a partir de `a`: so o que EXISTE, ou o que fica cru (como antes). O `..` le-se das DUAS
   // maneiras: lexical, como o `cd` da shell, e fisica, como o `git -C` e o `cd -P` (depois de um symlink sao pastas

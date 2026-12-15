@@ -101,10 +101,13 @@ function sequencia(d, colapsa) {
   let m = SEQ_NUM.exec(d);
   if (m) {
     const [a, b] = [+m[1], +m[2]];
+    const passo = Math.abs(+(m[3] ?? 1)) || 1;
+    // Acima de 2^53 o `x + passo === x` e o `for` nao acaba (o hook esgotava a memoria e abortava com 134, que DEIXA: #704).
+    // ANTES do `colapsa`: a 2.a tentativa do `expandeTrecho` colapsa, e o `demais` perdia-se (o `plan-auditor`).
+    if (![a, b, passo].every(Number.isSafeInteger)) throw DEMAIS;
     const larg = [m[1], m[2]].some((x) => /^[+-]?0\d/.test(x)) ? Math.max(m[1].length, m[2].length) : 0;
     const fmt = (x) => (larg ? String(x).padStart(larg, "0") : String(x));
     if (colapsa) return [fmt(a)];
-    const passo = Math.abs(+(m[3] ?? 1)) || 1;
     if (Math.abs(b - a) / passo + 1 > MAX_PALAVRAS) throw DEMAIS;
     const out = [];
     for (let x = a; a <= b ? x <= b : x >= b; x += a <= b ? passo : -passo) out.push(fmt(x));

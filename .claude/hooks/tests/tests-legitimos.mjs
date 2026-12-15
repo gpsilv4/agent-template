@@ -124,6 +124,8 @@ const LEGITIMOS = [
   // primeira coisa que bloqueou foi exatamente esta limpeza — medido, nao imaginado.
   ["apagar um branch de feature no remoto", "git push origin --delete fix/algo"],
   ["apagar um branch de feature por refspec", "git push origin :fix/algo"],
+  // #704: as abreviaturas do `--delete` contam como ele — tambem para DEIXAR apagar um branch que nao e protegido.
+  ["apagar um branch de feature com `--dele` (#704)", "git push origin --dele fix/algo"],
   // Falsos positivos medidos na terceira leitura: sub-verbos comparados contra QUALQUER
   // argumento (a palavra `apply` numa mensagem), `fetch` a disparar com URLs, e a forma
   // aderente do `-b`.

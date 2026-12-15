@@ -85,6 +85,39 @@ const ABRE_ASPAS = /^\$?['"]/;
 const RESTO_DO_ARITMETICO = /^\)+['"]*$/;
 const AS_ASPAS = /\$(?=')|['"]/g;
 
+/** O indice do ULTIMO cru da palavra da shell que comeca no cru `ic`: junta crus enquanto houver uma aspa por fechar
+ *  (dentro de `"` a plica e literal e vice-versa; o `$'...'` e um terceiro tipo). `null` se a aspa nunca fecha. Partilhada
+ *  pela `contagem()` (#640) e pelo valor de uma atribuicao ou flag (#704: `GIT_COMMITTER_DATE="a b c" git commit` consumia
+ *  so o `"a` e o `b`, e o `c"` passava a ser o comando — o `git` nunca era visto).
+ *  `barra` (so no valor; a `contagem` nao a usa, dito nela): a barra escapa o seguinte fora das plicas, como no
+ *  `zonasCitadas` — sem isso, `NAME=O\'Brien git commit -m "it's done"` abria uma plica que fechava no `it's`, e o `git`
+ *  era engolido (os dois leitores do #704; no `main` negava). Um cru que acaba numa barra por escapar e um espaco escapado:
+ *  a palavra continua (`X=Joao\ da\ Silva git commit`). */
+function fimDaPalavra(crus, ic, barra = false) {
+  let aspa = null;
+  for (let k = ic; k < crus.length; k++) {
+    const w = crus[k];
+    let j = 0;
+    for (; j < w.length; j++) {
+      const c = w[j];
+      if (barra && c === "\\" && aspa !== "'") { j++; continue; }
+      if (aspa) { if (c === aspa.at(-1)) aspa = null; } else if (c === "'" && w[j - 1] === "$") aspa = "$'";
+      else if (c === "'" || c === '"') aspa = c;
+    }
+    if (!aspa && j === w.length) return k;
+  }
+  return null;
+}
+
+/** Quantos limpos, a partir do `i`, ocupa a palavra da shell que comeca no cru do `toks[i]` (pelo menos 1). Uma aspa que nao
+ *  fecha ocupa so o 1.o cru, como na `contagem()`: juntar ate ao fim do segmento escondia o `git` a seguir. */
+function limposDaPalavra(crus, idx, i, n) {
+  const fim = fimDaPalavra(crus, idx[i], true) ?? idx[i];
+  let k = 1;
+  while (i + k < n && idx[i + k] <= fim) k++;
+  return k;
+}
+
 /** A contagem de um `repeat` (#640): a PALAVRA DA SHELL que comeca no cru `ic` — junta crus enquanto houver uma aspa por
  *  fechar (dentro de `"` a plica e literal e vice-versa; o `$'...'` e um terceiro tipo), de forma incremental. Devolve o
  *  indice do ULTIMO cru que ela ocupa e se e CONHECIDA — a lista fechada (a decisao 2 do #640): um numero, `$VAR`, `${VAR}`,
@@ -94,18 +127,8 @@ const AS_ASPAS = /\$(?=')|['"]/g;
  *  palavra com barra e desconhecida, e onde ela acaba nao muda o veredicto — o avanco ate ao `git` (`depoisDoRepeat`) apanha
  *  o que vier. */
 function contagem(crus, ic) {
-  let aspa = null;
-  let k = ic;
-  for (; k < crus.length; k++) {
-    const w = crus[k];
-    for (let j = 0; j < w.length; j++) {
-      const c = w[j];
-      if (aspa) { if (c === aspa.at(-1)) aspa = null; } else if (c === "'" && w[j - 1] === "$") aspa = "$'";
-      else if (c === "'" || c === '"') aspa = c;
-    }
-    if (!aspa) break;
-  }
-  if (aspa) return { fim: ic, conhecida: false };
+  let k = fimDaPalavra(crus, ic);
+  if (k === null) return { fim: ic, conhecida: false };
   // O resto do `$((...))`: o regex do `$(` (no `segmentos`) come so o 1.o `)`, e o outro fica como um cru `)` (ou `)"`).
   const temOpaco = crus.slice(ic, k + 1).some((w) => w.includes(OPACO));
   if (temOpaco && RESTO_DO_ARITMETICO.test(crus[k + 1] ?? "")) k++;
@@ -150,8 +173,11 @@ function depoisDoRepeat(crus, toks, idx, i, nome, o = 0) {
  *  consome antes do comando (wrappers, palavras de shell, flags, atribuicoes e os seus valores) e
  *  decide pelo 1.o nome que nao e um deles. Decidia pela 1.a palavra do texto INTEIRO, e falhava dos
  *  dois lados: `sudo sh -c 'cd r && git push --force'` e `true; bash -c '...'` nao partiam (o force-push
- *  passava), e `sh -c true; git push -o "a;b" --force` partia o `;` citado do git SEGUINTE (tambem). */
-function comandoOpaco(seg, equals = false) {
+ *  passava), e `sh -c true; git push -o "a;b" --force` partia o `;` citado do git SEGUINTE (tambem).
+ *
+ *  `soCabeca` (#704, a `cabecaQueNaoSeLe`): so conta a cabeca que nao se le (`$X`, `${X}`, `$(...)`); um wrapper opaco e
+ *  `false`, e um nome opaco na posicao de valor e so o valor. */
+function comandoOpaco(seg, equals = false, soCabeca = false) {
   const nome = (t) => (equals ? nomeDoComando(t) : t.replace(/^.*\//, ""));
   let viuWrapper = false;
   let anteriorEraFlag = false;
@@ -160,6 +186,11 @@ function comandoOpaco(seg, equals = false) {
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     const base = nome(t);
+    if (soCabeca && WRAPPERS_OPACOS.has(base)) {
+      if (!anteriorEraFlag) return false;
+      anteriorEraFlag = false;
+      continue;
+    }
     // #607: na posicao de VALOR de uma flag ou de uma atribuicao, um nome opaco (`sudo -u sg git push -o "a;b" --force`) ou
     // uma cabeca que nao se le (`sudo -E $SHELL -c 'git status && git commit'`, `X=1 $SHELL -c 'cd r && ...'`) e AMBIGUO: e
     // o valor, ou e o comando. As DUAS leituras (`AMBOS`): o segmento parte E nao parte, e as invocacoes juntam-se — so nega
@@ -180,16 +211,26 @@ function comandoOpaco(seg, equals = false) {
       anteriorEraFlag = false;
       continue;
     }
-    if (ATRIBUICAO_LARGA.test(t) || t.startsWith("-")) { anteriorEraFlag = true; continue; }
+    // A palavra INTEIRA, com as aspas e as barras (#704), como no ciclo das `invocacoes`. Devolve quantos limpos SALTAR.
+    const resto = () => limposDaPalavra(crus, idx, i, toks.length) - 1;
+    if (ATRIBUICAO_LARGA.test(t)) { i += resto(); anteriorEraFlag = true; continue; }
+    // A flag com o valor colado tambem: aqui nunca depois de um wrapper opaco (ele ja devolveu `true`, acima).
+    if (t.startsWith("-")) { i += resto(); anteriorEraFlag = true; continue; }
     if (PALAVRAS_SHELL.has(t)) { anteriorEraFlag = false; continue; }
     if (WRAPPERS.has(base)) { viuWrapper = true; anteriorEraFlag = false; continue; }
-    // O valor de uma flag ou de uma atribuicao com espacos, um so token (como no ciclo das `invocacoes`).
-    if (anteriorEraFlag || (viuWrapper && VALOR_DE_WRAPPER.test(t))) { anteriorEraFlag = false; continue; }
+    // O valor de uma flag ou de uma atribuicao com espacos, uma so palavra (como no ciclo das `invocacoes`).
+    if (anteriorEraFlag || (viuWrapper && VALOR_DE_WRAPPER.test(t))) { i += resto(); anteriorEraFlag = false; continue; }
     // Uma cabeca que nao se le (`$SHELL -c "..."`, `$(command -v bash) -c "..."`): o que corre nao se ve, logo e opaca.
     return t.startsWith("$") || t.includes(OPACO);
   }
   return false;
 }
+
+/** O comando simples comeca (depois de wrappers, flags, atribuicoes e valores) por uma cabeca que nao se le (#704): quem
+ *  recebe um heredoc assim pode ser uma shell. Substitui o regex `CABECA_VARIAVEL` do guard, que so via o `$` no inicio da
+ *  linha — `${SHELL} <<EOF` e `"$SHELL" <<EOF` passavam. O AMBIGUO (`sudo -u $U cat <<EOF`: o `$U` e valor ou cabeca)
+ *  conta: so varre a mais. */
+export const cabecaQueNaoSeLe = (seg, equals = false) => comandoOpaco(seg, equals, true) !== false;
 
 /** Para cada indice: cai dentro de um par de aspas aberto? UMA passagem (#224): perguntar indice a
  *  indice relia do inicio, e 200k parenteses eram 60 s — e um hook que excede o timeout PERMITE. */
@@ -214,15 +255,28 @@ function zonasCitadas(txt) {
  *  texto. As redireccoes e as expansoes saem ANTES de partir, como no `segmentos`: com elas, o `&` de `2>&1`/`&>` e as
  *  chavetas de `${X}` partiam, e `bash 2>&1 <<EOF` dava `1` (os dois leitores do PR de fecho da v0.64.0). Quem chama nao
  *  se fia so nisto: o `pede` do guard junta a shell vista no preambulo inteiro, como no `main`. */
-export function ultimoComando(texto) {
-  const t = texto.replace(/\$\{[^}]*\}|\$\([^)]*\)/g, " _ ").replace(/&>>?\s*[^\s;&|(){}<>]*|\d?[<>]{1,2}&?\s*[^\s;&|(){}<>]*/g, " ");
+export function ultimoComando(texto, opcoes) {
+  return comandosSimples(texto, opcoes).at(-1) ?? "";
+}
+
+/** As expansoes que o `comandosSimples` troca. A crase so no modo `opaco` (#704: `` `command -v bash` <<EOF `` deixava), e
+ *  pelo codigo `\x60`: uma crase num regex literal e lida pela varredura como o inicio de um template (o sinal nao casava). */
+const EXPANSOES = /\$\{[^}]*\}|\$\([^)]*\)/g;
+const EXPANSOES_E_CRASES = new RegExp(`${EXPANSOES.source}|\\x60[^\\x60]*\\x60`, "g");
+
+/** Os comandos simples NAO VAZIOS de um texto, pela ordem (o `ultimoComando` e o ultimo). `opaco` (#704): cada expansao
+ *  (`${...}`, `$(...)` e a crase) fica o token OPACO, e a cabeca `${SHELL} <<EOF` le-se pela `cabecaQueNaoSeLe` — com o
+ *  ` _ ` perdia o `$`, e o corpo do heredoc nao se varria (o `$SHELL <<EOF` negava). */
+export function comandosSimples(texto, { opaco = false } = {}) {
+  const expansao = opaco ? EXPANSOES_E_CRASES : EXPANSOES;
+  const t = texto.replace(expansao, opaco ? ` ${OPACO} ` : " _ ").replace(/&>>?\s*[^\s;&|(){}<>]*|\d?[<>]{1,2}&?\s*[^\s;&|(){}<>]*/g, " ");
   const z = zonasCitadas(t);
   const pedacos = [];
   let inicio = 0;
   for (let k = 0; k <= t.length; k++) {
     if (k === t.length || (!z[k] && /[;&|\n(){}]/.test(t[k]))) { pedacos.push(t.slice(inicio, k)); inicio = k + 1; }
   }
-  return pedacos.filter((p) => p.trim()).at(-1) ?? "";
+  return pedacos.filter((p) => p.trim());
 }
 
 /** Parte o comando em comandos simples. Todo o separador de shell conta — incluindo
@@ -320,14 +374,19 @@ export function invocacoes(texto, { equals = false } = {}) {
         anteriorEraFlag = false;
         continue;
       }
-      if (ATRIBUICAO_LARGA.test(t) || t.startsWith("-")) { toks = toks.slice(1); anteriorEraFlag = true; continue; }
+      // A palavra INTEIRA, com as aspas e as barras (#704): `X="a b c" git commit` sao tres crus. Devolve quantos limpos ela ocupa.
+      const palavra = () => limposDaPalavra(lidos.crus, idx, idx.length - toks.length, idx.length);
+      if (ATRIBUICAO_LARGA.test(t)) { toks = toks.slice(palavra()); anteriorEraFlag = true; continue; }
+      // O valor COLADO a uma flag tambem (`sudo --prompt="a b c" git commit`, `sudo -p"a b c"`), salvo depois de um `su` ou de
+      // um wrapper opaco: ai o valor colado e codigo (`su -c'git push --force'`), e o `SU_C_COLADO` parte-o.
+      if (t.startsWith("-")) { toks = toks.slice(depoisDeSu || viuWrapperOpaco ? 1 : palavra()); anteriorEraFlag = true; continue; }
       // O VALOR de uma atribuicao com espacos: `GIT_AUTHOR_DATE="2020-01-01 00:00" git commit`
       // parte-se em tokens e o `00:00` nao e atribuicao, nem flag, nem wrapper — o ciclo
       // quebrava ali e a invocacao do git nunca era vista. Medido a passar, e nao e ofuscacao:
       // e a forma normal de escrever. Depois de uma atribuicao, o token seguinte so continua o
       // valor se **nao** houver `=` nele e ainda nao tivermos chegado ao `git`.
       if (anteriorEraFlag && !t.includes("=") && !WRAPPERS.has(base) && !PALAVRAS_SHELL.has(t)) {
-        toks = toks.slice(1);
+        toks = toks.slice(palavra());
         // Repor: consome-se **um** token de valor, nao uma cadeia. Sem isto, `sudo -u me echo
         // git commit` engolia tambem o `echo` e passava a ser lido como uma invocacao do git —
         // um falso positivo que a tabela `LEGITIMOS` apanhou no momento em que o introduzi.
@@ -377,10 +436,14 @@ export function invocacoes(texto, { equals = false } = {}) {
     if (nome(toks[0]) !== "git") continue; // nao e uma invocacao do git
     // Saltar as flags globais do git ate ao verbo.
     let i = 1;
+    // Cada flag e o valor dela pela PALAVRA da shell (#704): `git -c "user.name=Ana Silva" push --force` saltava so o
+    // `user.name=Ana`, e o `Silva` passava a ser o verbo — o force-push saia do `eForce` (o 1.o leitor do #704).
+    const o = idx.length - toks.length;
+    const palavraEm = (k) => (k < toks.length ? limposDaPalavra(lidos.crus, idx, o + k, idx.length) : 1);
     const saltaFlags = () => {
       while (i < toks.length && toks[i].startsWith("-")) {
         const f = toks[i].split("=")[0];
-        i += GIT_FLAGS_COM_VALOR.has(f) && !toks[i].includes("=") ? 2 : 1;
+        i += GIT_FLAGS_COM_VALOR.has(f) && !toks[i].includes("=") ? 1 + palavraEm(i + 1) : palavraEm(i);
       }
     };
     saltaFlags();

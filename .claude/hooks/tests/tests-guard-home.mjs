@@ -11,6 +11,9 @@
  *
  * Cada NEGA afirma a RAZAO do branch do clone (TP1: um tecto tambem negava), e o EFEITO: o bash faz mesmo o commit no
  * `main` de `<B>/main` com cada forma (nenhuma e um falso alarme).
+ *
+ * #704 (o `/audit` da v0.64.1): o repo dado pelo AMBIENTE (`GIT_DIR=<B>/main/.git git commit`) tambem fazia o commit no
+ * protegido e deixava. O `env --chdir` e o `sudo -D` medem-se so na leitura do `diretorios` (o CI nao tem os dois).
  */
 import { spawnSync, execFileSync } from "child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
@@ -59,6 +62,8 @@ const NEGA = [
   `cd ~ && pushd sub && cd lnk && popd && cd main && ${C}`, `cd ~ && pushd sub && pushd lnk && popd && popd && cd main && ${C}`,
   `cd ~ && (cd sub && cd /tmp) && cd main && ${C}`, `cd ~ && pushd sub && pushd && cd main && ${C}`,
   `cd ~ && cd sub | cat; cd main && ${C}`,
+  // #704 (M1, o `/audit` da v0.64.1): o repo dado pelo AMBIENTE — o guard julgava o branch do `cwd`. Deixavam todas.
+  `GIT_DIR=<B>/main/.git ${C}`, `env GIT_DIR=<B>/main/.git ${C}`, `A=1 GIT_DIR=~/main/.git ${C}`, `export GIT_DIR=<B>/main/.git && ${C}`,
 ];
 
 /** De `<B>/feat`: DEIXAM. Seis `cd` para pastas que nao existem (a poda; a base linear mede-se no teste do tempo, com
@@ -189,6 +194,18 @@ export function registar({ test, eq, SALTA }) {
     const todos = d(dez, { existe: (x) => cadeia.includes(x) }).length;
     if (todos !== 11) p.push(`dez cd relativos numa arvore real deram ${todos} directorios, nao 11 (tecto ${MAX_DIRETORIOS})`);
     tem("o cd -P sem caminho", "cd -P; cd main", "/h/main");
+    // #704: o directorio dado pelo ambiente do comando (o `env -C`/`--chdir` e o `sudo -D` nao correm no CI: so a leitura).
+    tem("o GIT_WORK_TREE", "GIT_WORK_TREE=/h/main git commit", "/h/main");
+    tem("a atribuicao citada do env", `env "GIT_DIR=/h/main/.git" git commit`, "/h/main/.git");
+    tem("o --chdir= do env", "env --chdir=/h/main git commit", "/h/main");
+    tem("o --chdir do env", "env --chdir /h/main git commit", "/h/main");
+    tem("o -D do sudo, depois de uma flag com valor", "sudo -u root -D /h/main git commit", "/h/main");
+    tem("o -D colado do sudo", "sudo -n -D/h/main git commit", "/h/main");
+    // Os controlos: um `-D` que NAO e do `sudo` (o do `git branch`, depois de um `sudo` com flags), e as formas parecidas.
+    for (const cmd of ["GIT_DIR= git commit", "MYGIT_DIR=/h/main git commit", "sudo -u root git branch -D /h/main",
+      "sudo -E git branch -D /h/main", "echo --chdirx /h/main"]) {
+      if (d(cmd).includes("/h/main")) p.push(`o controlo \`${cmd}\` leu /h/main`);
+    }
     tem("a rede contra o cwd (o -C de outro comando)", "git -C /x status; git -C ../main commit", "/h/main");
     eq(JSON.stringify(d(`cd "$(pwd)" && cd ../main`)), JSON.stringify(["/h/feat", "$(pwd)", "/h/main"]), "um relativo contra a base crua nao e caminho");
     const muitos = d(Array.from({ length: 80 }, (_, i) => `cd /x${i}`).join("; ")).length;
