@@ -24,8 +24,9 @@
  * O PRAZO: a analise corre com o `comPrazo` do `lib/resposta.mjs`, como no `guard-protected-branch` — um hook em
  * timeout PERMITE, e um comando enorme nao pode ser a forma de passar.
  *
- * CONTRATO DE SAIDA: sai `0` em tudo excepto na negacao explicita. Um erro inesperado permite: um hook avariado nao
- * bloqueia trabalho legitimo (o CI e o `check-textos-publicos.mjs` continuam a ver).
+ * CONTRATO DE SAIDA: sai `0` em tudo excepto na negacao explicita. Um erro inesperado ANTES de haver um comando (o
+ * payload) permite: um hook avariado nao bloqueia trabalho legitimo. Um erro a analisar um comando que pode publicar (um
+ * `gh`, ou um `git commit|tag|notes|config|push`) NEGA (#705): permitir era publicar sem verificar.
  */
 import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "fs";
@@ -76,9 +77,13 @@ function lerFicheiro(p) {
   return readFileSync(p, "utf8");
 }
 
+/** O comando, fora do `try`: o `catch` precisa de saber se havia um `gh`/`git` a analisar (#705). */
+let cmd;
+/** Um comando que pode publicar texto, lido sem analise (o `catch` nao confia na que lancou). */
+const PODE_PUBLICAR = /\bgh\b|\bgit\b[^;&|\n]*\b(?:commit|tag|notes|config|push)\b/;
 try {
   const payload = isMainThread ? await comPrazo(import.meta.url) : workerData;
-  const cmd = payload?.tool_input?.command;
+  cmd = payload?.tool_input?.command;
   if (typeof cmd !== "string" || !/\b(?:gh|git)\b/.test(cmd)) process.exit(0);
   const cwd = payload?.cwd && isAbsolute(payload.cwd) ? payload.cwd : process.cwd();
   // A raiz do repo (#511), preguicosa: so a exceção de um script que so le a pergunta, e custa um `git`. Os dois lados
@@ -137,7 +142,13 @@ try {
         "nomes podem ser legitimos, quem decide desligar e o utilizador, nunca um agente (`src/docs/upgrade-why.md`)."
     );
   }
-} catch {
-  // Sair 0 de proposito: um hook avariado nao pode bloquear trabalho legitimo.
+} catch (err) {
+  // Uma excepcao na analise de um comando que PODE publicar nega (#705), como a do `porqueAltera`: sair 0 deixava publicar
+  // sem verificar. A classificacao e grosseira (a fina e a que lancou): um `gh` qualquer, ou um `git` com um verbo que
+  // escreve texto. Um `git status` sai 0 como antes (o 1.o leitor do PR). O `typeof` e defensivo: o `ler()` engole os
+  // erros do payload, e hoje so se chega aqui com uma string.
+  if (typeof cmd === "string" && PODE_PUBLICAR.test(cmd)) {
+    negar(`A verificacao dos nomes proibidos falhou a analisar este comando (${err instanceof Error ? err.message : String(err)}), e ele pode publicar texto: na duvida, nega. Partir o comando, ou escrever o texto num ficheiro e passa-lo por \`--body-file <caminho>\` / \`-F <caminho>\`.`);
+  }
 }
 process.exit(0);

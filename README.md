@@ -288,6 +288,7 @@ not to* line, so every agent sees it.
     │   ├── pares-hooks.mjs     <- ...its entries for .claude/hooks/, joined in the same place
     │   ├── pares-chavetas.mjs  <- ...and, at the end of that block, the boundary's brace expansion (#656) and the root written as `$PWD`/`$(pwd)` (#669)
     │   ├── pares-branches.mjs  <- ...and, after those, the branch guard's fail-open fixes (#704)
+    │   ├── pares-copia-raiz.mjs <- ...and a tree copied into the repo root (#705)
     │   ├── pares-publicos.mjs  <- ...and for the commit-msg and the forbidden names (#375)
     │   ├── pares-simuladores.mjs <- ...and for the two simulators and their libs (#400)
     │   ├── pares-guards.mjs    <- ...and for the doc guards: check-doc-versions and guards/ (#495)
@@ -420,7 +421,8 @@ not to* line, so every agent sees it.
 │   │                                  its text floor `fronteira-piso`, `caminhos`, the shell
 │   │                                  lexer `comandos`, brace expansion `chavetas`, the
 │   │                                  command position `posicao`, who runs stdin as code
-│   │                                  `recebe`, and their import-free leaf
+│   │                                  `recebe`, a tree copied into the root `copia-raiz`,
+│   │                                  and their import-free leaf
 │   │                                  `fronteira-dados`), git verbs, the branch guard's git
 │   │                                  invocations (`invocacoes-git`) and the directories
 │   │                                  each `cd`/`-C` reaches (`diretorios`), the guard's deadline
@@ -447,6 +449,8 @@ not to* line, so every agent sees it.
 │       ├── tests-textos-publicos.mjs <- A forbidden name in what gh/git publishes, and what it cannot read
 │       ├── tests-textos-publicos-isencao.mjs <- The commit-msg exemption: one case per condition (#511, #580)
 │       ├── tests-textos-publicos-cabeca.mjs <- A gh/git behind a head with flags (`env -u FOO gh`, `sudo -D dir`) (#565)
+│       ├── tests-textos-publicos-falha.mjs <- An exception analysing a command that publishes denies (#705)
+│       ├── tests-copia-raiz.mjs    <- A tree copied into the repo root (`cp -R x/. .`, `tar -xf`, `unzip`) (#705)
 │       ├── tests-atribuicoes.mjs   <- bash and env assignments read the same way in every hook (#546)
 │       ├── tests-equals.mjs        <- The zsh EQUALS (`=git`, `=bash`) read by the three guards (#567)
 │       ├── tests-modificadores-zsh.mjs <- The zsh precommand modifiers (`noglob`, `nocorrect`, `-`) in the three guards (#606)
