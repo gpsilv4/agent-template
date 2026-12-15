@@ -37,7 +37,8 @@
  * E uma barreira contra o descuido.
  *
  * O DETALHE QUE O TORNA CORRETO: o branch alvo deriva do `cwd` do payload **e de todos os
- * `-C <dir>`, `--git-dir`, `cd <dir>` e `pushd <dir>` do comando**. Ler so o texto do comando
+ * `-C <dir>`, `--git-dir`, `cd <dir>` e `pushd <dir>` do comando**, e do ambiente dele (#704: `GIT_DIR=`,
+ * `GIT_WORK_TREE=`, o `--chdir` do `env`, o `-D` do `sudo`). Ler so o texto do comando
  * deixava passar um `cd sub` numa chamada e um `git commit` na seguinte. Cada caminho resolve-se
  * contra o `cwd` do payload (e os encadeados contra o anterior, #680: `lib/diretorios.mjs`); sem
  * `cwd` no payload, contra o do proprio hook — antes devolvia lista vazia e **permitia**.
@@ -52,11 +53,11 @@ import { isMainThread, workerData } from "worker_threads";
 import { comPrazo, negar } from "./lib/resposta.mjs";
 // As tabelas de verbos vivem a parte: sao DADOS, e mante-las aqui punha o hook acima do teto
 // do Guard 17 (que so deixa encolher). Acrescentar um verbo faz-se la.
-import { SEGUROS, FORMAS_INSEGURAS, FORMA_EXIGIDA, valoresQueExecutam, executaAlgo } from "./lib/verbos-git.mjs";
+import { SEGUROS, FORMAS_INSEGURAS, FORMA_EXIGIDA, valoresQueExecutam, executaAlgo, ehMirror, temDelete } from "./lib/verbos-git.mjs";
 import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fronteira.mjs";
 // O RECONHECIMENTO de uma invocacao do `git` (os segmentos, os wrappers, as flags globais ate ao verbo) vive a
 // parte desde o #580; aqui fica a DECISAO.
-import { invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
+import { cabecaQueNaoSeLe, comandosSimples, invocacoes, limpo, ultimoComando } from "./lib/invocacoes-git.mjs";
 import { corpoDe } from "./lib/shell-por-argumento.mjs";
 import { expandeShell } from "./lib/chavetas.mjs";
 import { comandos } from "./lib/comandos.mjs";
@@ -133,8 +134,8 @@ function eForce(inv) {
         /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) ||
         /^\+.+/.test(a) ||
         // `--mirror` forca todos os refs e apaga os que faltam localmente: nao ha alvo unico
-        // a inspecionar, logo nega sempre.
-        a === "--mirror"
+        // a inspecionar, logo nega sempre. E as abreviaturas que o git aceita (`--m`, `--mirr`; #704).
+        ehMirror(a)
     )
   ) {
     return true;
@@ -151,11 +152,10 @@ function eForce(inv) {
  *  `git push -dv origin main` escapava **em qualquer branch**, furando a unica garantia
  *  branch-independente deste hook. */
 function refsApagados(args) {
-  const temDelete = args.some((a) => a === "--delete" || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a));
   const posicionais = args.filter((a) => !a.startsWith("-"));
   const out = [];
   // Com `--delete`, os refs sao todos os posicionais menos o primeiro (o remoto).
-  if (temDelete) out.push(...posicionais.slice(1));
+  if (temDelete(args)) out.push(...posicionais.slice(1));
   for (const a of args) {
     const m = /^:(.+)$/.exec(a);
     if (m) out.push(m[1]);
@@ -242,10 +242,6 @@ function branchDe(dir) {
   }
 }
 
-/** Quem recebe o corpo de um heredoc e uma cabeca que nao se le (#607): o ultimo comando comeca (depois das atribuicoes) por
- *  `$`, ou o resto da linha do `<<` tem um pipe para uma. */
-const CABECA_VARIAVEL = /^\s*(?:\w+=\S*\s+)*\$/;
-const PIPE_PARA_VARIAVEL = /\|&?\s*\$/;
 const MAX_COMANDO = 100_000;
 
 try {
@@ -308,7 +304,15 @@ try {
       // So com o `quem`, `while read l; do bash -s; done <<EOF` deixava de varrer (o `quem` e o `done`; os dois leitores).
       // #607: uma cabeca que nao se le (`$SHELL <<EOF`, `cat <<EOF | $SHELL`) pode ser uma shell — o corpo varre-se. Nega a
       // mais, dito: `$EDITOR <<EOF` com uma linha de git perigosa no corpo.
-      const opaca = (equals) => (aVista(equals).length === 0 && CABECA_VARIAVEL.test(quem)) || PIPE_PARA_VARIAVEL.test(restoDaLinha);
+      // #704: a cabeca le-se pelo `cabecaQueNaoSeLe` (wrappers, flags, atribuicoes com aspas), com as expansoes como o token
+      // opaco — o regex `^\s*(?:\w+=\S*\s+)*\$` nao via `${SHELL} <<EOF`, `"$SHELL" <<EOF` nem `sudo $SHELL <<EOF`. Em
+      // QUALQUER comando do preambulo, como o `ehShell(preambulo)` (`while read l; do $SHELL; done <<EOF`: o ultimo e o
+      // `done`), e em cada comando de um pipe no resto da linha (`cat <<EOF | tee x | ${SHELL}`). Os dois leitores do #704.
+      const temCabecaOpaca = (t, equals) => comandosSimples(t, { opaco: true }).some((c) => cabecaQueNaoSeLe(c, equals));
+      // Cada comando a jusante do `<<` num pipe (`cat <<EOF | script -q /dev/null | tee log; echo ok`), sem o que vem depois.
+      const aJusantes = restoDaLinha.split(/\|&?/).slice(1).map((p) => p.split(/[;&]/)[0]);
+      const opaca = (equals) => (aVista(equals).length === 0 && temCabecaOpaca(preambulo, equals))
+        || aJusantes.some((p) => temCabecaOpaca(p, equals));
       // O `script` SEM comando (`script <<EOF`, `script -q /dev/null <<EOF`, `cat <<EOF | script -q /dev/null`) abre uma
       // shell que le o stdin (#607, PR 1b; medido no macOS). Pela FORMA (`corpoDe`), e nao pelo nome numa lista: o nome
       // casava `script -q /tmp/log cat <<EOF` e `cat docs/script <<EOF` (a auditoria da Fase 0). So na cabeca do comando,
@@ -321,14 +325,15 @@ try {
         const i = toks.findIndex((x) => !/^\w+=/.test(x));
         return i >= 0 && toks[i].split("/").pop() === "script" && corpoDe("script", toks.slice(i + 1).map((texto) => ({ texto }))).semComando;
       };
-      // O 1.o comando a jusante do `<<` (`cat <<EOF | script -q /dev/null | tee log; echo ok`), sem o que vem a seguir.
-      const aJusante = (restoDaLinha.split(/\|&?/)[1] ?? "").split(/[;&]/)[0];
+      const aJusante = aJusantes[0] ?? "";
       const pede = (equals) => (aVista(equals).length === 0 && (ehShell(quem, equals) || ehShell(preambulo, equals) || scriptSemComando(quem))) ||
         ehShell(restoDaLinha, equals) || scriptSemComando(aJusante) || opaca(equals);
       if (pede(false) || (comEquals && pede(true))) {
         corposExecutaveis.push(corpo);
       }
-      return preambulo;
+      // O resto da linha do `<<` e COMANDO, e nao corpo (#704): sem ele, `cat <<'EOF' | git push --force origin main` e
+      // `cat > m <<'EOF' && git commit -F m` chegavam ao julgamento como `cat` — o force-push passava em qualquer branch.
+      return `${preambulo} ${restoDaLinha}`;
     }
   ) });
   const { texto, corposExecutaveis } = separa(cmd);
