@@ -18,6 +18,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(AQUI, "..", "..", "..");
@@ -43,9 +44,9 @@ try {
   writeFileSync(join(bin, "gh"), GH_FALSO);
   chmodSync(join(bin, "gh"), 0o755);
 
-  // Sem a config git GLOBAL nem a do sistema (assinaturas, hooks, `versionsort`, `pruneTags` de
+  // Sem os `GIT_*` herdados (#707), sem a config git GLOBAL nem a do sistema (assinaturas, hooks, `versionsort`, `pruneTags` de
   // quem corre a suite) e sem o `GITHUB_ACTIONS` do CI: o mesmo resultado em qualquer maquina.
-  const ISOLADO = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GITHUB_ACTIONS: "" };
+  const ISOLADO = { ...gitIsolado(), GITHUB_ACTIONS: "" };
   const g = (...a) =>
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: repo, encoding: "utf8", env: ISOLADO, stdio: ["ignore", "pipe", "pipe"] });
   g("init", "-q", "-b", "main");

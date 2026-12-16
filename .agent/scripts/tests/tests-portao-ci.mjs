@@ -11,7 +11,8 @@
  * cada combinacao do evento. A mensagem do merge passa pelo `.githooks/commit-msg` real.
  */
 import { pathToFileURL } from "url";
-import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "fs";
+import { spawnSync } from "child_process";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { registarResultado, ROOT } from "./harness/test-harness.mjs";
@@ -118,7 +119,44 @@ function corre(corpo, env, mensagem) {
   }
 }
 
+/** O `gitEm` e o `correCorpo` num processo com um `GIT_DIR` herdado a apontar para OUTRO repo (#707): a fixture tem de
+ *  ficar com o seu commit, o outro repo intacto, e o shell do passo a ler o `.git` da fixture. O `GIT_DIR` vai so no
+ *  ambiente do filho (o Guard 19: uma suite nao escreve no `process.env`). Devolve os problemas. */
+function comGitDirHerdado() {
+  const dir = mkdtempSync(join(tmpdir(), "portao-ci-test-"));
+  try {
+    const isco = join(dir, "isco");
+    const repo = join(dir, "repo");
+    mkdirSync(isco);
+    mkdirSync(repo);
+    gitEm(isco)(["init", "-q"]);
+    gitEm(isco)(["commit", "-q", "--allow-empty", "-m", "isco"]);
+    const harness = pathToFileURL(join(ROOT, ".agent/scripts/tests/harness/repo-descartavel.mjs")).href;
+    const filho = [
+      `import { correCorpo, gitEm } from ${JSON.stringify(harness)};`,
+      `const [repo, temp] = process.argv.slice(1);`,
+      `gitEm(repo)(["init", "-q"]);`,
+      `gitEm(repo)(["commit", "-q", "--allow-empty", "-m", "fixture"]);`,
+      `process.stdout.write(correCorpo("git rev-parse --absolute-git-dir", { cwd: repo, runnerTemp: temp }).out);`,
+    ].join("\n");
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", filho, repo, dir], { encoding: "utf8", env: { ...process.env, GIT_DIR: join(isco, ".git") } });
+    const log = (d) => gitEm(d)(["log", "--format=%s"]).toString().trim();
+    const out = [];
+    if (r.status !== 0) out.push(`o filho saiu ${r.status}: ${(r.stderr ?? "").trim().split("\n")[0]}`);
+    if (log(isco) !== "isco") out.push(`o repo de fora mudou: \`${log(isco).replace(/\n/g, ", ")}\``);
+    const gitDaFixture = existsSync(join(repo, ".git")) ? realpathSync(join(repo, ".git")) : null;
+    if (gitDaFixture === null || log(repo) !== "fixture") out.push("a fixture nao ficou com o seu commit");
+    if ((r.stdout ?? "").trim() !== gitDaFixture) out.push(`o shell do passo leu \`${(r.stdout ?? "").trim()}\`, e nao o \`.git\` da fixture`);
+    return out;
+  } catch (err) {
+    return [`rebentou: ${err instanceof Error ? err.message : String(err)}`];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export function registar() {
+  registarResultado("portao: o `gitEm` e o `correCorpo` ignoram um `GIT_DIR` herdado (#707)", comGitDirHerdado());
   // O extractor sobre YAML sintetico: corre em qualquer projeto (um derivado sem o salto da SKIP abaixo, e um
   // modulo sem nenhum teste reprova no registo). Nao pode ler o `run:` de OUTRO passo, nem cortar o corpo.
   {

@@ -15,7 +15,7 @@
  * afirma o ROTULO (TP1): um tecto ou um erro tambem negavam.
  */
 import { spawnSync } from "child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { pathToFileURL } from "url";
@@ -106,7 +106,13 @@ function escreveNoBash(cmd) {
     writeFileSync(join(d, "src.txt"), "novo");
     spawnSync("git", ["init", "-q"], { cwd: d });
     spawnSync("bash", ["-c", cmd], { cwd: d, timeout: 10_000, env: { PATH: process.env.PATH ?? "" } });
-    return !existsSync(join(d, H)) || !existsSync(join(d, S)) || spawnSync("cat", [join(d, H), join(d, S)], { encoding: "utf8" }).stdout !== "x{}";
+    if (!existsSync(join(d, H)) || !existsSync(join(d, S))) return true;
+    // Um H ou S ilegivel ou feito pasta tambem e uma escrita (o `cat` dava-o como diferente; o `readFileSync` lanca).
+    try {
+      return readFileSync(join(d, H), "utf8") + readFileSync(join(d, S), "utf8") !== "x{}";
+    } catch {
+      return true;
+    }
   } finally {
     rmSync(d, { recursive: true, force: true });
   }

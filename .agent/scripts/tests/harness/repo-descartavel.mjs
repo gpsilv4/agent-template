@@ -9,13 +9,15 @@
 import { execFileSync } from "child_process";
 import { accessSync, constants, mkdirSync, writeFileSync } from "fs";
 import { delimiter, join } from "path";
+import { gitIsolado } from "./git-isolado.mjs";
 
-/** O git e o shell sem a configuracao de quem corre (um `commit.gpgsign` global partia o commit da fixture). */
+/** O git e o shell sem a configuracao de quem corre (um `commit.gpgsign` global partia o commit da fixture). O `gitEm`
+ *  e o `correCorpo` usam o `gitIsolado()`, que tambem tira os `GIT_*` herdados (#707). */
 export const ISOLADO = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 
 /** Um `git` no `repo`, com um autor fixo e sem os hooks de quem corre. */
 export const gitEm = (repo) => (args) =>
-  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null", ...args], { cwd: repo, stdio: "pipe", env: { ...process.env, ...ISOLADO } });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null", ...args], { cwd: repo, stdio: "pipe", env: gitIsolado() });
 
 /** As frases que o git falso traduz (de -> para), com acentos: sem eles, a alternativa ASCII de um teste casava. */
 export const TRADUCOES = [
@@ -61,10 +63,10 @@ export function gitQueTraduz(pasta) {
  * `{ code, out }`; nunca lanca.
  */
 export function correCorpo(corpo, { cwd, env = {}, runnerTemp, semE = false, semVars = [] }) {
-  const herdado = { ...process.env };
+  const herdado = gitIsolado();
   for (const k of semVars) delete herdado[k];
   try {
-    const out = execFileSync("bash", [...(semE ? [] : ["-e"]), "-c", corpo], { cwd, stdio: "pipe", env: { ...herdado, ...ISOLADO, ...env, RUNNER_TEMP: runnerTemp } }).toString();
+    const out = execFileSync("bash", [...(semE ? [] : ["-e"]), "-c", corpo], { cwd, stdio: "pipe", env: { ...herdado, ...env, RUNNER_TEMP: runnerTemp } }).toString();
     return { code: 0, out };
   } catch (err) {
     return { code: typeof err.status === "number" ? err.status : -1, out: `${err.stdout ?? ""}${err.stderr ?? ""}` };
