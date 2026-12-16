@@ -9,6 +9,7 @@
  */
 import { PARES_DAS_CHAVETAS } from "./pares-chavetas.mjs"; // os das chavetas (#656), no fim deste bloco
 import { PARES_DO_GUARD_DOS_BRANCHES } from "./pares-branches.mjs"; // os do #704 (e o da cabeca opaca do #607), depois deles
+import { PARES_DA_COPIA_PARA_A_RAIZ } from "./pares-copia-raiz.mjs"; // os do #705, no fim
 export const PARES_DOS_HOOKS = [
   {
     // O sinal de um guard-hook e a negacao. Mutar `negar(` deixa o hook a permitir tudo em
@@ -495,5 +496,5 @@ export const PARES_DOS_HOOKS = [
     neutro,
   })),
   ...PARES_DAS_CHAVETAS,
-  ...PARES_DO_GUARD_DOS_BRANCHES,
+  ...PARES_DO_GUARD_DOS_BRANCHES, ...PARES_DA_COPIA_PARA_A_RAIZ,
 ];

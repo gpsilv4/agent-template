@@ -134,6 +134,8 @@ export const PREFIXOS_DE_TESTE = [
   "chavetas-test-",
   // Do `tests-fronteira-pwd.mjs` (#669): a caixa (um repo git, para o `rev-parse`) onde o bash corre as formas com a raiz.
   "pwd669-test-",
+  // Do `tests-copia-raiz.mjs` (#705): a caixa onde o bash copia uma arvore para a raiz, para provar que reescreve.
+  "copia705-test-",
   // Do `tests-donos-medidos.mjs` (#553): as duas copias falsas e a suite que diz o TMPDIR de cada worker.
   "donos-corredor-",
   // Do `tests-suites-em-paralelo.mjs` (#337): as suites falsas e o registo partilhado. A simulacao de

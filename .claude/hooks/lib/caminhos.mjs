@@ -49,8 +49,8 @@ export function expandeInicio(tok, { home, dir }) {
 }
 
 /** Um caminho escrito, relativo a raiz — ou `null` se cair FORA (ou for incerto). `~` e `$PWD`
- *  (o directorio corrente) expandem-se; `..`, `//`, `/./` colapsam; um absoluto perde a raiz. */
-function relativo(tok, dir, ctx) {
+ *  (o directorio corrente) expandem-se; `..`, `//`, `/./` colapsam; um absoluto perde a raiz. A raiz e `""`. */
+export function relativo(tok, dir, ctx) {
   let t = expandeInicio(tok, { home: ctx.home, dir });
   if (t === null) return null;
   // `$__RAIZ__` e o `"$(git rev-parse --show-toplevel)"` que o `desaspa` reconheceu (#229).
@@ -248,6 +248,7 @@ export function normalizaCaminhos(visivel, ctx = {}) {
       } else if (toks[0] === "popd") {
         dir = pushd.length ? pushd.pop() : null;
       } else if (toks[0] !== "for") {
+        ctx.visita?.(toks, dir); // o directorio de cada comando, para quem o pede (`lib/copia-raiz.mjs`, #705)
         const dentro = formaCanonica(dir);
         let primeiro = true;
         // `>&` tambem abre um alvo: `>&1x` e o `&>1x` do bash, e escreve `1x` (leitura do 024753a). E o

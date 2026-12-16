@@ -39,6 +39,7 @@ export { contextoFronteira, executaCrase } from "./caminhos.mjs";
 // (#580), e FICA: num `/upgrade` parcial a `lib/` chega antes dos hooks, e o guard dos branches ANTIGO rebentava no import.
 import { escritaDoBloco, FRONTEIRA, NOMEIA, PALAVRAS_DE_BLOCO, resto } from "./fronteira-dados.mjs";
 import { comandos } from "./comandos.mjs";
+import { copiaParaARaiz } from "./copia-raiz.mjs";
 import { expandeChavetas, expandeShell } from "./chavetas.mjs";
 import { aJusante, inlineDe } from "./posicao.mjs";
 import { recebeDe } from "./recebe.mjs";
@@ -201,6 +202,8 @@ function julgaUm(texto, ctx, dentroDoGit, expandida) {
   // A fronteira so aparece DENTRO de aspas ou de um heredoc: e texto. Excepto quando o
   // comando executa esse texto (`eval`, `sh -c`) ou o passa a um interpretador (`node -e`),
   // que foi como o `node -e "...writeFileSync('.claude/settings.json')..."` se escondia.
+  // Uma copia de uma ARVORE para a raiz (`cp -R x/. .`, `tar -xf a.tgz`) reescreve a fronteira sem a nomear (#705).
+  if (copiaParaARaiz(texto, ctx)) return nega("copia-para-a-raiz");
   if (!FRONTEIRA.test(visivel)) {
     // E nas chavetas do codigo CITADO que uma shell corre (`bash -c '...'`, `eval '...'`, um corpo de heredoc, #656): so a
     // shell de dentro as expande. Sem aspas e barras e com os corpos, so para decidir se este ramo olha; um `demais` la

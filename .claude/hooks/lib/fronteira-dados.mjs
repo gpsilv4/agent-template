@@ -380,8 +380,11 @@ export function razaoDe(condicao, crase = false) {
   const opaca = OPACAS.has(rotulo) || (rotulo === "verbo-nao-e-leitura" && PALAVRAS_DE_BLOCO.has(verbo));
   const inline = rotulo === "codigo-inline" || (rotulo === "citado-mas-executado" && verbo === "inline");
   const chavetas = rotulo === "chavetas-demais" ? NOTA_CHAVETAS : ""; // nega sem a fronteira no comando: dizer porque (#656)
-  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas;
+  const copia = rotulo === "copia-para-a-raiz" ? NOTA_COPIA : ""; // tambem nega sem a nomear (#705)
+  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas + copia;
 }
+const NOTA_COPIA = " Aqui foi uma COPIA de uma arvore para a raiz do repo (`cp -R`, `rsync -a`, `tar -x`, `unzip`, `ditto`): traz o " +
+  "`.claude/` e o `.githooks/` da origem por cima dos daqui. Extrair ou copiar para uma pasta fora do repo, e trazer so o que nao e fronteira.";
 const NOTA_CHAVETAS = " Aqui foram as CHAVETAS ou os PARAMETROS: mais de 256 palavras numa palavra, 64 KB no comando, 32 niveis " +
   "(tambem de `${...}` aninhados), ou uma aspa sem fecho. Citar as chavetas (`'{a,b}'`) ou partir o comando.";
 
