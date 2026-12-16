@@ -36,7 +36,7 @@
     (`tests-fronteira-inventario.mjs`) classifica cada forma em aberto:
     **`DESCUIDO`** (sai de uma ferramenta ou de habito: aspas num caminho, `$HOME`, chavetas)
     **fecha-se**; **`CONTORNO`** (exige escrever algo de proposito para fugir: partir o nome numa
-    variavel, `script -c`, `ssh`) **regista-se e nao se persegue** — salvo se fecha-lo for barato
+    variavel, `ssh`) **regista-se e nao se persegue** — salvo se fecha-lo for barato
     e sem falsos positivos, como o `alias` (a classe das funcoes, fechada no #222). Uma
     **classe** que volta sempre com mais uma forma ganha **issue proprio**, e nao mais um caso
     (o texto citado que corre, #229). E a linha do `CLAUDE.md` — barreira contra o **descuido** —

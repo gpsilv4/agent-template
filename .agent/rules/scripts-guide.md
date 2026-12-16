@@ -19,11 +19,11 @@
 > **A suite de cada peca deriva do nome**: um `check-*` tem o seu `tests/test-*`, e um modulo de
 > `guards/` tem o seu `tests/tests-*`. E uma regra, nao um inventario.
 >
-> **Onde vive o que** (arvore no `README.md`): a raiz tem os **11 pontos de entrada** — o que se
+> **Onde vive o que** (arvore no `README.md`): a raiz tem os **13 pontos de entrada** — o que se
 > invoca — e **`tests/`** tudo o que os testa, com os construtores de fixture em
 > `tests/harness/`. `test-*` e entry point, `tests-*` e modulo descoberto (porque: `scripts-guide-why.md` § "Racional que saiu do `scripts-guide.md` no #106").
 
-- **Doc Guards** (`check-doc-versions.mjs` + `guards/*.mjs`): 32 guards numerados que correm **sem configuracao** — orcamentos de bytes, paridade entre os pontos de entrada, `@imports` que resolvem, placeholders esquecidos, contexto por estrear, tamanho de ficheiro, isolamento das suites, citacoes de ficheiro, politica MCP, exemplos do `.env` sem segredo (23, #595), SDKs de analytics (24), versoes, runner fixo. Caminhos ancorados a raiz; **todo o skip e visivel**. Sai `!= 0` em warning e corre no CI no job `guard-tests`. O que cada um mede esta no seu cabecalho; o porque, em `src/docs/scripts-guide-why.md`.
+- **Doc Guards** (`check-doc-versions.mjs` + `guards/*.mjs`): 32 guards numerados que correm **sem configuracao** — orcamentos de bytes (nas referencias e workflows, um placeholder conta 40+, #694), paridade dos pontos de entrada, `@imports` que resolvem, placeholders esquecidos, contexto por estrear, tamanho de ficheiro, isolamento das suites, citacoes de ficheiro, politica MCP, `.env` de exemplo sem segredo (23), SDKs de analytics (24), versoes, runner fixo. Caminhos ancorados a raiz; **todo o skip e visivel**. Sai `!= 0` em warning; no CI, no job `guard-tests`. O que mede: o cabecalho; o porque: o `-why`.
 - **Guard 16 — politica MCP** (`guards/mcp.mjs`): le a configuracao MCP **dos quatro agentes** (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` — chave `servers` —, `.gemini/settings.json`), quando existe, e reprova em segredo literal, em servidor sem linha em *Servidores aprovados* (`.agent/rules/mcp-policy.md`) e em JSON ilegivel (`TP2`). **`SKIP` visivel no template nu.**
 - **Guard 17 — tamanho de ficheiro** (`guards/sizes.mjs`): o flag das 500 linhas, nos `.mjs` da maquinaria (a app e trabalho do `/review`). Os que ja estavam acima entram em `TETOS`: **catraca, nao isencao** — cada descida obriga a baixar o teto. Prazo: `{teto, dono, ate}`, NOTE ao passar (#250).
 - **`lib/patch.mjs`** — patch de texto com TRES resultados: `aplicado`, `ja-estava` (o valor ja era o desejado — **nao e erro**) e `sem-alvo` (o ficheiro mudou de forma). Ver o cabecalho do modulo.
@@ -51,7 +51,7 @@
 | **Local, excepcao** | a completa, sem flags | **So** ao mexer no `mutation-sweep.mjs` ou no `lib/mapa-suites.mjs` (porque: `scripts-guide-why.md` § "Porque a varredura completa e a excepcao local, e nao o habito") |
 | **CI** | a completa (3 shards) e a `--skips` | O CI e o **portao** |
 
-A varredura corre em ate **8 processos** (num PC um a menos; `SWEEP_WORKERS`), cada um com a **sua
+A varredura corre em ate **8 processos**, nos nucleos livres (#652; num PC um a menos; `SWEEP_WORKERS`), cada um com a **sua
 copia do repo** — a copia por worker nao e detalhe. `--workers=1` devolve o sequencial, para
 comparar sem mudar mais nada. Ganho e custo medidos: `scripts-guide-why.md`.
 Cada corrida mutada tem **timeout** (5x a baseline da suite, piso 60 s): um timeout e **nao

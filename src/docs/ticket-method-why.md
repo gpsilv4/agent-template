@@ -57,7 +57,8 @@ a Fase 1 impoe.
 ## Fase 2 — porque se varre pelo padrao, e se para a terceira correcao
 
 - **Varrer pelo padrao.** Medido: a correccao de `out === src` num ficheiro deixou a mesma linha
-  noutro, **no mesmo commit**.
+  noutro, **no mesmo commit**. E tres rondas de revisao seguidas encontraram a mesma forma: a
+  licao aprendida, escrita com clareza, e aplicada num sitio so.
 - **Tres correcoes do mesmo defeito sem o fechar: parar** (`debug.md` §4). Medido no #680:
   quatro leitores acharam regressoes em versoes sucessivas, e foram precisos tres redesenhos
   ate ao modelo que fechou. Cada correcao so mudava o sitio onde o defeito aparecia; a pergunta

@@ -154,16 +154,17 @@ Checklist de revisao de codigo antes de fazer commit no {{PROJECT_NAME}}.
 > nao corre a app nem olha para o output (porque: `review-why.md` § "Porque a Fase 4 nao
 > substitui o `/review`").
 
-- [ ] **Corre?** `S`: nao. `M`: se pedires. `L` ou toca no nucleo do dominio: **sim**.
-- [ ] Invocado como subagente `code-reviewer` (Claude Code) ou, noutro agente, uma sessao
-      separada a quem se da so o diff e as regras — **sem** o teu raciocinio.
+- [ ] **Corre?** `S`: nao. `M`: se pedires. `L` ou nucleo do dominio: **sim**. `L` ou fronteira:
+      **duas**, angulos diferentes, a 2.a sem os achados da 1.a.
+- [ ] O subagente `code-reviewer` (Claude Code) ou, noutro agente, uma sessao separada;
+      recebe o diff, os criterios de "pronto" da Fase 0 e o angulo — **sem** o teu raciocinio.
 - [ ] **Instruido a atacar**, nao a elogiar: "assume que esta errado ate prova em contrario",
-      cada achado com `ficheiro:linha` + reproducao, e **CONFIRMADO** vs **PLAUSIVEL** explicito.
+      cada achado com `ficheiro:linha` + reproducao, e **CONFIRMADO** vs **PLAUSIVEL**.
 - [ ] **Cada achado verificado** contra o ficheiro real antes de agir.
-- [ ] Confirmado **que ferramentas o subagente tem de facto** (pedir-lhe que as enumere).
+- [ ] Confirmado **que ferramentas o subagente tem de facto** (pedir-lhe a lista).
       (porque: `review-why.md` § "Porque cada achado da Fase 4 se verifica, e porque se
       pergunta pelas ferramentas")
-- [ ] Se encontrou algo -> **volta-se a Fase 2** (o loop da maquina) antes de seguir.
+- [ ] Com achados -> **volta-se a Fase 2** antes de seguir.
 
 > Detalhe e a escala por tamanho: `.agent/rules/ticket-method.md`.
 
