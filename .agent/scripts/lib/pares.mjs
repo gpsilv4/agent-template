@@ -353,6 +353,15 @@ const PARES_DO_TEMPLATE = [
   // como template (e nao como codigo). O `morto(` acima nao mede nenhum dos dois.
   { alvo: ".agent/scripts/check-codigo-morto.mjs", suite: ".agent/scripts/tests/test-codigo-morto.mjs", sinal: /(?<=\} )else j\+\+;/, neutro: "else codigo += l[j++];" },
   { alvo: ".agent/scripts/check-codigo-morto.mjs", suite: ".agent/scripts/tests/test-codigo-morto.mjs", sinal: /template\(j \+ 1\)/, neutro: "({ codigo: l[j], fim: j + 1 })" },
+  // As strings e o comentario de fim de linha (#706): o `//` so corta no codigo, uma string salta-se (e apaga-se) no topo
+  // e num `${...}`, a aspa escapada nao a fecha, e as DUAS leituras contam (a antiga com o comentario tirado por regex).
+  // As strings do alvo leem-se mascaradas, por isso o `"/"` e `.{3}`.
+  ...[[/if \(aspas && l\[i\] === .{3} && l\[i \+ 1\] === .{3}\) return out;/, ";"],
+    [/(?<=const f = aspas && )ASPAS\.includes\(l\[i\]\) \? fimDaString\(l, i\) : -1/, "false ? 0 : -1"],
+    [/(?<=const f = aspas && )ASPAS\.includes\(c\) \? fimDaString\(l, j\) : -1/, "false ? 0 : -1"], [/if \(l\[j\] === .{4}\) j\+\+;/, "if (false) j++;"],
+    [/(?<=^ {6})out \+= .{4};$/, "out += l.slice(i, f);"], [/(?<=^ {8})codigo \+= .{4};$/, "codigo += l.slice(j, f);"],
+    [/aspas \? l : l\.replace\(.+?\), aspas\)/, "l, aspas)"], [/Math\.max\(\.\.\.leituras\.map/, "Math.max(...leituras.slice(0, 1).map"]]
+    .map(([sinal, neutro]) => ({ alvo: ".agent/scripts/check-codigo-morto.mjs", suite: ".agent/scripts/tests/test-codigo-morto.mjs", sinal, neutro })),
   {
     // O gate do `check-test-surface` (#285): o `on:` e os passos da maquinaria. O sitio e o `warn(`
     // injetado — desliga-lo deixava passar `paths-ignore: ['**']`.

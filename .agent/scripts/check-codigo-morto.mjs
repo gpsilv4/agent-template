@@ -77,8 +77,28 @@ const PASTAS = [".agent/scripts", ".claude/hooks", ".githooks"];
  *  uma crase escapada num `String.raw`. O `${createHmac(...).update(`${h}`)...}` ficava cortado antes do `}`, a
  *  interpolacao perdia-se, e o import era dado por morto (duas vezes, e das duas reescreveu-se codigo correto). Aqui
  *  le-se caracter a caracter: o texto sai, o `\x` salta, um `${` conta chavetas ate ao seu `}`, e uma crase la dentro
- *  abre outra template. Uma template SEM fecho na linha fica como estava (codigo): o erro barato, um uso a mais. */
-function semTemplates(l) {
+ *  abre outra template. Uma template SEM fecho na linha fica como estava (codigo): o erro barato, um uso a mais.
+ *
+ *  E AS STRINGS `'...'`/`"..."`, e o COMENTARIO de fim de linha (#706): o comentario saia antes, por regex, no primeiro
+ *  `//` da linha — tambem o de um URL numa template (`` `https://api/${nome}` ``) ou numa string (`"http://x" + nome`).
+ *  Um `}` numa string dentro de um `${...}` fechava a interpolacao, e uma crase numa string abria uma template. Com
+ *  `aspas`, o mesmo leitor salta cada string inteira (e apaga-a ele, com os escapes: `"a\"" + nome + "b"`) e so corta no
+ *  `//` que esta no codigo. Uma string sem fecho fica como codigo, como a template. SEM `aspas` e o leitor do #599, com
+ *  o comentario ja tirado por regex: o `soCodigo` corre os DOIS e um nome vivo em qualquer deles conta (o leitor do PR).
+ *  Porque os dois: uma aspa num regex literal (`/'/`) emparelha com a de outra string na linha, e o leitor novo sozinho
+ *  perdia um uso que o antigo via (`` x.replace(/'/g, "") + `it's` + nome ``) — o erro caro. Com a uniao o erro fica do
+ *  lado barato; o preco e o inverso, raro: `/'/; // it's nome` conta o `nome`. E linha a linha: numa template de varias
+ *  linhas, um `//` na linha do meio continua a cortar, como antes. */
+const ASPAS = "\x27\x22";
+/** O indice a seguir a aspa que fecha a string que abre em `i`, ou `-1` se nao fecha na linha. */
+function fimDaString(l, i) {
+  for (let j = i + 1; j < l.length; j++) {
+    if (l[j] === "\\") j++;
+    else if (l[j] === l[i]) return j + 1;
+  }
+  return -1;
+}
+function semTemplates(l, aspas = true) {
   const template = (j) => {
     let codigo = "";
     while (j < l.length) {
@@ -103,6 +123,13 @@ function semTemplates(l) {
         j = r.fim;
         continue;
       }
+      // Uma string inteira: o `}` dela nao fecha a interpolacao (`${m["}"] + nome}`).
+      const f = aspas && ASPAS.includes(c) ? fimDaString(l, j) : -1;
+      if (f > 0) {
+        codigo += '""';
+        j = f;
+        continue;
+      }
       if (c === "{") prof++;
       else if (c === "}" && --prof === 0) return { codigo, fim: j + 1 };
       codigo += c;
@@ -113,6 +140,14 @@ function semTemplates(l) {
   let out = "";
   let i = 0;
   while (i < l.length) {
+    // O comentario de fim de linha, so no codigo: um `//` numa string ou numa template nao o abre.
+    if (aspas && l[i] === "/" && l[i + 1] === "/") return out;
+    const f = aspas && ASPAS.includes(l[i]) ? fimDaString(l, i) : -1;
+    if (f > 0) {
+      out += '""';
+      i = f;
+      continue;
+    }
     if (l[i] !== "`") {
       out += l[i++];
       continue;
@@ -131,7 +166,7 @@ function semTemplates(l) {
  *  nome citado num comentario faz um import morto passar por vivo; um nome dentro de uma fixture
  *  (que neste repo sao strings com codigo la dentro) faz o mesmo. Molde: o `semStrings()` do
  *  `check-test-surface.mjs`, que resolveu a mesma classe. */
-function soCodigo(src) {
+function soCodigo(src, aspas = true) {
   // LINHA A LINHA, e a ordem importa: tirar o comentario ANTES de tirar as strings, e nunca
   // aplicar o regex de string ao ficheiro inteiro.
   //
@@ -163,12 +198,12 @@ function soCodigo(src) {
     .split("\n")
     .map((l) => {
       if (/^\s*(?:\/\/|\*|\/\*)/.test(l)) return "";
-      // O comentario de fim de linha sai primeiro: `const x = 1; // ver `nome`` nao e um uso.
-      const semComentario = l.replace(/\/\/[^\n]*$/, "");
       // As INTERPOLACOES de uma template string sao CODIGO: `${GUARD_MODULES}/x.mjs` USA o nome.
       // Apagar a string inteira dava-o por morto — e este detector acusou dois nomes em uso por
       // causa disso. Um deles partiu uma suite quando eu acreditei nele e o removi. Aninhadas: `semTemplates` (#599).
-      return semTemplates(semComentario).replace(/'[^']*'|"[^"]*"/g, '""');
+      // O comentario de fim de linha (`const x = 1; // ver nome` nao e um uso): com `aspas` sai no leitor, so no codigo
+      // (#706); sem elas, por regex antes dele, como no #599. Os dois correm: ver o `semTemplates`.
+      return semTemplates(aspas ? l : l.replace(/\/\/[^\n]*$/, ""), aspas).replace(/'[^']*'|"[^"]*"/g, '""');
     })
     .join("\n");
 }
@@ -239,10 +274,11 @@ for (const abs of ficheiros.sort()) {
   } catch {
     continue; // ilegivel: nao e o trabalho deste verificador reportar isso
   }
-  const codigo = soCodigo(src);
+  // As duas leituras (#706): um nome usado em qualquer delas esta vivo. O erro de cada uma e acusar um morto que nao o e.
+  const leituras = [soCodigo(src), soCodigo(src, false)];
   for (const { nome, linha } of importados(src)) {
     // `> 1` e nao `> 0`: a propria linha de import conta uma vez.
-    const usos = (codigo.match(new RegExp(`\\b${literalEmRegex(nome)}\\b`, "g")) || []).length;
+    const usos = Math.max(...leituras.map((c) => (c.match(new RegExp(`\\b${literalEmRegex(nome)}\\b`, "g")) || []).length));
     if (usos <= 1) morto(`${rel}:${linha} — \`${nome}\` importado e nunca usado`);
   }
 }
