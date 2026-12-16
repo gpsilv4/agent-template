@@ -9,7 +9,7 @@
 
     - **A forma conta, nao so o verbo** (`FORMAS_INSEGURAS`): `switch -C main` faz o que `reset --hard` faz, e `branch -f`/`branch -D`/`fetch . HEAD:master` reescrevem ou apagam um branch protegido. O verbo esta em `SEGUROS` e a flag e que destroi.
     - **Alguns verbos exigem uma forma** (`FORMA_EXIGIDA`): `pull --ff-only` e o push de uma tag (`git push origin vX.Y.Z`, e tambem `--tags`) passam porque o procedimento de release deste repo (`deploy.md`, `CONTRIBUTING.md`) corre em `main`; nega-los punha o guard contra a documentacao, e um falso positivo que bloqueia trabalho documentado custa tanto como um bypass.
-    - **So o verbo falha fechado.** Chegar ao verbo depende da lista `WRAPPERS`, que **e** uma blocklist: `flock l git commit`, `sg grupo -c "git commit"` (#607) e `ssh host git commit` passam (o `su -c` fechou no #600, o `GIT_PAGER` que executa no #253). Esta escrito no cabecalho do hook e nao se finge o contrario.
+    - **So o verbo falha fechado.** Chegar ao verbo depende da lista `WRAPPERS`, que **e** uma blocklist: `ssh host git commit` passa, por exemplo, e os outros contornos abertos estao no cabecalho do hook (o `su -c` fechou no #600, o `flock` e o `sg -c` no #607, o `GIT_PAGER` que executa no #253). Esta escrito no cabecalho do hook e nao se finge o contrario.
 
 ## `simulate-derived` — porque a lista de comandos e derivada
 
@@ -636,7 +636,7 @@ com razao: mexer numa salvaguarda e uma decisao humana, e tem de ficar escrita. 
 **A decisao.** O mesmo trailer (`Test-Surface: <ficheiro> — <porque>`, no ULTIMO commit que mexe no ficheiro, lido pelo
 mesmo `motivoDoTrailer`) passa a aceitar uma config de runner, com o motivo a vista no NOTE. O `TP4` congela a config
 porque e por ela que um agente estreita os testes para "ficar verde" — e quem escreve a mensagem do commit e o agente.
-Por isso a regra escrita (`process-rules.md`, `CONTRIBUTING.md`, o `TP4`): o agente **nunca** poe esse trailer por
+Por isso a regra escrita (`process-rules.md`, `CONTRIBUTING.md`): o agente **nunca** poe esse trailer por
 iniciativa propria — propoe-no, cita a linha exata no pedido de commit, e so a escreve com a aprovacao desse trailer.
 **O limite, dito:** a regra nao e imposta por maquina (o mesmo buraco do #491); encaixa no fluxo que ja existe, em que
 cada commit passa por uma pessoa. Duas guardas do leitor independente: o trailer so vale com a config SEM alteracoes por

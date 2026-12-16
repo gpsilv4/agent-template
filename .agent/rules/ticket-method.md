@@ -19,7 +19,8 @@ decisao do utilizador (Fases 2 e 3).
 
 **Cada passagem abre dizendo onde esta** — `Fase 3 · passagem 2 de 4 (M) · angulo: clone
 fresco` — e ao mudar de fase diz-se qual fecha e qual abre. Sem isto ninguem distingue "a meio
-do orcamento" de "prestes a parar e perguntar" (`-why`).
+do orcamento" de "prestes a parar e perguntar" (porque: `ticket-method-why.md` § "Fase 3 — porque a
+paragem e um ponto de decisao e nao um numero").
 
 > Depois do commit ha um quarto instrumento, que **nao e do agente e nao se numera: usar** o
 > que mudou — o unico que apanha uma **decisao errada**. Porque as Fases 2-3, a Fase 4 e o
@@ -115,13 +116,13 @@ Um loop cujo objetivo e "ficar verde" tem uma **solucao degenerada: enfraquecer 
   `node .agent/scripts/check-test-surface.mjs`, a correr como passo — nao ha hook que a
   impeca.
 
-**Corrigido um defeito, varrer pelo PADRAO e nao pelo ficheiro.** Tres rondas de revisao
-seguidas encontraram a mesma forma: a licao e aprendida, escrita com clareza, e aplicada **num
-sitio** — enquanto o irmao com a mesma forma fica, e volta a custar uma ronda. Um `grep` pelo
-padrao acabado de corrigir custa cinco segundos (`-why`).
+**Corrigido um defeito, varrer pelo PADRAO e nao pelo ficheiro.** Corrigido **num sitio**, o
+irmao com a mesma forma fica e volta a custar uma ronda; um `grep` pelo padrao custa cinco
+segundos.
 
 **Tres correcoes do MESMO defeito sem o fechar: parar antes das 5** e perguntar se e o desenho
-(`debug.md` §4, `-why`).
+(`debug.md` §4; os dois, porque: `ticket-method-why.md` § "Fase 2 — porque se varre pelo
+padrao, e se para a terceira correcao").
 
 Ao chegar as 5, **parar e apresentar** o que falha e o que ja se tentou — e e o mesmo
 ponto de decisao da Fase 3: o agente nao decide sozinho abandonar nem insistir. O

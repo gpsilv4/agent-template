@@ -350,8 +350,9 @@ if (unresolved.length > 0) {
   for (const u of unresolved) console.log(`  - ${u.name} (${u.route}) — procurado em ${u.dir}`);
   console.log("");
   console.log("  O valor impresso e apenas a baseline partilhada, NAO o First Load JS da rota.");
-  console.log("  Causas provaveis: route groups (app/(grupo)/rota) — ver LIMITE CONHECIDO no");
-  console.log("  cabecalho deste ficheiro; ou a rota nao existe; ou o build nao correu.");
+  console.log("  Causas provaveis: a rota nao existe; o build nao correu; um route group num Next");
+  console.log("  anterior ao 16 (LIMITE CONHECIDO, no cabecalho), ou dois candidatos para a rota");
+  console.log("  (ver `ficheiroManifestoRsc`).");
   console.log("  Se a rota nao deve ser medida, remove-la de TARGETS.");
   process.exit(1);
 }

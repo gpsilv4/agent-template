@@ -377,6 +377,8 @@ not to* line, so every agent sees it.
             ├── casos-adotar-origem.mjs   <- The adoption's origin cases: the tag on origin, its format, the resume (#538)
             ├── casos-adotar-env.mjs      <- The adoption refuses a project whose .env.example carries a real secret (#595)
             ├── casos-derivado-docs.mjs   <- The derived simulator's docs/ and docs/legal/ cases (#585, #495)
+            ├── casos-bundle-grupos.mjs   <- The bundle checker's route-group cases (#673)
+            ├── git-isolado.mjs           <- A fixture's git env: no inherited GIT_*, no global/system config (#611, #707)
             └── recongelar-contexto.mjs   <- Re-freezes Guard 21's hashes for a fixture's own
                                              .agent/context/ (derived from the fixture, not the repo)
 
@@ -422,6 +424,8 @@ not to* line, so every agent sees it.
 │   │                                  lexer `comandos`, brace expansion `chavetas`, the
 │   │                                  command position `posicao`, who runs stdin as code
 │   │                                  `recebe`, a tree copied into the root `copia-raiz`,
+│   │                                  what `sg`/`flock`/`script`/`watch` run
+│   │                                  `shell-por-argumento`,
 │   │                                  and their import-free leaf
 │   │                                  `fronteira-dados`), git verbs, the branch guard's git
 │   │                                  invocations (`invocacoes-git`) and the directories
@@ -430,7 +434,9 @@ not to* line, so every agent sees it.
 │   │                                  (`ambito-agente`), the protected-branch list
 │   │                                  (`protegidos`), what a command publishes
 │   │                                  (`textos-publicos`, with a command's head and what
-│   │                                  changes `node` in `cabeca-comando`)
+│   │                                  changes `node` in `cabeca-comando`), and the body an
+│   │                                  opaque wrapper runs, read by the branch guard and the
+│   │                                  public-texts guard (`corpos-opacos`)
 │   └── tests/                      <- Negative tests for the hooks
 │       ├── test-hooks.mjs          <- Real git repos, real payloads
 │       │                              (count: node .claude/hooks/tests/test-hooks.mjs)
@@ -445,6 +451,13 @@ not to* line, so every agent sees it.
 │       ├── tests-protegidos.mjs    <- protegidos.json: fails closed when missing or broken
 │       ├── tests-guard-tamanho.mjs <- The guard's deadline and its size ceilings
 │       ├── tests-guard-cd-corpos.mjs <- A `cd` inside a body a shell runs (`bash -c`, `eval`, heredoc) (#666)
+│       ├── tests-guard-chavetas.mjs <- The branch guard expands braces like the shell (#662)
+│       ├── tests-guard-home.mjs    <- The branch guard resolves `~`, `$HOME` and chained `cd`s (#680)
+│       ├── tests-palavras-shell.mjs <- The branch guard reads the shell WORD: quotes, backslashes, the `<<` line (#704)
+│       ├── tests-wrappers-shell.mjs <- `sg`, `flock` and an unreadable head (`$SHELL`, `$(...)`) in the branch guard (#607)
+│       ├── tests-parametros.mjs    <- Both guards read parameter expansions like the shell (#664)
+│       ├── tests-repeat.mjs        <- zsh `repeat N` in the branch guard and the frontier (#640)
+│       ├── tests-textos-publicos-corpos.mjs <- The body of an opaque wrapper in the public-texts guard (#607)
 │       ├── tests-porcelain.mjs     <- `git status --porcelain -z` parsing
 │       ├── tests-textos-publicos.mjs <- A forbidden name in what gh/git publishes, and what it cannot read
 │       ├── tests-textos-publicos-isencao.mjs <- The commit-msg exemption: one case per condition (#511, #580)
