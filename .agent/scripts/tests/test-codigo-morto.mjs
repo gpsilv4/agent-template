@@ -175,6 +175,70 @@ test(
   { code: 1, inclui: ["`createHmac`"] }
 );
 
+// --- As strings e o comentario de fim de linha (#706) -------------------------
+// O comentario saia por regex no PRIMEIRO `//` da linha, e o leitor do #599 nao conhecia `'...'`/`"..."`. Os quatro
+// davam MORTO no `main` (`bda59cc`).
+test(
+  "(#706) um `//` dentro de uma template (um URL) nao corta o uso no `${...}`",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = `https://api/${nome}`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) um `}` numa string dentro do `${...}` nao fecha a interpolacao",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nconst m = {};\nexport const u = `${m["}"] + nome}`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) um `//` numa string normal nao corta o resto da linha",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = "http://x" + nome;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) uma crase numa string normal nao abre uma template",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = "`" + nome + "`";\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) uma string com aspa escapada salta inteira, e o nome a seguir conta",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = "a\\"//b" + nome;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+// Do leitor do PR: uma aspa num regex literal emparelha com a de uma template, e so o leitor novo perdia o `nome`, que
+// o `main` via (o erro caro; as duas leituras correm); e a aspa escapada com uma string DEPOIS do nome (o regex das
+// strings, que nao sabe de escapes, apagava-o no `main` e na 1.a versao).
+test(
+  "(#706) uma aspa num regex literal e outra numa template nao escondem o uso (as duas leituras)",
+  { ".agent/scripts/x.mjs": "import { nome } from \"./a.mjs\";\nconst x = \"\";\nexport const u = x.replace(/'/g, \"\") + `it's` + nome + `.`;\n" },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) a aspa escapada com uma string depois do nome",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = "a\\"" + nome + "b";\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+test(
+  "(#706) a aspa escapada dentro de um `${...}`, com uma string depois do nome",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nconst f = (x) => x;\nexport const u = `${f("a\\"") + nome + f("b")}`;\n' },
+  { code: 0, exclui: ["MORTO"] }
+);
+// Os controlos: o comentario de fim de linha continua a nao contar, tambem depois de uma string com `//`, e um nome so
+// numa string (no topo ou num `${...}`) continua morto.
+test(
+  "(#706) o nome so num comentario de fim de linha continua morto",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = 1; // nome\n' },
+  { code: 1, inclui: ["`nome`"] }
+);
+test(
+  "(#706) o comentario depois de uma string com `//` continua a nao contar",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nexport const u = "//"; // nome\n' },
+  { code: 1, inclui: ["`nome`"] }
+);
+test(
+  "(#706) o nome so numa string dentro de um `${...}` com uma string antes continua morto",
+  { ".agent/scripts/x.mjs": 'import { nome } from "./a.mjs";\nconst f = (x) => x;\nexport const u = `${f("}") + f("nome")}`;\n' },
+  { code: 1, inclui: ["`nome`"] }
+);
+
 // --- Formas de import que nao podem enganar ---------------------------------
 test(
   "`a as b`: conta o nome pelo qual o ficheiro o usa",
