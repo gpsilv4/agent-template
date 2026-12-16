@@ -124,6 +124,9 @@ const PARES_DO_TEMPLATE = [
   // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /(?<=\.\.\.limpo, )GIT_CONFIG_GLOBAL(?=:)/, neutro: "GIT_IGNORADA" },
+  // O `gitEm` e o `correCorpo` do `repo-descartavel` com o ambiente inteiro de quem corre (#707): o `GIT_DIR` herdado volta.
+  { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=env: )gitIsolado\(\)(?= \}\);)/, neutro: "{ ...process.env, ...ISOLADO }" },
+  { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=const herdado = )gitIsolado\(\)/, neutro: "{ ...process.env, ...ISOLADO }" },
   {
     // O construtor de fixture do Guard 21. Tem UM sitio de recusa — o "o patch nao aplicou" —
     // e ele nao e decorativo: sem ele, uma fixture que nao consegue re-congelar segue em frente

@@ -80,7 +80,10 @@ export const SUITES = [
   // O CI de um job e lido tambem pela 2b de ponta a ponta (#477: o modo completo do pacote, no `tests-medida-2b-modo`).
   // O `test-guards` le-o tambem (#545): o Guard 22 tem de ler os `runs-on:` dos blocos MODO COMPLETO do exemplo REAL.
   { re: /^src\/docs\/exemplos\/ci-sem-maquinaria\.yml$/, verifica: [S("test-ci-exemplo.mjs"), S("test-simulate-upgrade.mjs"), S("test-guards.mjs")] },
-  { re: /^\.agent\/scripts\/tests\/harness\/(?:casos-salto-cache|casos-dependabot-exemplo|casos-modo-completo|git-isolado)\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/harness\/(?:casos-salto-cache|casos-dependabot-exemplo|casos-modo-completo)\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
+  // O `gitIsolado` (#611) e das fixtures git de todas as suites que o importam (#707), e das do `repo-descartavel`, que
+  // o usa: o `test-guards` (nomes proibidos, portao do CI), o `test-test-surface` e o `test-simulate-upgrade`.
+  { re: /^\.agent\/scripts\/tests\/harness\/git-isolado\.mjs$/, verifica: [S("test-ci-exemplo.mjs"), S("test-adotar-template.mjs"), S("test-release-da-tag.mjs"), S("test-textos-publicos.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-simulate-upgrade.mjs")] },
   { re: /^\.agent\/scripts\/tests\/harness\/expressoes-ci\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
   // O `comModoCompleto` (#487: saiu do harness para o simulador o poder importar) serve o exemplo, o caso de ponta a ponta
   // da 2b (#477), o derivado privado do `simulate-derived` (#487) e o Guard 22 (#534, os marcadores desde o #545): os
@@ -247,7 +250,9 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/pares(?:-hooks|-chavetas|-branches|-copia-raiz|-publicos|-simuladores|-guards)?\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-mapa-suites.mjs"), S("test-test-surface.mjs")] },
   // O `varredura-paralela.mjs` tambem e importado pelo `tests-fail-fast.mjs`, do `test-guards` (#271); e o `varredura-tempos.mjs`
   // (#374b) alcanca-o o `tests-varredura-shards.mjs`, do mesmo `test-guards`, ao correr o varredor; o `causa-rebentou` (#674) e dele.
-  { re: /^\.agent\/scripts\/lib\/(?:varredura-(?:paralela|tempos)|causa-rebentou)\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  { re: /^\.agent\/scripts\/lib\/varredura-(?:paralela|tempos)\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  // O `test-modo-upgrade` mede o fecho do modo parcial, que le a causa (#707, como no `hook-com-prazo`).
+  { re: /^\.agent\/scripts\/lib\/causa-rebentou\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-modo-upgrade.mjs")] },
   // Os shards da varredura (#308). A fatia vai na fixture do `test-mutation-sweep` (o varredor
   // importa-a) e e testada no `tests-varredura-shards.mjs`; o portao so no segundo.
   // O `--diff` da varredura, que saiu do `mutation-sweep.mjs` (#317): quem o exercita e a suite dele e o
@@ -320,8 +325,9 @@ export const SUITES = [
   // quantos modulos cada uma regista.
   { re: /^\.agent\/scripts\/lib\/registo\.mjs$/, verifica: [S("test-registo.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
   { re: /^\.agent\/scripts\/lib\/ordem-por-alvo\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
-  // As funcoes puras dos donos medidos (#553): lidas pelo registo e pelo motor, e testadas no `tests-donos-medidos`.
-  { re: /^\.agent\/scripts\/lib\/donos-medidos\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs"] },
+  // As funcoes puras dos donos medidos (#553): lidas pelo registo e pelo motor, e testadas no `tests-donos-medidos`; o
+  // `test-modo-upgrade` mede o fecho do modo parcial, que as le (#707).
+  { re: /^\.agent\/scripts\/lib\/donos-medidos\.mjs$/, verifica: [S("test-registo.mjs"), S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), ".claude/hooks/tests/test-hooks.mjs", S("test-modo-upgrade.mjs")] },
   // Os sitios de um alvo (#553), que sairam do `mutation-sweep.mjs` para o `gravar-donos.mjs` medir os MESMOS.
   { re: /^\.agent\/scripts\/lib\/sitios\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\//, verifica: [S("test-registo.mjs")] },

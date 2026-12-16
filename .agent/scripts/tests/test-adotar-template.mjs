@@ -20,6 +20,7 @@ import { fileURLToPath } from "url";
 import { executar, MANIFESTO, planear } from "../adotar-template.mjs";
 import { registarAdotarOrigem } from "./harness/casos-adotar-origem.mjs";
 import { registarAdotarEnv } from "./harness/casos-adotar-env.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -52,7 +53,7 @@ const recusa = (fn) => {
   }
 };
 
-const ISOLADO = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const ISOLADO = gitIsolado();
 const git = (cwd, ...a) =>
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd, encoding: "utf8", env: ISOLADO, stdio: ["ignore", "pipe", "pipe"] });
 const escreve = (raiz, rel, txt, modo) => {

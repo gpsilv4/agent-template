@@ -19,13 +19,14 @@ import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { correr, leGitHub, LIMITE, LIMITE_DE_REVIEWS } from "../check-textos-publicos.mjs";
 import { VARIAVEL, INTERRUPTOR, RAZOES } from "../lib/nomes-proibidos.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CLI = join(ROOT, ".agent/scripts/check-textos-publicos.mjs");
 const LISTA = "# privados\nprojeto-secreto\n";
 /** O ambiente do git de uma fixture: sem os `GIT_*` de quem corre (um `GIT_DIR` herdado escrevia no repo REAL), nem
  *  a config global e do sistema (`TP3`). */
-const GIT_LIMPO = () => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
+const GIT_LIMPO = () => gitIsolado();
 
 let passed = 0;
 const falhas = [];

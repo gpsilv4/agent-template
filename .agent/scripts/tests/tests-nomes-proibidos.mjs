@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { registarResultado } from "./harness/test-harness.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 import { VARIAVEL, INTERRUPTOR, caminhoDaLista, carregaLista, desligadoNoRepo, padroes, encontra } from "../lib/nomes-proibidos.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -46,7 +47,7 @@ function comDir(fn) {
 const carrega = (raiz, fora, caminho, desligado = () => false) => carregaLista({ env: { [VARIAVEL]: caminho }, home: fora, raiz, desligado });
 
 /** O git das fixtures sem o `GIT_*` de quem corre: com um `GIT_DIR` no ambiente, o `config --local` escrevia la. */
-const GIT_ISOLADO = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const GIT_ISOLADO = gitIsolado();
 
 /** O estado que se esperava, e o que veio. */
 const estadoE = (r, esperado) => (r.estado === esperado ? [] : [`estado "${r.estado}", esperado "${esperado}"`]);
