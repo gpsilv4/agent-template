@@ -17,49 +17,18 @@
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, existsSync } from "fs";
 import { execFileSync } from "child_process";
 import { tmpdir } from "os";
-import { fileURLToPath } from "url";
-import { dirname, resolve, join } from "path";
+import { join } from "path";
+// A raiz, os `lib/` alcancaveis, a suite falsa e o `run()` vivem no `sweep-base.mjs` (#719); quem importa o `run` daqui nao muda.
+import { ROOT, libsAlcancaveis, FAKE_TEST, run } from "./sweep-base.mjs";
+export { run } from "./sweep-base.mjs";
 import { montaOrdem } from "./fixture-ordem.mjs";
 import { RAMO_APANHADO, ramoQueRebenta } from "./fixture-rebenta.mjs";
 // O modo fail-fast lido do MESMO sitio que o motor escreve (#157, `TP8`).
 import { FAIL_FAST } from "./relatorio.mjs";
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const SWEEP = join(ROOT, ".agent/scripts/mutation-sweep.mjs");
 
-/** Os modulos de `lib/` que `entrada` alcanca, seguindo os `import` em profundidade.
- *
- *  DERIVADO do codigo, e nao escrito a mao: uma lista a mao e uma segunda copia das
- *  dependencias do varredor, e envelhece em silencio — extrair um modulo novo rebenta a
- *  fixture com `ERR_MODULE_NOT_FOUND`, que nao diz "falta uma linha aqui" (`TP8`).
- *
- *  ALCANCAVEIS e nao a `lib/` toda: esta fixture e um mundo sintetico minimo com o seu proprio
- *  `pares.mjs`, e copiar a pasta inteira traz modulos com sitios de recusa que esse `pares.mjs`
- *  nao declara — a descoberta em disco recusa-se a correr com `SEM PAR`, e bem. */
-function libsAlcancaveis(entrada, vistos = new Set()) {
-  const ler = (rel) => {
-    let src;
-    try {
-      src = readFileSync(join(ROOT, ".agent/scripts", rel), "utf8");
-    } catch {
-      return; // um modulo que nao se le nao tem dependencias a declarar
-    }
-    // De fora de `lib/` conta `./lib/X.mjs`; de dentro conta tambem o `./X.mjs` vizinho.
-    const daRaiz = /from\s+"\.\/lib\/([\w-]+\.mjs)"/g;
-    const vizinho = /from\s+"\.\/([\w-]+\.mjs)"/g;
-    const nomes = [...src.matchAll(daRaiz)].map((m) => m[1]);
-    if (rel.startsWith("lib/")) nomes.push(...[...src.matchAll(vizinho)].map((m) => m[1]));
-    for (const nome of nomes) {
-      if (vistos.has(nome)) continue;
-      vistos.add(nome);
-      ler(`lib/${nome}`);
-    }
-  };
-  ler(entrada);
-  return [...vistos];
-}
-
 // --- O verificador falso -----------------------------------------------------
-// Dois sitios de aviso. O `fake-test.mjs` abaixo so exercita o PRIMEIRO, logo a varredura
+// Dois sitios de aviso. O `fake-test.mjs` (o `FAKE_TEST`, no `sweep-base.mjs`) so exercita o PRIMEIRO, logo a varredura
 // tem de reportar 1/2 — e e isso que prova que ela deteta um aviso sem teste.
 const FAKE_CHECK = `let avisos = 0;
 const warn = (m) => { console.log("  WARN  " + m); avisos++; };
@@ -67,25 +36,6 @@ const alvo = process.argv[2] ?? "";
 if (alvo.includes("mau")) warn("encontrei 'mau'");
 if (alvo.includes("zzz")) warn("encontrei 'zzz'");
 process.exit(avisos > 0 ? 1 : 0);
-`;
-
-// Suite falsa: exercita SO o primeiro sitio.
-// A suite falsa imprime `  FAIL  `, a MESMA forma das treze suites reais deste repo — medido,
-// nao assumido. Nao e cosmetica: o motor exige essa prova para contar um vermelho como cobertura
-// (senao uma suite que REBENTA passa por uma suite que apanhou a mutacao). Uma fixture que
-// sinalize falha de outra maneira deixa de representar o que substitui, e passa a medir o motor
-// contra um caso que nao existe la fora.
-const FAKE_TEST = `import { execFileSync } from "child_process";
-import { fileURLToPath } from "url";
-import { dirname, resolve, join } from "path";
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-function corre(arg) {
-  try { return { code: 0, out: execFileSync("node", [join(ROOT, ".agent/scripts/fake-check.mjs"), arg], { encoding: "utf8" }) }; }
-  catch (e) { return { code: e.status ?? 1, out: (e.stdout ?? "") + (e.stderr ?? "") }; }
-}
-const r = corre("isto e mau");
-if (r.code === 0 || !r.out.includes("encontrei 'mau'")) { console.log("  FAIL  o verificador nao avisou"); process.exit(1); }
-console.log("ok");
 `;
 
 export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null, prepara = null } = {}) {
@@ -393,20 +343,6 @@ export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<!
   if (ordem) montaOrdem(dir, ordem);
   prepara?.(dir);
   return dir;
-}
-
-export function run(dir, args = [], env = null) {
-  try {
-    // `timeout`: uma varredura de fixture leva segundos. Sem tecto, um timeout por mutante
-    // partido (#154) PENDURAVA a suite em vez de a pôr vermelha — o defeito que o teste existe
-    // para apanhar, a esconder-se atras do proprio teste.
-    const out = execFileSync("node", [join(dir, ".agent/scripts/mutation-sweep.mjs"), ...args], {
-      cwd: dir, encoding: "utf8", stdio: "pipe", timeout: 120_000, ...(env ? { env: { ...process.env, ...env } } : {}),
-    });
-    return { code: 0, out };
-  } catch (err) {
-    return { code: err.status ?? 1, out: (err.stdout ?? "") + (err.stderr ?? "") };
-  }
 }
 
 let passed = 0;

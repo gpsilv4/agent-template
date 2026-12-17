@@ -17,7 +17,8 @@
  * O MOTOR DE MEDICAO vive em `lib/varredura-paralela.mjs` (fila de sitios, uma copia por worker,
  * baselines deduplicadas por suite) e e exercitado por estes testes atraves do varredor — nao
  * tem suite propria, e por isso e aqui que ele esta coberto (e o `lib/varredura-tempos.mjs`, #374b; e o
- * `lib/causa-rebentou.mjs`, #674, nos casos de `harness/casos-rebentou.mjs`).
+ * `lib/causa-rebentou.mjs`, #674, nos casos de `harness/casos-rebentou.mjs`; e o `lib/varredura-corrida.mjs`, #719,
+ * a corrida de uma suite: o timeout, o tecto da saida e o TMPDIR de cada worker).
  *
  * Sem dependencias e sem package.json, como os outros scripts de `.agent/scripts/`.
  *
