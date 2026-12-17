@@ -172,13 +172,12 @@ gh pr merge --squash         # (ou merge pela UI do GitHub)
 # 3. SO NO ULTIMO PR DO SPRINT (ou da release): criar a tag da versao. UMA por sprint, NUNCA uma por
 #    PR — os PRs de um sprint entram sem tag. Num repo privado cada tag e um job cobrado
 #    (o `release.yml`, #347; o custo no `scripts-guide-why.md`).
-#    No commit de merge em main, NAO no branch de feature
-#    (apos squash merge o main local esta desatualizado: sincronizar primeiro)
+#    No main sincronizado (apos o squash o local esta atras), NAO no branch de feature.
 #    SO NO TEMPLATE DE ORIGEM: o `.agent/TEMPLATE_VERSION` tem de dizer `vX.Y.Z` ANTES da tag —
 #    sobe-se no PR da release. E o que um projeto criado com "Use this template" grava como a sua
-#    origem, e o `simulate-upgrade` reprova se ficar atras da ultima tag (M6 do #195).
-#    Tag ANOTADA, com a mensagem num FICHEIRO FORA do repo (ex. no tmpdir; escrito com a
-#    ferramenta de edicao, nao pelo shell; dentro do repo ficava por commitar): 1.a linha = titulo do GitHub Release ("vX.Y.Z — titulo"), linha em branco, o resto =
+#    origem, e o `simulate-upgrade` reprova se ficar atras da ultima tag (M6 do #195). No mesmo
+#    PR, `node .agent/scripts/gravar-donos.mjs` (horas; maquina livre) regenera o `donos-medidos.json`.
+#    Tag ANOTADA, com a mensagem num FICHEIRO FORA do repo (no tmpdir, escrito com a ferramenta de edicao): 1.a linha = titulo do GitHub Release ("vX.Y.Z — titulo"), linha em branco, o resto =
 #    notas. Nunca `-m "..."`: uma crase entre aspas duplas EXECUTA (TP10).
 git checkout main
 git pull --ff-only origin main   # o hook so deixa `pull --ff-only` em `main`

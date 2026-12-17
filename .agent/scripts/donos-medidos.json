@@ -1,15 +1,20 @@
 {
   "gerado": "node .agent/scripts/gravar-donos.mjs — nunca escrito a mao (#553)",
-  "commit": "2debc7c",
-  "data": "2026-12-04",
+  "commit": "09b7921",
+  "data": "2026-12-16",
   "donos": {
     "test-hooks.mjs": {
       ".claude/hooks/guard-protected-branch.mjs": [
         "tests-atribuicoes.mjs",
+        "tests-bypasses.mjs",
+        "tests-fronteira-chavetas.mjs",
+        "tests-guard-cd-corpos.mjs",
         "tests-guard-chavetas.mjs",
+        "tests-guard-home.mjs",
         "tests-guard-tamanho.mjs",
         "tests-opaco-segmento.mjs",
-        "tests-repeat.mjs"
+        "tests-palavras-shell.mjs",
+        "tests-wrappers-shell.mjs"
       ],
       ".claude/hooks/guard-subagent-bash.mjs": [
         "tests-ambito-agente.mjs"
@@ -17,6 +22,7 @@
       ".claude/hooks/guard-textos-publicos.mjs": [
         "tests-atribuicoes.mjs",
         "tests-textos-publicos-cabeca.mjs",
+        "tests-textos-publicos-falha.mjs",
         "tests-textos-publicos.mjs"
       ],
       ".claude/hooks/lib/ambito-agente.mjs": [
@@ -29,24 +35,38 @@
       ],
       ".claude/hooks/lib/caminhos.mjs": [
         "tests-atribuicoes.mjs",
+        "tests-copia-raiz.mjs",
         "tests-fronteira-caminho.mjs",
+        "tests-fronteira-descuidos.mjs",
+        "tests-fronteira-pwd.mjs",
+        "tests-guard-home.mjs",
         "tests-opaco-segmento.mjs"
       ],
       ".claude/hooks/lib/chavetas.mjs": [
         "tests-fronteira-chavetas.mjs",
+        "tests-guard-home.mjs",
         "tests-parametros.mjs"
       ],
       ".claude/hooks/lib/comandos.mjs": [
         "tests-atribuicoes.mjs",
+        "tests-guard-cd-corpos.mjs",
         "tests-posicao.mjs"
       ],
+      ".claude/hooks/lib/copia-raiz.mjs": [
+        "tests-copia-raiz.mjs"
+      ],
       ".claude/hooks/lib/corpos-opacos.mjs": [
-        "tests-guard-chavetas.mjs",
+        "tests-guard-cd-corpos.mjs",
         "tests-textos-publicos-corpos.mjs"
+      ],
+      ".claude/hooks/lib/diretorios.mjs": [
+        "tests-guard-cd-corpos.mjs",
+        "tests-guard-home.mjs",
+        "tests-repeat.mjs"
       ],
       ".claude/hooks/lib/fronteira-dados.mjs": [
         "tests-atribuicoes.mjs",
-        "tests-equals.mjs",
+        "tests-copia-raiz.mjs",
         "tests-fronteira-chavetas.mjs",
         "tests-fronteira-inventario.mjs",
         "tests-fronteira-shell-argumento.mjs",
@@ -59,12 +79,14 @@
       ".claude/hooks/lib/fronteira.mjs": [
         "tests-atribuicoes.mjs",
         "tests-bypasses.mjs",
+        "tests-copia-raiz.mjs",
         "tests-equals.mjs",
         "tests-fronteira-alcance.mjs",
         "tests-fronteira-caminho.mjs",
         "tests-fronteira-chavetas.mjs",
         "tests-fronteira-elevacao.mjs",
         "tests-fronteira-posicao.mjs",
+        "tests-fronteira-pwd.mjs",
         "tests-git-executa.mjs",
         "tests-parametros.mjs"
       ],
@@ -73,8 +95,10 @@
         "tests-bypasses.mjs",
         "tests-equals.mjs",
         "tests-fronteira-elevacao.mjs",
+        "tests-guard-cd-corpos.mjs",
         "tests-guard-chavetas.mjs",
         "tests-opaco-segmento.mjs",
+        "tests-palavras-shell.mjs",
         "tests-repeat.mjs",
         "tests-wrappers-shell.mjs"
       ],
