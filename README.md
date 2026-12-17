@@ -289,9 +289,11 @@ not to* line, so every agent sees it.
     │   ├── pares-chavetas.mjs  <- ...and, at the end of that block, the boundary's brace expansion (#656) and the root written as `$PWD`/`$(pwd)` (#669)
     │   ├── pares-branches.mjs  <- ...and, after those, the branch guard's fail-open fixes (#704)
     │   ├── pares-copia-raiz.mjs <- ...and a tree copied into the repo root (#705)
+    │   ├── pares-invocacoes-git.mjs <- ...and, in the middle of that block, the git verb and the branch guard's wrappers (#639, #607; moved out at 500 lines, #719)
     │   ├── pares-publicos.mjs  <- ...and for the commit-msg and the forbidden names (#375)
     │   ├── pares-simuladores.mjs <- ...and for the two simulators and their libs (#400)
     │   ├── pares-guards.mjs    <- ...and for the doc guards: check-doc-versions and guards/ (#495)
+    │   ├── pares-harnesses.mjs <- ...and for the test harnesses in tests/harness/ (moved out at 497 lines, #719)
     │   ├── nomes-proibidos.mjs <- The forbidden-names list, kept OUTSIDE the repo, and how a name matches (#375)
     │   ├── prefixo-commit.mjs  <- The Conventional Commits prefix the commit-msg checks, types from CONTRIBUTING.md (#394)
     │   ├── regex-literal.mjs   <- A text as a regex literal: the one source, and the two bound copies (#400)
@@ -312,6 +314,7 @@ not to* line, so every agent sees it.
     │   ├── repo-origin.mjs     <- The owner/repo of a GitHub `origin` URL (#455)
     │   ├── concurrency-ci.mjs  <- A workflow's top-level `concurrency:` block, and what it lacks (#427, #455)
     │   ├── varredura-paralela.mjs <- The sweep's measuring engine: one repo copy per worker
+    │   ├── varredura-corrida.mjs  <- ...and the run of ONE suite: process group, timeout, output cap, per-worker TMPDIR (#719)
     │   ├── varredura-tempos.mjs   <- ...and its time summary, by target (moved out at 500 lines, #374b)
     │   ├── causa-rebentou.mjs     <- ...and why a run crashed: the exit code and the PENDUROU/error line (#674)
     │   ├── varredura-fatia.mjs <- The sweep's shard slice: reads `--shard=k/n` / `SWEEP_SHARD`, splits sites
@@ -352,6 +355,7 @@ not to* line, so every agent sees it.
             ├── test-bundle-harness.mjs   <- Fake .next/ trees and the config each test needs
             ├── test-surface-harness.mjs  <- A real git repo as a fixture
             ├── test-sweep-harness.mjs    <- Fake checker + fake suite of known behaviour
+            ├── sweep-base.mjs            <- ...its repo root, the lib/ modules the sweep reaches, the fake suite and run() (#719)
             ├── test-upgrade-harness.mjs  <- Synthetic template + consumer, tagged
             ├── test-derived-harness.mjs  <- The minimal repo the derived-project simulator runs in
             ├── test-backlog-harness.mjs  <- Synthetic backlog fixtures

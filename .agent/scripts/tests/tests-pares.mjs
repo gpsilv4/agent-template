@@ -36,9 +36,11 @@ export function registar() {
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-chavetas.mjs"), join(dir, "lib/pares-chavetas.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-branches.mjs"), join(dir, "lib/pares-branches.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-copia-raiz.mjs"), join(dir, "lib/pares-copia-raiz.mjs"));
+    copyFileSync(join(ROOT, ".agent/scripts/lib/pares-invocacoes-git.mjs"), join(dir, "lib/pares-invocacoes-git.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-publicos.mjs"), join(dir, "lib/pares-publicos.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-simuladores.mjs"), join(dir, "lib/pares-simuladores.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-guards.mjs"), join(dir, "lib/pares-guards.mjs"));
+    copyFileSync(join(ROOT, ".agent/scripts/lib/pares-harnesses.mjs"), join(dir, "lib/pares-harnesses.mjs"));
     // Num processo filho: o registo chama `registar()` sem esperar, e um `await` aqui deixava o
     // resultado por registar — o teste passava sem ter medido nada.
     const alvosCom = (paresDoProjeto) => {
@@ -57,13 +59,16 @@ export function registar() {
     if (base.length === 0) p.push("sem nenhum par do template — a copia do pares.mjs nao foi lida");
     registarResultado("pares: um par declarado em config/guards-do-projeto.mjs entra na varredura", p);
     // Os pares dos hooks vivem em `pares-hooks.mjs` (#243), e os do que chega a um texto publico em
-    // `pares-publicos.mjs` (#375), os dos simuladores em `pares-simuladores.mjs` (#400) e os dos guards em `pares-guards.mjs` (#495): cada bloco entra TODO, junto, pela ordem dele e NO SITIO onde estava
+    // `pares-publicos.mjs` (#375), os dos simuladores em `pares-simuladores.mjs` (#400), os dos guards em `pares-guards.mjs` (#495), e os dos harnesses e do
+    // `invocacoes-git.mjs` em `pares-harnesses.mjs` e `pares-invocacoes-git.mjs` (#719, este dentro do bloco dos hooks): cada bloco entra TODO, junto, pela ordem dele e NO SITIO onde estava
     // (entre os mesmos vizinhos) — a varredura corre pela ordem da tabela.
     for (const [modulo, nome, antesEsperado, depoisEsperado] of [
       ["pares-hooks.mjs", "PARES_DOS_HOOKS", ".agent/scripts/lib/baseline-superficie.mjs", ".agent/scripts/check-bundle-sizes.mjs"],
       ["pares-publicos.mjs", "PARES_DOS_TEXTOS_PUBLICOS", ".agent/scripts/guards/sdks-analytics.mjs", ".agent/scripts/check-test-surface.mjs"],
       ["pares-simuladores.mjs", "PARES_DOS_SIMULADORES", ".agent/scripts/tests/harness/test-surface-harness.mjs", ".agent/scripts/guards/sizes.mjs"],
       ["pares-guards.mjs", "PARES_DOS_GUARDS", ".agent/scripts/lib/registo.mjs", ".agent/scripts/lib/prefixo-commit.mjs"],
+      ["pares-harnesses.mjs", "PARES_DOS_HARNESSES", ".agent/scripts/lib/varredura-paralela.mjs", ".agent/scripts/simulate-derived.mjs"],
+      ["pares-invocacoes-git.mjs", "PARES_DAS_INVOCACOES_GIT", ".claude/hooks/lib/comandos.mjs", ".claude/hooks/lib/fronteira-dados.mjs"],
     ]) {
       const doBloco = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
         `const { ${nome} } = await import(${JSON.stringify(pathToFileURL(join(dir, "lib", modulo)).href)}); console.log(JSON.stringify(${nome}.map((x) => x.alvo)));`],

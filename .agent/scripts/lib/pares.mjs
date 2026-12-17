@@ -18,6 +18,7 @@ import { PARES_DOS_HOOKS } from "./pares-hooks.mjs";
 import { PARES_DOS_TEXTOS_PUBLICOS } from "./pares-publicos.mjs";
 import { PARES_DOS_SIMULADORES } from "./pares-simuladores.mjs";
 import { PARES_DOS_GUARDS } from "./pares-guards.mjs";
+import { PARES_DOS_HARNESSES } from "./pares-harnesses.mjs";
 
 // A config e OBRIGATORIA aqui (#243): sem ela a varredura media menos e reportava 100% (o
 // `check-doc-versions` tolera-a, e la um guard por ligar da WARN). Decide-se pela EXISTENCIA: um
@@ -68,88 +69,8 @@ const PARES_DO_TEMPLATE = [
     [/if \(antes\.length !== depois\.length\) return 1;/, ";"]]
     .map(([sinal, neutro]) => ({ alvo: ".agent/scripts/lib/suites-em-paralelo.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal, neutro })),
   { alvo: ".agent/scripts/lib/varredura-paralela.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /Math\.min\(teto - 1, livres\(\)\)/, neutro: "teto - 1" },
-  // #650: o hook com PRAZO nos testes (`harness/hook-com-prazo.mjs`), cada regra com o seu vermelho no
-  // `tests-hook-com-prazo.mjs`: o prazo (sem ele, o hook "parado" volta aos 3 s e nao "pendurou"), a deteccao, e a saida
-  // com 3 (sem ela, a suite segue e escreve um FAIL). `"SIGKILL"` sao 9 caracteres e `"ETIMEDOUT"` 11, em branco.
-  // E a LIGACAO (os dois leitores): o `chamaOuSai` sai com um pendurado, e o `decisaoDoGuard` passa por ele — sem um ou sem
-  // o outro, o `decisaoDoGuard` real volta a LANCAR (um FAIL dentro de um `test()`); o exit != 0 lanca; e o eco sem U+2028.
-  ...[[/timeout: prazoMs, killSignal: .{9}/, ""], [/r\.error\?\.code === .{11}/, "false"], [/process\.exit\(CODIGO_PENDUROU\);/, ";"],
-    [/if \(r\.pendurou\) saiPorquePendurou\(hook, input, prazoMs\);/, ";"],
-    [/chamaOuSai\(hook, JSON\.stringify\(payload\), \{ prazoMs \}\)/, "chamaComPrazo(hook, JSON.stringify(payload), { prazoMs })"],
-    [/if \(r\.status !== 0\) throw new Error\(.+\);$/, ";"], [/\.replace\(\/\[\\r\\n\\u2028\\u2029\]\/g, .{3}\)/, ""]]
-    .map(([sinal, neutro]) => ({ alvo: ".agent/scripts/tests/harness/hook-com-prazo.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal, neutro })),
-  {
-    // Os HARNESSES nao estavam em `PARES` nem na descoberta — zero cobertura de mutacao nos
-    // ficheiros que decidem o veredicto de ~260 testes. Medido: reverter a assercao ao nivel
-    // da linha WARN, apagar as invariantes WARN<->exit, ou apagar o `if (code !== expect.code)`
-    // deixavam tudo verde.
-    alvo: ".agent/scripts/tests/harness/test-harness.mjs",
-    suite: ".agent/scripts/tests/test-guards.mjs",
-    sinal: /(?<![\w.$])problems\.push\(/,
-    neutro: "(() => {})(",
-  },
-  {
-    // O harness dos testes do varredor. Extraido pela catraca do Guard 17, e TEM sitios de
-    // recusa (e ele que compara output e exit code), logo nao cabe na isencao dos harnesses
-    // que so montam fixtures. Desligar um deles faz a suite do medidor aceitar tudo — e o
-    // medidor e a unica coisa que afirma que as outras suites afirmam alguma coisa.
-    alvo: ".agent/scripts/tests/harness/test-sweep-harness.mjs",
-    suite: ".agent/scripts/tests/test-mutation-sweep.mjs",
-    sinal: /(?<![\w.$])problems\.push\(/,
-    neutro: "(() => {})(",
-  },
-  {
-    // O harness do simulador de `/upgrade`, extraido quando a suite passou as 500 linhas e a
-    // catraca do Guard 17 exigiu a divisao. Entrou na descoberta no momento em que ganhou o
-    // prefixo `test-` da convencao — e a descoberta reclamou logo, com razao: um harness DECIDE
-    // o veredicto de toda a suite que o usa.
-    //
-    // O `sinal` e o `throw`, e nao um `warn(`/`problemas.push(`: este harness nao reporta, ele
-    // PARA. A unica recusa que tem e a do `fatal` injectado no motor — desliga-la faz um `cenario`
-    // que devia reprovar seguir em frente e a suite passar a medir outra coisa.
-    alvo: ".agent/scripts/tests/harness/test-upgrade-harness.mjs",
-    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
-    sinal: /(?<![\w.$])throw new Error\(/,
-    neutro: "(() => {})(",
-  },
-  {
-    // A fixture da ordem por alvo (#156/#553). UM sitio de recusa, o "o ENTRY_MEDIDA nao aplicou" (`confereMedida`):
-    // sem ele, um `replace` que deixasse de aplicar punha os testes do dono medido a medir o runner da convencao.
-    alvo: ".agent/scripts/tests/harness/fixture-ordem.mjs",
-    suite: ".agent/scripts/tests/test-mutation-sweep.mjs",
-    sinal: /(?<![\w.$])throw new Error\(/,
-    neutro: "(() => {})(",
-  },
-  // O ambiente isolado do `git` das fixtures (#611): sem o filtro, um `GIT_DIR` herdado aponta a fixture para outro
-  // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
-  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },
-  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /(?<=\.\.\.limpo, )GIT_CONFIG_GLOBAL(?=:)/, neutro: "GIT_IGNORADA" },
-  // O `gitEm` e o `correCorpo` do `repo-descartavel` com o ambiente inteiro de quem corre (#707): o `GIT_DIR` herdado volta.
-  { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=env: )gitIsolado\(\)(?= \}\);)/, neutro: "{ ...process.env, ...ISOLADO }" },
-  { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=const herdado = )gitIsolado\(\)/, neutro: "{ ...process.env, ...ISOLADO }" },
-  {
-    // O construtor de fixture do Guard 21. Tem UM sitio de recusa — o "o patch nao aplicou" —
-    // e ele nao e decorativo: sem ele, uma fixture que nao consegue re-congelar segue em frente
-    // e o teste passa a medir um aviso do Guard 21 em vez do que afirma. Mesma forma de recusa
-    // (`throw`) e mesma razao que o harness do simulador de `/upgrade`.
-    alvo: ".agent/scripts/tests/harness/recongelar-contexto.mjs",
-    suite: ".agent/scripts/tests/test-guards.mjs",
-    sinal: /(?<![\w.$])throw new Error\(/,
-    neutro: "(() => {})(",
-  },
-  {
-    alvo: ".agent/scripts/tests/harness/test-surface-harness.mjs",
-    suite: ".agent/scripts/tests/test-test-surface.mjs",
-    sinal: /(?<![\w.$])problemas\.push\(/,
-    neutro: "(() => {})(",
-  },
-  {
-    // O `throw` da fixture que se declara invalida (#379): desligado, um objeto empacotado passava por apagado.
-    alvo: ".agent/scripts/tests/harness/test-surface-harness.mjs",
-    suite: ".agent/scripts/tests/test-test-surface.mjs",
-    sinal: /(?<![\w.$])throw new Error\(/,
-    neutro: "(() => {})(",
-  },
+  // Os pares dos harnesses vivem em `pares-harnesses.mjs` (#719), no mesmo sitio da ordem.
+  ...PARES_DOS_HARNESSES,
   // Os pares dos simuladores vivem em `pares-simuladores.mjs` (#400), no mesmo sitio da ordem.
   ...PARES_DOS_SIMULADORES,
   {
