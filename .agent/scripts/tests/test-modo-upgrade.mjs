@@ -203,6 +203,7 @@ function problemasDo4(opts = {}) {
 }
 caso("§4: o `grava-marca` reescreve a marca antiga pela ordem canonica, mantem `modo:`/`fronteira:`, e o §1 le o SHA novo", () => problemasDo4());
 caso("§4: corrido duas vezes da o mesmo (le a marca que escreveu)", () => problemasDo4({ vezes: 2 }));
+caso("§4: sem o essencial `upgrade` avisa e grava na mesma (#529; controlo: com os cinco, calado)", () => [corre4({ ws: WORKFLOWS_MINIMO.slice(0, -1) }), corre4()].flatMap((x, i) => espera(x.r?.status === 0 && /AVISO grava-marca: faltam essenciais: `upgrade` —/.test(x.r.stdout) === (i === 0) && /^processo: /m.test(x.marca), `${i ? "controlo, com os cinco" : "sem o upgrade"}: ${x.erro ?? x.r.stdout}`)));
 caso("§4: um `origin` em ssh grava-se `https://…/<repo>.git`", () => problemasDo4({ origin: "git@github.com:dono/tpl" }));
 caso("§4: o token de um clone privado (`https://x:token@…`) nao vai para a marca", () => problemasDo4({ origin: "https://x-access-token:segredo@github.com/dono/tpl.git" }));
 /** `fn` numa pasta temporaria, apagada no fim. */

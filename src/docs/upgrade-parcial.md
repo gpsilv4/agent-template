@@ -89,7 +89,8 @@ esses ficheiros leem: a suite `test-modo-upgrade.mjs` calcula-o no template e re
 
 **Nao vem:** as outras suites `test-*` e os seus `tests-*.mjs`, os `guards/`, o `check-doc-versions`, o
 `check-test-surface`, o `mutation-sweep`, os `simulate-*`, e os jobs `guard-tests`, `sweep` e `simulate-*`. As rules, os
-workflows e os pontos de entrada que o projeto ja tem seguem a tabela do §2 do `upgrade.md`, como num upgrade completo.
+workflows e os pontos de entrada que o projeto ja tem seguem a tabela do §2 do `upgrade.md`, como num upgrade completo: os
+workflows novos do template sao copiados, e os de `WORKFLOWS_MINIMO` voltam sempre, com os wrappers e as linhas das tabelas.
 
 ## 3. A ordem da fronteira
 

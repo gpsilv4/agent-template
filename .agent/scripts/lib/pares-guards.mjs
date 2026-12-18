@@ -56,7 +56,8 @@ export const PARES_DOS_GUARDS = [
   },
   {
     // Guard 25 (a marca, #722): `falha(` reprova e `avisa(` e o que o §4 do `/upgrade` corrige (NOTE); o `warn(` e o
-    // `note(` diretos sao os de fora dos dois (o derivado sem marca, o `TEMPLATE_VERSION` que ficou).
+    // `note(` diretos sao os de fora dos dois (o derivado sem marca, o `TEMPLATE_VERSION` que ficou, e um workflow essencial
+    // em falta, #529).
     alvo: ".agent/scripts/guards/marca.mjs",
     suite: ".agent/scripts/tests/test-guards.mjs",
     sinal: /(?<![\w.$])(warn|note|falha|avisa)\(/,

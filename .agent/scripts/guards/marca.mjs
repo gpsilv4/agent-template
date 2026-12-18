@@ -12,9 +12,13 @@
  * do #722 e o do projeto, e o §1 resolve-o pelo `versao:`. Quem faz cumprir o formato num projeto PARCIAL, onde este
  * guard nao corre, e o proprio §4 (B2).
  *
+ * E um aviso FORA da marca (#529): um workflow ESSENCIAL (`WORKFLOWS_MINIMO`) em falta e `warn()`. Nao e um defeito da
+ * marca, logo corre em TODO o derivado — tambem no sem marca, e no que ainda tem o `BOOTSTRAP.md` (o C) — e tem
+ * prefixo proprio; o proximo `/upgrade` repoe-no (`voltaSempre`). Sem a pasta dos workflows, faltam todos.
+ *
  * Os avisos vivem aqui, logo este ficheiro esta em `PARES` (`lib/pares-guards.mjs`).
  */
-import { CHAVES, PROCESSOS, MODOS, linhasDaMarca, urlCanonico, processoDe } from "../lib/marca.mjs";
+import { CHAVES, PROCESSOS, MODOS, essenciaisEmFalta, linhasDaMarca, urlCanonico, processoDe } from "../lib/marca.mjs";
 import { TAG_DE_RELEASE as SEMVER } from "../lib/origem-upgrade.mjs";
 
 const MARCA = ".agent/.template-version";
@@ -31,17 +35,28 @@ const anterior = (a, b) => {
 
 /** @returns {number} guards executados */
 export function guardMarca({ read, warn, note, ok, skip, ehDerivado, listDir }) {
+  /** O aviso dos essenciais, e os workflows que leu (`null` sem a pasta). */
+  const essenciais = () => {
+    const workflows = listDir(".agent/workflows", ".md");
+    const emFalta = essenciaisEmFalta(workflows ?? []);
+    if (emFalta.length) {
+      warn(`Guard 25: workflow essencial em falta — ${emFalta.map((w) => `\`${w}\``).join(", ")}: os de \`WORKFLOWS_MINIMO\` (\`lib/marca.mjs\`) nao se podam, e o proximo \`/upgrade\` repoe-nos`);
+    }
+    return workflows;
+  };
   if (!ehDerivado()) {
     const claude = read("CLAUDE.md");
     // Um derivado que nunca escreveu a marca e nunca apagou o bootstrap parece o template: o `CLAUDE.md` sem
     // placeholders denuncia-o (o derivado C, medido a 17 dez).
     if (claude !== null && !PLACEHOLDER.test(claude)) {
+      essenciais();
       note(`Guard 25: o \`BOOTSTRAP.md\` existe e nao ha \`${MARCA}\`, mas o \`CLAUDE.md\` ja nao tem placeholders — parece um derivado sem marca: o proximo \`/upgrade\` e o Modo B, e o §4 escreve-a`);
       return 1;
     }
     skip(`Guard 25 (a marca) — template por estrear (sem \`${MARCA}\`, e com o \`BOOTSTRAP.md\`)`);
     return 0;
   }
+  const workflows = essenciais();
   if (read(".agent/TEMPLATE_VERSION") !== null) {
     note("Guard 25: `.agent/TEMPLATE_VERSION` num derivado — e so do template; a versao de origem vive no `versao:` da marca, e o §4 do `/upgrade` apaga-o");
   }
@@ -83,7 +98,6 @@ export function guardMarca({ read, warn, note, ok, skip, ehDerivado, listDir }) 
   if (v.data === undefined) avisa("sem `data:`");
   else if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data)) avisa(`\`data: ${v.data}\` nao e \`AAAA-MM-DD\``);
 
-  const workflows = listDir(".agent/workflows", ".md");
   if (v.processo === undefined) avisa("sem `processo:`");
   else if (!PROCESSOS.includes(v.processo)) avisa(`\`processo: ${v.processo}\` nao e ${PROCESSOS.map((p) => `\`${p}\``).join(", ")}`);
   else if (workflows !== null && processoDe(workflows) !== v.processo) {
