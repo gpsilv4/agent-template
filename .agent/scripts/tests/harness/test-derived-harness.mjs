@@ -68,7 +68,7 @@ export function fixture({ stubFalha = null, sobraPlaceholder = false, bootstrapQ
       // A Fase 0-R e a instrucao que la leva (#288): `semFase0R` tira uma ou a outra.
       (semFase0R === "instrucao" ? "" : "Com codigo existente, comecar pela **Fase 0-R**.\n\n") +
       (semFase0R === "secao" ? "" : `## Fase 0-R — Projeto existente\n\nLer e propor.${semFase0R === "regras" ? "" : " **So leitura.**"}\n\n`) +
-      "## Fase 1\n\n- **Modo minimo**: manter so os essenciais e **remover os restantes** (`podado` — sem uso) na Fase 2.\n\n" +
+      "## Fase 1\n\n- **Processo minimo**: manter so os essenciais e **remover os restantes** (`podado` — sem uso) na Fase 2.\n\n" +
       "### 2.2 Ficheiros a GERAR do zero\n\n| Ficheiro |\n|---|\n" +
       "| `.agent/rules/business-logic.md` |\n\n### 2.3 Outra coisa\n\nTexto.\n" +
       // O `docs/` do produto (#585): `semDocsReadme` tira a instrucao, o modelo, ou uma pasta do modelo.

@@ -105,4 +105,4 @@ representante na UE (art. 27).
 
 Os logs, a retencao, o apagamento de todas as copias, o consentimento do dispositivo, e os campos `[...]` por
 preencher de um modelo copiado. O Guard 24 ve so um SDK no `package.json`. O `/review` §7 corre a partir de `M`, e
-no modo minimo nao ha `/audit`: um ticket `S` com o primeiro dado pessoal e sem SDK nao passa por nenhuma rede.
+no processo minimo nao ha `/audit`: um ticket `S` com o primeiro dado pessoal e sem SDK nao passa por nenhuma rede.

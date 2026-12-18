@@ -135,5 +135,5 @@ proibidos (`core-rules.md`, Seguranca). A resposta estende o bullet `**Nunca**:`
 
 ## 14. So por leitura
 
-Nenhum guard ve o custo, a lista de campos sem teste, o "desligado" nem a exatidao. No modo minimo restam o `/plan` e
+Nenhum guard ve o custo, a lista de campos sem teste, o "desligado" nem a exatidao. No processo minimo restam o `/plan` e
 a cadeia `/review` §7 -> `privacy.md` -> esta rule.
