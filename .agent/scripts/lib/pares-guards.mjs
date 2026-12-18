@@ -55,6 +55,14 @@ export const PARES_DOS_GUARDS = [
     neutro: "(() => {})(",
   },
   {
+    // Guard 25 (a marca, #722): `falha(` reprova e `avisa(` e o que o §4 do `/upgrade` corrige (NOTE); o `warn(` e o
+    // `note(` diretos sao os de fora dos dois (o derivado sem marca, o `TEMPLATE_VERSION` que ficou).
+    alvo: ".agent/scripts/guards/marca.mjs",
+    suite: ".agent/scripts/tests/test-guards.mjs",
+    sinal: /(?<![\w.$])(warn|note|falha|avisa)\(/,
+    neutro: "(() => {})(",
+  },
+  {
     // Guard 21 (o `.agent/context/` do template por estrear). E o unico guard cuja falha nao
     // produz nada de errado NESTE repo — produz um projeto derivado que nasce com o trabalho
     // de outra pessoa dentro. Ninguem repara ate criar um projeto, logo a varredura e a unica

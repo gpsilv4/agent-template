@@ -34,7 +34,7 @@ import { rulesGeradasDe } from "./derivado.mjs";
  * @param {string} o.dir       a copia (ja criada por quem a vai limpar)
  * @param {string} o.root      o repo do template
  * @param {string} o.tag       a versao de onde o consumidor sai
- * @param {string} o.sha       o sha curto dessa tag, para a marca `.template-version`
+ * @param {string} o.sha       o SHA (40 hex) dessa tag, para a marca `.template-version`
  * @param {string} o.substituto  o nome que substitui os placeholders
  * @param {string} o.marcaProjeto  o texto que marca a constante customizada
  * @param {(m: string) => void} o.ok
@@ -93,8 +93,10 @@ export function montaProjetoDeOntem({ dir, root, tag, sha, substituto, marcaProj
     writeFileSync(p, `# ${rel.split("/").pop().replace(".md", "")} (ProjetoDeOntem)\n\nGerado no bootstrap.\n`);
   }
 
-  // A marca. E o que poe o projeto no **Modo A** do `/upgrade` — o unico que isto simula.
-  writeFileSync(join(dir, ".agent/.template-version"), `sha: ${sha}\nversao: ${tag}\n`);
+  // A marca. E o que poe o projeto no **Modo A** do `/upgrade` — o unico que isto simula. Como o bootstrap de antes do
+  // #722 a escrevia (`commit` primeiro, `template` antes de `versao`, sem `processo:`): o Guard 25 so da NOTEs a esta
+  // forma, que o §4 corrige, e um derivado real que a tem nao passa a reprovar.
+  writeFileSync(join(dir, ".agent/.template-version"), `commit: ${sha}\ntemplate: https://github.com/ontem/template.git\nversao: ${tag}\ndata: 2026-01-01\n`);
   // E o `BOOTSTRAP.md` sai: a propria documentacao manda apaga-lo depois do bootstrap, e mante-lo
   // deixava o projeto a parecer um template por estrear para quem olha para esse sinal.
   rmSync(join(dir, ".agent/BOOTSTRAP.md"), { force: true });

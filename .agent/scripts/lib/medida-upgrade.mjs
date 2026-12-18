@@ -229,17 +229,17 @@ export function novasLinhas(antes, depois) {
  * A versao do template de onde ESTE projeto saiu, lida de `.agent/.template-version`.
  *
  * O campo util e o `commit:` — um SHA, que o `git` do template resolve exactamente como
- * resolve uma tag. O `versao:` so existe quando foi o bootstrap a escrever a marca; o §4 do
- * `/upgrade` reescreve `commit/template/data` e larga-o (mantem o resto, como o `modo:`, #429): ao
- * lado de um commit novo, um `versao:` velho era a baseline errada. Por isso o `commit` e o
- * primario e o `versao` a alternativa, e nao ao contrario.
+ * resolve uma tag. Desde o #722 o `grava-marca.mjs` escreve os dois a par (o commit da tag e a
+ * tag); numa marca de antes, o `versao:` pode estar velho (o §4 de entao larga-o, #429) ou
+ * faltar: ao lado de um commit novo, um `versao:` velho era a baseline errada. Por isso o `commit`
+ * e o primario e o `versao` a alternativa, e nao ao contrario.
  *
  * `desconhecido` nao e uma versao: e o que o BOOTSTRAP.md manda escrever quando nao conseguiu
  * apurar o SHA, e e exactamente o caso do **Modo B** do `/upgrade` — julgamento, nao mecanica.
  * Devolver isso como se fosse uma baseline media contra um ponto que nao existe.
  *
- * Devolve OS DOIS, por ordem, e nao so o primeiro: com "Use this template" o `commit:` e um SHA
- * do PROJETO, que o template nao tem — e o `versao:` e que o resolve (M6 do #195). Quem chama
+ * Devolve OS DOIS, por ordem, e nao so o primeiro: numa marca de "Use this template" de antes do
+ * #722 o `commit:` e um SHA do PROJETO, que o template nao tem — e o `versao:` o resolve (M6 do #195). Quem chama
  * escolhe o primeiro que existe no template, como o bash da seccao 1 do `/upgrade`.
  *
  * @returns {string[]} as referencias candidatas — vazio quando nao ha marca utilizavel

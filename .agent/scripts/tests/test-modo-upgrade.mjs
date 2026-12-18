@@ -4,9 +4,10 @@
  *
  * Prova quatro coisas, cada uma com o seu controlo (o mesmo texto mutado de UMA forma tem de dar vermelho):
  *   1. a regra do modo (`lib/modo-upgrade.mjs`): as seis linhas da tabela, e um `modo:` que nao e nenhum dos dois;
- *   2. o §4 do `upgrade.md` CORRIDO (o bloco `bash` tirado do ficheiro como texto): grava o `commit:` PRIMEIRO, mantem
- *      o `modo:` e o resto (larga o `versao:` velho), e a extracao do §1 (tambem tirada do ficheiro) le o SHA NOVO — numa fixture
- *      feita para o desmentir (o template sem `origin` num caminho com uma palavra hex, e uma linha mantida com outra);
+ *   2. o §4 do `upgrade.md` CORRIDO (o bloco `bash` tirado do ficheiro como texto), que chama o `grava-marca.mjs` (#722):
+ *      a marca sai pela ordem canonica, com o `modo:` e a `fronteira:` mantidos, e a extracao do §1 (tambem tirada do
+ *      ficheiro) le o SHA NOVO; recusa uma marca com o que o formato nao tem; o `--bootstrap` e o `--processo`, com um
+ *      `gh` falso e o template local por `insteadOf` (sem rede). Os controlos mutam o escritor, um sitio de cada vez;
  *   3. a ORDEM do `src/docs/upgrade-parcial.md`: a pergunta, o que vem, a fronteira, o CI, medir, as notas;
  *   4. o FECHO: a lista "o que vem" cobre tudo o que os hooks, o `commit-msg`, o `check-backlog` e o `minutos-ci`
  *      leem (`harness/fecho-parcial.mjs`), e o tokenizer nao toma um comentario ou uma regex por um caminho.
@@ -17,10 +18,11 @@
  *   node .agent/scripts/tests/test-modo-upgrade.mjs
  */
 import { spawnSync } from "child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { modoDaMarca, modoDoProjeto, mensagemDoModo } from "../lib/modo-upgrade.mjs";
+import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO } from "../lib/marca.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 import { ISENCOES, listaDoDoc, literaisDe, problemasDoFecho } from "./harness/fecho-parcial.mjs";
@@ -81,7 +83,7 @@ caso("regra: uma linha `modo:` que nao se le diz a linha, e manda corrigir SO a 
   const r = modoDoProjeto({ marca: "commit: abc1234\nmodo: parcial (porque)\n", temGuardTests: false });
   const msg = mensagemDoModo(r);
   return [
-    ...espera(r.porque.includes("`modo: parcial (porque)`") && r.porque.includes("um comentario vai noutra"), `porque: ${r.porque}`),
+    ...espera(r.porque.includes("`modo: parcial (porque)`") && r.porque.includes("o porque vai para o `decisions.md`"), `porque: ${r.porque}`),
     ...espera(msg.includes("Corrigir SO a marca") && !msg.includes("ou o ci.yml"), `mensagem: ${msg}`),
   ];
 });
@@ -100,10 +102,13 @@ caso("regra: a mensagem do parcial nomeia o doc e as duas verificacoes a mao; a 
   ];
 });
 
-// --- 2. O §4 corrido ---
+// --- 2. O §4 corrido: o `grava-marca.mjs` (#722) ---
 
 const UPGRADE = ler(".agent/workflows/upgrade.md") ?? "";
 const TPL_LINHA = "TPL=<caminho-para-um-CLONE-LOCAL-do-template>";
+const GRAVA = ler(".agent/scripts/grava-marca.mjs") ?? "";
+const LIB_MARCA = ler(".agent/scripts/lib/marca.mjs") ?? "";
+const LIB_ORIGEM = ler(".agent/scripts/lib/origem-upgrade.mjs") ?? "";
 
 /** O bloco `bash` da seccao `## 4.` do `upgrade.md`, ou `null`. */
 function blocoDo4(texto) {
@@ -114,121 +119,261 @@ function blocoDo4(texto) {
   return /```bash\n([\s\S]*?)```/.exec(seccao)?.[1] ?? null;
 }
 /** A extracao do SHA do §1 (Modo A), tirada do ficheiro. */
-const extracaoDo1 = (texto) => texto.split("\n").find((l) => /^SHA=\$\(grep -oE .*\.agent\/\.template-version/.test(l)) ?? null;
+const extracaoDo1 = (texto) => texto.split("\n").find((l) => /^SHA=\$\(.*\.agent\/\.template-version/.test(l)) ?? null;
 /** A leitura do `versao:` do §1 (a alternativa ao SHA), tirada do ficheiro. */
 const versaoDo1 = (texto) => texto.split("\n").find((l) => /^V=\$\(.*\.agent\/\.template-version/.test(l)) ?? null;
+/** Corre uma linha do §1 numa pasta, e devolve a variavel `nome`. */
+const le1 = (linha, nome, cwd) => spawnSync("bash", ["-c", `${linha}\nprintf '%s' "$${nome}"`], { cwd, encoding: "utf8" }).stdout;
 
 function git(cwd, ...args) {
-  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, encoding: "utf8" });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout.trim();
 }
-const MARCA_ANTIGA = "template: /um/caminho/antigo\ncommit: 1111111\ndata: 2026-01-01\nversao: v0.62.0\nmodo: parcial\nnota: abc1234\n";
+const escreve = (raiz, ficheiros) => {
+  for (const [f, c] of Object.entries(ficheiros)) {
+    mkdirSync(join(raiz, f, ".."), { recursive: true });
+    writeFileSync(join(raiz, f), c);
+  }
+};
+/** O escritor (o `grava`, mutado ou nao) e a lib, e os workflows `ws`. */
+const comEscritor = (grava, ws) => ({
+  ".agent/scripts/grava-marca.mjs": grava,
+  ".agent/scripts/lib/marca.mjs": LIB_MARCA,
+  ".agent/scripts/lib/origem-upgrade.mjs": LIB_ORIGEM,
+  ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, `# ${w}\n`])),
+});
+// A marca de um derivado de antes do #722: a ordem antiga, e um caminho com uma palavra hex ANTES do `commit:`.
+const MARCA_ANTIGA = "template: /um/caminho/abc1234def\ncommit: 1111111111111111111111111111111111111111\ndata: 2026-01-01\nversao: v0.62.0\nmodo: parcial\nfronteira: v0.61.0\n";
 
-/** O template SEM `origin`, num caminho com uma palavra hex E uma versao: o `template:` da marca e esse caminho.
- *  Como fica um `git clone --branch <tag>` (#490): numa tag, com o HEAD destacado. `estado`: `"depois"` poe o HEAD
- *  num commit a seguir a tag; `"sujo"` deixa um ficheiro por commitar. */
-function montaTpl(raiz, estado = "tag") {
+/** O template num caminho com uma palavra hex e uma versao, numa tag ANOTADA (o SHA da tag nao e o do commit). Como
+ *  fica um `git clone --branch <tag>` (#490): o HEAD destacado. `estado`: `"depois"` poe o HEAD num commit a seguir a
+ *  tag; `"sujo"` deixa um ficheiro por commitar. */
+function montaTpl(raiz, estado = "tag", { grava = GRAVA, origin = null } = {}) {
   const tpl = join(raiz, "tpl-abc1234def-v9.9.9");
-  mkdirSync(tpl);
-  writeFileSync(join(tpl, "a.md"), "a\n");
+  escreve(tpl, { "a.md": "a\n", ...comEscritor(grava, WORKFLOWS_DO_TEMPLATE) });
   git(tpl, "init", "-q", "-b", "main");
   git(tpl, "config", "core.excludesFile", "/dev/null");
+  if (origin) git(tpl, "remote", "add", "origin", origin);
   git(tpl, "add", "-A");
   git(tpl, "commit", "-q", "-m", "tpl");
-  git(tpl, "tag", "v9.9.9");
+  git(tpl, "tag", "-a", "v9.9.9", "-m", "v9.9.9");
   git(tpl, "switch", "-q", "--detach", "v9.9.9");
   if (estado === "depois") git(tpl, "commit", "-q", "--allow-empty", "-m", "depois");
   if (estado === "sujo") writeFileSync(join(tpl, "por-commitar.md"), "x\n");
   return tpl;
 }
 
-/** Corre o `bloco` do §4 num projeto de fixture e devolve `{ marca, sha, lido }`, ou `{ erro }`. */
-function corre4(bloco, texto = UPGRADE, estado = "tag") {
-  const raiz = mkdtempSync(join(tmpdir(), "modo-upgrade-test-"));
+/** Corre o §4 (o `bloco`, do `upgrade.md`) num projeto de fixture. Devolve o que ficou: a marca, o SHA do commit da tag,
+ *  o que o §1 le dela, se o `TEMPLATE_VERSION` ficou, e o resultado do processo. */
+function corre4({ bloco = blocoDo4(UPGRADE), marca = MARCA_ANTIGA, estado = "tag", ws = WORKFLOWS_MINIMO, vezes = 1, ...tplOpts } = {}) {
+  const raiz = realpathSync(mkdtempSync(join(tmpdir(), "modo-upgrade-test-"))); // o `RAIZ` do escritor vem resolvido (macOS: /var -> /private/var)
   try {
-    const tpl = montaTpl(raiz, estado);
-    const sha = git(tpl, "rev-parse", "HEAD");
+    const tpl = montaTpl(raiz, estado, tplOpts);
+    const sha = git(tpl, "rev-parse", "v9.9.9^{commit}");
     const proj = join(raiz, "proj");
-    mkdirSync(join(proj, ".agent"), { recursive: true });
-    writeFileSync(join(proj, ".agent/.template-version"), MARCA_ANTIGA);
-    if (bloco.split("\n").filter((l) => l === TPL_LINHA).length !== 1) return { erro: `a linha \`${TPL_LINHA}\` nao aparece exatamente uma vez no §4` };
-    const script = bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`);
-    const r = spawnSync("bash", ["-c", script], { cwd: proj, encoding: "utf8" });
-    if (r.status !== 0) return { erro: `o §4 saiu ${r.status}: ${r.stderr}` };
-    const marca = readFileSync(join(proj, ".agent/.template-version"), "utf8");
-    const ext = extracaoDo1(texto);
-    if (!ext) return { erro: "nao encontrei a extracao do SHA no §1" };
-    const lido = spawnSync("bash", ["-c", `${ext}\nprintf '%s' "$SHA"`], { cwd: proj, encoding: "utf8" }).stdout;
-    const v = versaoDo1(texto);
-    if (!v) return { erro: "nao encontrei a leitura do `versao:` no §1" };
-    const versao = spawnSync("bash", ["-c", `${v}\nprintf '%s' "$V"`], { cwd: proj, encoding: "utf8" }).stdout;
-    return { marca, sha, lido, tpl, versao };
+    escreve(proj, { ".agent/.template-version": marca, ".agent/TEMPLATE_VERSION": "v0.62.0\n", ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, "x\n"])) });
+    if ((bloco ?? "").split("\n").filter((l) => l === TPL_LINHA).length !== 1) return { erro: `a linha \`${TPL_LINHA}\` nao aparece exatamente uma vez no §4` };
+    let r;
+    for (let i = 0; i < vezes; i++) r = spawnSync("bash", ["-c", bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)], { cwd: proj, encoding: "utf8" });
+    const nova = readFileSync(join(proj, ".agent/.template-version"), "utf8");
+    const [ext, v] = [extracaoDo1(UPGRADE), versaoDo1(UPGRADE)];
+    return { r, marca: nova, sha, tpl, tv: leOuNull(join(proj, ".agent/TEMPLATE_VERSION")), lido: ext && le1(ext, "SHA", proj), versao: v && le1(v, "V", proj) };
   } finally {
     rmSync(raiz, { recursive: true, force: true });
   }
 }
-/** Os problemas da marca escrita pelo §4. */
-function problemasDo4(bloco, texto = UPGRADE) {
-  if (bloco === null) return ["nao encontrei o bloco `bash` da seccao `## 4.` do upgrade.md"];
-  const r = corre4(bloco, texto);
-  if (r.erro) return [r.erro];
-  const linhas = r.marca.split("\n").filter(Boolean);
-  const conta = (k) => linhas.filter((l) => l.startsWith(`${k}:`)).length;
+// A data LOCAL (o `date +%F` de antes do #722), e nao a UTC: perto da meia-noite sao dias diferentes.
+const hoje = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** Os problemas da marca escrita pelo §4 a partir da `MARCA_ANTIGA`. */
+function problemasDo4(opts = {}) {
+  const x = corre4(opts);
+  if (x.erro) return [x.erro];
+  if (x.r.status !== 0) return [`o §4 saiu ${x.r.status}: ${x.r.stderr}`];
+  const quer = [`commit: ${x.sha}`, "versao: v9.9.9", `template: ${opts.origin ? "https://github.com/dono/tpl.git" : x.tpl}`, `data: ${hoje()}`, "processo: minimo", "modo: parcial", "fronteira: v0.61.0"];
   return [
-    ...espera(r.lido === r.sha, `o §1 leu \`${r.lido}\` da marca escrita, e nao o SHA novo \`${r.sha}\`:\n${r.marca}`),
-    ...espera(linhas[0] === `commit: ${r.sha}`, `a 1.a linha nao e o \`commit:\` novo: ${linhas[0]}`),
-    ...espera(conta("commit") === 1 && conta("template") === 1 && conta("data") === 1, `commit/template/data nao aparecem uma vez cada:\n${r.marca}`),
-    ...espera(linhas.includes(`template: ${r.tpl}`), "o `template:` nao e o caminho do clone (sem origin)"),
-    ...["modo: parcial", "nota: abc1234"].flatMap((l) => espera(linhas.includes(l), `perdeu \`${l}\``)),
-    // O `versao:` velho NAO fica: ao lado do commit novo, era a baseline errada quando o SHA nao existe no clone.
-    ...espera(conta("versao") === 0, `manteve o \`versao:\` velho:\n${r.marca}`),
-    // E o §1 nao o vai buscar ao caminho do template (o `template:` sem origin tem um `v9.9.9`).
-    ...espera(r.versao === "", `o §1 leu a versao \`${r.versao}\` de uma marca sem \`versao:\``),
+    ...espera(x.marca === quer.join("\n") + "\n", `a marca escrita nao e a esperada:\n${x.marca}\n  esperava:\n${quer.join("\n")}`),
+    ...espera(x.lido === x.sha, `o §1 leu \`${x.lido}\` da marca escrita, e nao o SHA novo \`${x.sha}\``),
+    ...espera(x.versao === "v9.9.9", `o §1 leu a versao \`${x.versao}\``),
+    ...espera(x.tv === null, "o `.agent/TEMPLATE_VERSION` ficou no projeto"),
   ];
 }
-const BLOCO = blocoDo4(UPGRADE);
-caso("§4: grava o commit PRIMEIRO, mantem `modo:` e o resto, larga o `versao:` velho, e o §1 le o SHA novo", () => problemasDo4(BLOCO));
-
-const PRINTF_NOVO = /printf 'commit: %s\\ntemplate: %s\\ndata: %s\\n%s\\n' "\$SHA" \\\n  ("\$\(git -C "\$TPL" remote get-url origin 2>\/dev\/null \|\| echo "\$TPL"\)") "\$\(date \+%F\)" "\$M"/;
-const MUTACOES_4 = [
-  { nome: "o printf antigo de 3 campos", troca: (b) => b.replace(/^M=.*\n/m, "").replace(PRINTF_NOVO, `printf 'template: %s\\ncommit: %s\\ndata: %s\\n' \\\n  $1 \\\n  "$SHA" "$(date +%F)"`).replace(/ \| grep \. >/, " >"), espera: "o §1 leu" },
-  { nome: "o `template:` antes do `commit:`", troca: (b) => b.replace(PRINTF_NOVO, `printf 'template: %s\\ncommit: %s\\ndata: %s\\n%s\\n' \\\n  $1 "$SHA" "$(date +%F)" "$M"`), espera: "o §1 leu" },
-  { nome: "as linhas mantidas antes do `commit:`", troca: (b) => b.replace(PRINTF_NOVO, `printf '%s\\ncommit: %s\\ntemplate: %s\\ndata: %s\\n' "$M" "$SHA" \\\n  $1 "$(date +%F)"`), espera: "o §1 leu" },
-  { nome: "manter so o `modo:`", troca: (b) => b.replace(/^M=\$\(grep -vE '\^\(template\|commit\|data\|versao\):'/m, "M=$(grep -E '^modo:'"), espera: "perdeu `nota: abc1234`" },
-  // O `BR=` de antes do #490: num HEAD destacado (o clone da tag) o `symbolic-ref` falha, e a §4 nao grava nada.
-  { nome: "o `BR=` antigo, num clone da tag", troca: (b) => b.replace(/^T=.*$/m, 'BR=$(git -C "$TPL" symbolic-ref --short HEAD) || { echo "FALHOU"; exit 1; }').replace('"$T^{commit}"', '"$BR^{commit}"'), espera: "o §4 saiu 1" },
-  { nome: "manter o `versao:` velho", troca: (b) => b.replace("'^(template|commit|data|versao):'", "'^(template|commit|data):'"), espera: "manteve o `versao:` velho" },
-];
-caso("controlo §1: o `V=` antigo (a 1.a versao da marca) le a do caminho do template", () => {
-  const velho = UPGRADE.replace(versaoDo1(UPGRADE) ?? "@@", `V=$(grep -oE 'v[0-9]+\\.[0-9]+\\.[0-9]+' .agent/.template-version | head -1)`);
-  if (velho === UPGRADE) return ["a mutacao nao se aplicou (o §1 mudou?)"];
-  const ps = problemasDo4(BLOCO, velho);
-  return ps.some((p) => p.includes("o §1 leu a versao `v9.9.9`")) ? [] : [`deu: ${ps.join(" | ") || "nenhum"}`];
+caso("§4: o `grava-marca` reescreve a marca antiga pela ordem canonica, mantem `modo:`/`fronteira:`, e o §1 le o SHA novo", () => problemasDo4());
+caso("§4: corrido duas vezes da o mesmo (le a marca que escreveu)", () => problemasDo4({ vezes: 2 }));
+caso("§4: um `origin` em ssh grava-se `https://…/<repo>.git`", () => problemasDo4({ origin: "git@github.com:dono/tpl" }));
+caso("§4: o token de um clone privado (`https://x:token@…`) nao vai para a marca", () => problemasDo4({ origin: "https://x-access-token:segredo@github.com/dono/tpl.git" }));
+/** `fn` numa pasta temporaria, apagada no fim. */
+const numaPasta = (fn) => {
+  const raiz = mkdtempSync(join(tmpdir(), "modo-upgrade-test-"));
+  try {
+    return fn(raiz);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+};
+/** O que o §1 le de uma marca escrita a mao. */
+const le1Marca = (texto, linha = extracaoDo1(UPGRADE) ?? "") => numaPasta((raiz) => (escreve(raiz, { ".agent/.template-version": texto }), le1(linha, "SHA", raiz)));
+const UNS = "1".repeat(40);
+caso("§1: numa marca de antes do #722, le o `commit:` e nao a palavra hex do caminho", () => {
+  const antigo = le1Marca(MARCA_ANTIGA, "SHA=$(grep -oE '\\b[0-9a-f]{7,40}\\b' .agent/.template-version | head -1)");
+  return [...espera(le1Marca(MARCA_ANTIGA) === UNS, `o §1 leu \`${le1Marca(MARCA_ANTIGA)}\``), ...espera(antigo === "abc1234def", `controlo: o \`grep\` de antes do #722 devia ler o caminho, leu \`${antigo}\``)];
 });
+caso("§1: uma marca com CRLF (um checkout em Windows) le o SHA sem o `\\r`, e um `desconhecido` nao e um SHA", () => {
+  const crlf = le1Marca(MARCA_ANTIGA.replace(/\n/g, "\r\n"));
+  const solto = le1Marca(MARCA_ANTIGA.replace(/\n/g, "\r\n"), "SHA=$(sed -n 's/^commit: *//p' .agent/.template-version | head -1)");
+  return [
+    ...espera(crlf === UNS, `leu ${JSON.stringify(crlf)}`),
+    ...espera(solto === `${UNS}\r`, `controlo: o \`sed\` sem o formato devia ficar com o \\r, deu ${JSON.stringify(solto)}`),
+    ...espera(le1Marca("commit: desconhecido\nversao: v9.9.9\n") === "", "`desconhecido` devia dar vazio (o §1 vai ao `versao:`)"),
+  ];
+});
+caso("§4: o `processo:` sai dos workflows do projeto (os do proprio projeto nao contam)", () =>
+  [
+    [WORKFLOWS_DO_TEMPLATE, "completo"],
+    [[...WORKFLOWS_MINIMO, "grill"], "a-medida"],
+    [[...WORKFLOWS_MINIMO, "meu-proprio"], "minimo"],
+  ].flatMap(([ws, quer]) => {
+    const x = corre4({ ws });
+    return espera(x.r?.status === 0 && x.marca.includes(`\nprocesso: ${quer}\n`), `${ws.length} workflows: ${x.erro ?? x.r.stderr}${x.marca}`);
+  }));
+
+/** O §4 tem de sair 1 SEM tocar na marca. */
+const recusa = (opts, padrao) => {
+  const x = corre4(opts);
+  if (x.erro) return [x.erro];
+  return [...espera(x.r.status === 1 && padrao.test(x.r.stderr), `saiu ${x.r.status}: ${x.r.stderr || x.r.stdout}`), ...espera(x.marca === (opts.marca ?? MARCA_ANTIGA), `mexeu na marca:\n${x.marca}`)];
+};
+for (const [nome, linha] of [
+  ["um comentario", "# subimos do v0.61 a mao"],
+  ["uma chave desconhecida", "nota: abc1234"],
+  ["a chave de antes (`sha:`)", "sha: 1111111"],
+  ["uma chave repetida", "modo: parcial"],
+  ["uma linha que nao e `chave: valor`", "parcial desde o v0.60"],
+]) {
+  caso(`§4: recusa uma marca com ${nome}, e nao a toca`, () => recusa({ marca: MARCA_ANTIGA + linha + "\n" }, /decisions\.md/));
+}
+for (const [nome, marca] of [
+  ["um `modo:` com o porque na linha (#508)", MARCA_ANTIGA.replace("modo: parcial", "modo: parcial (desde v0.60)")],
+  ["um `modo:` com o nome do outro eixo", MARCA_ANTIGA.replace("modo: parcial", "modo: minimo")],
+  ["uma `fronteira:` sem `modo: parcial`", MARCA_ANTIGA.replace("modo: parcial", "modo: completo")],
+  ["uma `fronteira:` que nao e uma tag", MARCA_ANTIGA.replace("fronteira: v0.61.0", "fronteira: 0.61")],
+]) {
+  caso(`§4: recusa uma marca com ${nome}, e nao a toca`, () => recusa({ marca }, /corrige-se/));
+}
+caso("§4: com o HEAD depois da tag, sai sem gravar a marca (#490)", () => recusa({ estado: "depois" }, /nao esta numa tag de release/));
+caso("§4: com o template sujo, sai sem gravar a marca (#490)", () => recusa({ estado: "sujo" }, /alteracao\(oes\) por commitar/));
+caso("§4: recusa um `--projeto=` que e o proprio clone do template, sem escrever", () => numaPasta((raiz) => {
+  const tpl = montaTpl(raiz);
+  const r = spawnSync(process.execPath, [join(tpl, ".agent/scripts/grava-marca.mjs"), "--projeto=."], { cwd: tpl, encoding: "utf8" });
+  return espera(r.status === 1 && /aponta para o proprio clone/.test(r.stderr) && leOuNull(join(tpl, ".agent/.template-version")) === null, `saiu ${r.status}: ${r.stderr}`);
+}));
+
+// Cada controlo muda UMA coisa no escritor, e o caso que o prende tem de ficar vermelho.
+const MUTACOES_4 = [
+  { nome: "as chaves pela ordem em que chegam", de: "CHAVES.filter((c) => v[c])", para: "Object.keys(v).filter((c) => v[c])", corre: {}, espera: "a marca escrita nao e a esperada" },
+  { nome: "sem manter os campos antigos", de: "grava(raiz, {\n    ...v,\n    commit", para: "grava(raiz, {\n    commit", corre: {}, espera: "a marca escrita nao e a esperada" },
+  { nome: "o SHA da tag anotada, e nao o do commit", de: "`${tag}^{commit}`", para: "tag", corre: {}, espera: "a marca escrita nao e a esperada" },
+  { nome: "sem apagar o `TEMPLATE_VERSION`", de: "rmSync(join(raiz, VERSAO_DO_TEMPLATE));", para: "", corre: {}, espera: "TEMPLATE_VERSION` ficou" },
+  { nome: "o `origin` tal como esta", de: "template: urlDe(", para: "template: (", corre: { origin: "git@github.com:dono/tpl" }, espera: "a marca escrita nao e a esperada" },
+  { nome: "sem as recusas", de: "if (recusas.length) {", para: "if (false) {", corre: { marca: MARCA_ANTIGA + "nota: x\n" }, espera: "saiu 0" },
+  { nome: "sem validar o `modo:`", de: "if (v.modo !== undefined && !MODOS.includes(v.modo))", para: "if (false)", corre: { marca: MARCA_ANTIGA.replace("modo: parcial", "modo: parcial (x)").replace("fronteira: v0.61.0\n", "") }, espera: "saiu 0" },
+  { nome: "sem a guarda do clone, com o HEAD depois da tag", de: "confirmaTemplateLimpoNumaTag(tpl, fatal, ", para: '((...x) => ({ tag: "v9.9.9" }))(tpl, fatal, ', corre: { estado: "depois" }, espera: "saiu 0" },
+  { nome: "sem a guarda do clone, sujo", de: "confirmaTemplateLimpoNumaTag(tpl, fatal, ", para: '((...x) => ({ tag: "v9.9.9" }))(tpl, fatal, ', corre: { estado: "sujo" }, espera: "saiu 0" },
+];
 for (const m of MUTACOES_4) {
   caso(`controlo §4: ${m.nome}`, () => {
-    if (BLOCO === null) return ["sem o bloco do §4"];
-    const mutado = m.troca(BLOCO);
-    if (mutado === BLOCO) return ["a mutacao nao se aplicou (o §4 mudou?)"];
-    const ps = problemasDo4(mutado);
+    if (!GRAVA.includes(m.de)) return ["a mutacao nao se aplicou (o `grava-marca.mjs` mudou?)"];
+    const grava = GRAVA.replace(m.de, m.para);
+    const ps = m.espera === "saiu 0" ? recusa({ ...m.corre, grava }, /./) : problemasDo4({ ...m.corre, grava });
     return ps.some((p) => p.includes(m.espera)) ? [] : [`esperava "${m.espera}"; deu: ${ps.join(" | ") || "nenhum"}`];
   });
 }
 
-// O §4 so grava de um clone LIMPO numa tag (#490): o HEAD depois da tag, ou um ficheiro por commitar, saem sem gravar.
-// Cada um com o seu controlo: a mutacao que tira a guarda faz gravar.
-const sai = (bloco, estado) => corre4(bloco, UPGRADE, estado).erro ?? "";
-caso("§4: com o HEAD depois da tag, sai sem gravar a marca (#490)", () => (sai(BLOCO ?? "", "depois").includes("o §4 saiu 1") ? [] : [`gravou, ou saiu por outra razao: ${sai(BLOCO ?? "", "depois") || "gravou"}`]));
-caso("controlo §4: o `describe` sem `--exact-match` grava a tag anterior com o HEAD noutro sitio (#490)", () => {
-  const m = (BLOCO ?? "").replace("describe --exact-match --tags", "describe --abbrev=0 --tags");
-  return m === BLOCO ? ["a mutacao nao se aplicou"] : sai(m, "depois") === "" ? [] : [`devia gravar: ${sai(m, "depois")}`];
+// --- 2b. O `--bootstrap` e o `--processo` (o BOOTSTRAP.md), no projeto ---
+
+const NODE_DIR = join(process.execPath, "..");
+/** Um projeto com o escritor: `tags` (um clone do template) ou nao ("Use this template"); um `gh` falso que devolve o
+ *  `ghDiz` (ou falha); e o `insteadOf` que faz o URL do GitHub resolver no template local, sem rede. */
+function correBoot({ tags = false, origin = "https://github.com/eu/proj.git", tv = "v9.9.9\n", ghDiz = "https://github.com/dono/tpl.git", marca = null, ws = WORKFLOWS_DO_TEMPLATE, args = ["--bootstrap"], grava = GRAVA, extra = {}, sub = "" } = {}) {
+  const raiz = mkdtempSync(join(tmpdir(), "modo-upgrade-test-"));
+  try {
+    const tpl = montaTpl(raiz);
+    const proj = join(raiz, "proj");
+    escreve(proj, { ...extra, "src/.gitkeep": "", ...comEscritor(grava, ws), ...(tv ? { ".agent/TEMPLATE_VERSION": tv } : {}), ...(marca ? { ".agent/.template-version": marca } : {}) });
+    escreve(raiz, { "bin/gh": ghDiz ? `#!/bin/sh\necho ${ghDiz}\n` : "#!/bin/sh\nexit 1\n" });
+    spawnSync("chmod", ["+x", join(raiz, "bin/gh")]);
+    git(proj, "init", "-q", "-b", "main");
+    if (origin) git(proj, "remote", "add", "origin", origin);
+    git(proj, "add", "-A");
+    git(proj, "commit", "-q", "-m", "p");
+    if (tags) git(proj, "tag", "-a", "v9.9.9", "-m", "v9.9.9");
+    const env = { HOME: raiz, PATH: `${join(raiz, "bin")}:${NODE_DIR}:/usr/bin:/bin`, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${tpl}.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/dono/tpl.git" };
+    const r = spawnSync(process.execPath, [join(proj, ".agent/scripts/grava-marca.mjs"), ...args, "--data=2026-12-17"], { cwd: join(proj, sub), encoding: "utf8", env });
+    return { r, marca: leOuNull(join(proj, ".agent/.template-version")), tv: leOuNull(join(proj, ".agent/TEMPLATE_VERSION")), doTpl: git(tpl, "rev-parse", "v9.9.9^{commit}"), head: git(proj, "rev-parse", "HEAD") };
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+}
+const marcaBoot = (commit, template) => `commit: ${commit}\nversao: v9.9.9\ntemplate: ${template}\ndata: 2026-12-17\nprocesso: completo\n`;
+caso("bootstrap \"Use this template\": o template do `gh`, o SHA do commit da tag no template, e apaga o `TEMPLATE_VERSION`", () => {
+  const x = correBoot();
+  return [...espera(x.r.status === 0 && x.marca === marcaBoot(x.doTpl, "https://github.com/dono/tpl.git"), `saiu ${x.r.status} ${x.r.stderr}\n${x.marca}`), ...espera(x.tv === null, "o `TEMPLATE_VERSION` ficou")];
 });
-caso("§4: com o template sujo, sai sem gravar a marca (#490)", () => (sai(BLOCO ?? "", "sujo").includes("o §4 saiu 1") ? [] : [`gravou, ou saiu por outra razao: ${sai(BLOCO ?? "", "sujo") || "gravou"}`]));
-caso("controlo §4: sem a linha do `status`, um template sujo grava (#490)", () => {
-  const m = (BLOCO ?? "").replace(/^\[ -z "\$\(git -C "\$TPL" status .*\n/m, "");
-  return m === BLOCO ? ["a mutacao nao se aplicou"] : sai(m, "sujo") === "" ? [] : [`devia gravar: ${sai(m, "sujo")}`];
+caso("bootstrap de um clone do template (com tags): o `HEAD` e o `origin` dele", () => {
+  const x = correBoot({ tags: true, origin: "git@github.com:dono/tpl.git", ghDiz: null });
+  return espera(x.r.status === 0 && x.marca === marcaBoot(x.head, "https://github.com/dono/tpl.git"), `saiu ${x.r.status} ${x.r.stderr}\n${x.marca}`);
 });
+// Sem `gh` ou sem a tag no template (sem rede): a versao sabe-se, o commit nao — `commit: desconhecido`, NUNCA o HEAD
+// nem o `origin` do projeto (B3). Cada um com o AVISO que diz porque.
+for (const [nome, opts, marcaQuer, padrao] of [
+  ["sem o `gh`", { ghDiz: null }, "commit: desconhecido\nversao: v9.9.9\ndata: 2026-12-17\nprocesso: completo\n", /nao consegui saber de que template/],
+  ["com uma tag que o template nao tem (ou sem rede)", { tv: "v9.9.8\n" }, "commit: desconhecido\nversao: v9.9.8\ntemplate: https://github.com/dono/tpl.git\ndata: 2026-12-17\nprocesso: completo\n", /nao resolveu a tag v9\.9\.8/],
+]) {
+  caso(`bootstrap ${nome}: grava \`commit: desconhecido\` e a versao`, () => {
+    const x = correBoot(opts);
+    return espera(x.r.status === 0 && x.marca === marcaQuer && padrao.test(x.r.stdout), `saiu ${x.r.status}: ${x.r.stdout}${x.r.stderr}\n${x.marca}`);
+  });
+}
+caso("bootstrap e `--processo` corridos de uma subpasta: a raiz e a do script", () => {
+  const x = correBoot({ sub: "src" });
+  return espera(x.r.status === 0 && x.marca === marcaBoot(x.doTpl, "https://github.com/dono/tpl.git"), `saiu ${x.r.status} ${x.r.stderr}\n${x.marca}`);
+});
+for (const [nome, opts, padrao] of [
+  ["sem `TEMPLATE_VERSION`", { tv: null }, /nao sei de que versao/],
+  ["num projeto adotado (`.agent/adocao.json`)", { extra: { ".agent/adocao.json": "{}\n" } }, /ADOTADO/],
+  ["num clone com tags e sem `origin`", { tags: true, origin: null }, /sem `HEAD` ou sem `origin`/],
+  ["com a marca ja gravada", { marca: "commit: x\n" }, /ja existe/],
+  ["`--processo` sem marca", { args: ["--processo"] }, /correr primeiro com --bootstrap/],
+  ["sem modo", { args: [] }, /uso:/],
+]) {
+  caso(`bootstrap: recusa ${nome}, sem escrever`, () => {
+    const x = correBoot(opts);
+    return espera(x.r.status === 1 && padrao.test(x.r.stderr) && x.marca === (opts.marca ?? null), `saiu ${x.r.status}: ${x.r.stderr}\n${x.marca}`);
+  });
+}
+caso("§4: recusa um `--projeto=` sem `.agent/`, sem escrever", () => numaPasta((raiz) => {
+  const r = spawnSync(process.execPath, [join(ROOT, ".agent/scripts/grava-marca.mjs"), `--projeto=${raiz}`], { encoding: "utf8" });
+  return espera(r.status === 1 && /nao tem `\.agent\/`/.test(r.stderr), `saiu ${r.status}: ${r.stderr}`);
+}));
+caso("bootstrap: recusa uma `--data` que nao e AAAA-MM-DD", () => {
+  const x = correBoot({ args: ["--bootstrap", "--data=17-12-2026"] });
+  return espera(x.r.status === 1 && x.r.stderr.includes("--data=17-12-2026") && x.marca === null, `saiu ${x.r.status}: ${x.r.stderr}`);
+});
+caso("controlo bootstrap: a 1.a linha do `ls-remote` (o objeto tag, e nao o commit)", () => {
+  const de = ".sort((a, b) => b[1].length - a[1].length)";
+  if (!GRAVA.includes(de)) return ["a mutacao nao se aplicou"];
+  const x = correBoot({ grava: GRAVA.replace(de, "") });
+  return espera(x.r.status === 0 && x.marca !== marcaBoot(x.doTpl, "https://github.com/dono/tpl.git"), `devia gravar o SHA errado: ${x.r.status}\n${x.marca}`);
+});
+caso("`--processo`: recalcula da poda, e mantem o resto", () => {
+  const ws = WORKFLOWS_DO_TEMPLATE.filter((w) => w !== "audit");
+  const x = correBoot({ args: ["--processo"], ws, marca: "commit: x\nprocesso: completo\nmodo: parcial\n" });
+  return espera(x.r.status === 0 && x.marca === "commit: x\nprocesso: a-medida\nmodo: parcial\n", `saiu ${x.r.status} ${x.r.stderr}\n${x.marca}`);
+});
+
 // O `T=` do §1 tambem para sem tag: vazio, o `"$SHA".."$T"` era `"$SHA"..HEAD` — o diff do branch de trabalho. A guarda
 // vive DENTRO do argumento (`"${T:?...}"`): numa shell interativa, um `: "${T:?}"` sozinho so abortava a sua linha.
 const tDo1 = UPGRADE.split("\n").find((l) => /^T=\$\(git -C "\$TPL" describe /.test(l) && !l.includes("||")) ?? null;

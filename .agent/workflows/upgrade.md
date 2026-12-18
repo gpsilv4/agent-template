@@ -30,8 +30,8 @@ A marca traz o commit do template de onde o projeto nasceu, ou da ultima atualiz
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
-SHA=$(grep -oE '\b[0-9a-f]{7,40}\b' .agent/.template-version | head -1)
-# "Use this template": o commit e do PROJETO; resolve-se a versao no clone
+SHA=$(sed -n 's/^commit: *\([0-9a-f]\{40\}\).*/\1/p' .agent/.template-version | head -1)
+# `commit: desconhecido`, ou o do PROJETO (marca antiga de "Use this template"): resolve-se a versao no clone
 V=$(sed -n 's/^versao: *\(v[^[:space:]]*\).*/\1/p' .agent/.template-version | head -1)
 git -C "$TPL" cat-file -e "${SHA:-x}^{commit}" 2>/dev/null || SHA=$(git -C "$TPL" rev-parse -q --verify "${V:-x}^{commit}")
 # Sem baseline NAO se faz diff: e o Modo B, e nao um diff contra `HEAD` por acidente.
@@ -52,7 +52,7 @@ Em vez disso, **detetar capacidades**: o que o template tem e este projeto nao, 
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
-# 0. ANTES de copiar: as linhas `[ -z` e `T=` da §4
+# 0. ANTES de copiar: o $TPL limpo e numa tag (o que o `grava-marca` da §4 exige)
 # 1. Que ficheiros o template tem que este projeto nao tem?
 (cd "$TPL" && git ls-files) | while read -r f; do [ -e "$f" ] || echo "AUSENTE: $f"; done
 # 2. Os scripts de cada lado
@@ -85,7 +85,7 @@ existe nos dois decide-se por categoria na tabela da secao 2, nunca por overwrit
 | `.agent/rules/` de processo (`core-rules`, `process-rules`, `sync-docs`, `ticket-method`) | **Diff obrigatorio.** Nao customizadas, copia; customizadas, integrar a mao | Misturam regra generica com decisoes do projeto |
 | `.agent/workflows/*` + os dois wrappers | Copia se nao customizados; diff se sim. Ao **acrescentar** um workflow, propagar como manda a matriz (wrappers + tabelas) | Pasta de wrappers ausente e opt-out (Guard 6): nao criar |
 | Pontos de entrada (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `copilot-instructions.md`, `.cursor/rules/*.mdc`) | Diff. Preservar a stack e a descricao; trazer estrutura e tabelas | Cabecalho e do projeto, corpo e do template |
-| **So do template**: os jobs `simulate-*`, `codeql.yml`, `.github/codeql/`, o `BOOTSTRAP.md` (o bootstrap apaga-o) | **Nunca copiar** (modo A ou B); apagar o que os cita nos trazidos (`$TPL/.agent/BOOTSTRAP.md` §2.7) | So servem o repo do template |
+| **So do template**: os jobs `simulate-*`, `codeql.yml`, `.github/codeql/`, o `BOOTSTRAP.md` e o `.agent/TEMPLATE_VERSION` (o bootstrap apaga-os) | **Nunca copiar** (modo A ou B); apagar o que os cita nos trazidos (`$TPL/.agent/BOOTSTRAP.md` §2.7) | So servem o repo do template |
 | `.github/workflows/*` | **So os jobs em falta**, contra o ficheiro do **TEMPLATE** (passo **comentado** = AUSENTE; **movido** ou **substituido**: o antigo sai). Workflow AUSENTE: inteiro. Nos passos que ja tem, as flags novas e o trailer `Test-Surface:`. A varredura, o `guard-gate` e o pacote de 1 job: `upgrade-why.md` § "A linha `.github/workflows/*`" | O CI tem passos do projeto |
 | `.claude/settings.json` | **Do UTILIZADOR** (o `deny` proibe-o ao agente): o `deny`/`ask` em falta e o `allow` da maquinaria (2b lista; Guard 11 avisa), os hooks novos | O agente propoe o texto |
 | `.claude/agents/*` | Como a fronteira (linha abaixo). Os customizados: o `tools:` novo por `Edit` (a 2b lista-os; o hook impoe-no). Exigidos: `code-reviewer` (Fase 4), `plan-auditor` (`L`) | So-Claude |
@@ -138,13 +138,9 @@ Windows, confirmar num clone com CRLF.
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
-# O `--verify ...^{commit}` e obrigatorio (porque: `upgrade-why.md` § "Porque o `--verify ...^{commit}` e obrigatorio ao gravar a marca").
-[ -z "$(git -C "$TPL" status --porcelain --untracked-files=all)" ] || { echo "FALHOU: sujo"; exit 1; }
-T=$(git -C "$TPL" describe --exact-match --tags --match 'v[0-9]*' HEAD) || { echo "FALHOU: sem tag"; exit 1; }
-SHA=$(git -C "$TPL" rev-parse --verify "$T^{commit}") || { echo "FALHOU: sem commit em $T"; exit 1; }
-M=$(grep -vE '^(template|commit|data|versao):' .agent/.template-version 2>/dev/null)  # o resto fica
-printf 'commit: %s\ntemplate: %s\ndata: %s\n%s\n' "$SHA" \
-  "$(git -C "$TPL" remote get-url origin 2>/dev/null || echo "$TPL")" "$(date +%F)" "$M" | grep . > .agent/.template-version
+# Do clone limpo numa tag: commit, versao, template, data, processo; o modo e a fronteira ficam. Para numa marca
+# com um comentario ou uma chave que nao conhece (o porque vai para o `decisions.md`). Apaga o TEMPLATE_VERSION.
+node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=.
 ```
 
 Sem isto, o proximo `/upgrade` cai no Modo B. So com a fronteira aplicada: senao o proximo ja nao lista o que dela saiu.

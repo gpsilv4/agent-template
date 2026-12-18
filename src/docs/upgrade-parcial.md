@@ -25,9 +25,11 @@ disco nao distingue "decidiu nao a trazer" de "perdeu-a por engano", e por isso 
 
 Um job **comentado** conta como ausente. A regra vive em `.agent/scripts/lib/modo-upgrade.mjs`.
 
-Com a resposta, escrever a linha na marca (`modo: parcial` ou `modo: completo`, sozinho na linha: um comentario vai
-noutra, senao a linha nao se le, #508). O §4 do `upgrade.md` mantem-na nos
-upgrades seguintes (reescreve `commit`/`template`/`data`, larga o `versao:` velho, e mantem o resto).
+Com a resposta, escrever a linha na marca (`modo: parcial` ou `modo: completo`, sozinha na linha, #508). O porque da
+escolha vai para o `.agent/context/decisions.md`, e nao para a marca: a marca nao tem comentarios, e o §4 do
+`upgrade.md` (o `grava-marca.mjs`) recusa regrava-la com um (#722). Nos upgrades seguintes o §4 mantem o `modo:` e o
+`fronteira:`, e reescreve o resto no formato de `.agent/scripts/lib/marca.mjs`. Num projeto parcial o Guard 25 nao
+corre: **limpar a marca ANTES de copiar** (comentarios e chaves que o formato nao tem), senao so o §4 o diz, no fim.
 
 O `simulate-upgrade --projeto` nao mede um projeto parcial. Antes de o dizer, recusa um template sujo ou fora de uma
 tag (#490), e uma marca que o template nao tem ou num commit que a tag nao contem (#509). Depois, lista o `deny`/`ask` do `settings.json` do template que o

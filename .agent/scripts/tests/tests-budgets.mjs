@@ -51,7 +51,7 @@ export function registar() {
   // O OUTRO LADO: num derivado a mesma falta e um bootstrap a meio, e saia 0 com um SKIP.
   test("G1: num DERIVADO, as rules geradas ausentes avisam", (dir) => {
     // O marcador poe o repo em derivado; as duas rules ausentes sao o bootstrap a meio (#190).
-    writeF(dir, ".agent/.template-version", "sha: abc1234\nversao: v0.3.0\n");
+    writeF(dir, ".agent/.template-version", "commit: abc1234abc1234abc1234abc1234abc1234abcde\nversao: v0.3.0\ntemplate: https://github.com/dono/template.git\ndata: 2026-01-01\nprocesso: completo\n");
     for (const f of ["business-logic.md", "pages-architecture.md"]) rmSync(file(dir, `.agent/rules/${f}`), { force: true });
   }, {
     code: 1,

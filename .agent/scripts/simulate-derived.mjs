@@ -208,8 +208,10 @@ for (const e of readdirSync(ROOT, { withFileTypes: true })) {
 
 // --- 2.0. marcador de origem. ESTAVA EM FALTA: sem ele `ehDerivado()` da false na copia e o
 // Guard 13 — a unica rede de placeholders — saltava em TODAS as corridas (`scripts-guide-why.md`).
-writeFileSync(join(dir, ".agent/.template-version"), "template: simulacao\ncommit: 0000000\nversao: v0.0.0\ndata: 1970-01-01\n");
-ok("marcador `.agent/.template-version` gravado (Fase 2.0) — e ele que liga o Guard 13");
+// No formato do #722 (o Guard 25 reprova o resto); o `processo:` e o apagar do `TEMPLATE_VERSION` pelo script do §2.6.
+writeFileSync(join(dir, ".agent/.template-version"), `commit: ${"0".repeat(40)}\nversao: v0.0.0\ntemplate: https://github.com/simulacao/template.git\ndata: 1970-01-01\n`);
+execFileSync(process.execPath, [join(dir, ".agent/scripts/grava-marca.mjs"), "--processo"], { cwd: dir, stdio: "ignore" });
+ok("marcador `.agent/.template-version` gravado (Fase 2.0, e o `processo:` do §2.6) — e ele que liga o Guard 13");
 
 // --- 2. substituir placeholders -------------------------------------------------
 let tocados = 0;

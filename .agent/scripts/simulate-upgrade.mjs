@@ -211,8 +211,8 @@ if (!temDelta) {
   fatal(`a tag ${tag} e identica ao HEAD — nao ha upgrade a simular. Marcar a release DEPOIS de correr isto`);
 }
 
-const sha = git(["rev-parse", "--short", tag]);
-ok(`baseline: ${tag} (${sha}) -> HEAD`);
+const sha = git(["rev-parse", "--verify", `${tag}^{commit}`]);
+ok(`baseline: ${tag} (${sha.slice(0, 7)}) -> HEAD`);
 
 // O `.agent/TEMPLATE_VERSION` (M6 do #195) nao pode ficar ATRAS da ultima tag: e o que o bootstrap
 // grava num projeto criado com "Use this template", e um ficheiro esquecido numa release dava a esse

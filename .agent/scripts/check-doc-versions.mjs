@@ -35,6 +35,7 @@ import { dirname, resolve, join } from "path";
 import { guardSettings } from "./guards/settings.mjs";
 import { guardChangelogVersion, guardDependencyVersions, guardTemplateVersion } from "./guards/versions.mjs";
 import { guardDerivedCounts } from "./guards/derived-counts.mjs";
+import { guardMarca } from "./guards/marca.mjs";
 import { guardRunners } from "./guards/runners.mjs";
 import { guardPlaceholders } from "./guards/placeholders.mjs";
 import { guardContextVirgem } from "./guards/context-virgem.mjs";
@@ -213,6 +214,8 @@ if (claude !== null && gemini !== null) {
 // Extraido para `guards/versions.mjs`.
 guardsRun += guardChangelogVersion({ read, warn, ok, note, skip });
 guardsRun += guardTemplateVersion({ read, warn, ok, skip, ehDerivado });
+// --- Guard 25: a marca `.agent/.template-version` no formato de `lib/marca.mjs` (#722) ---
+guardsRun += guardMarca({ read, warn, note, ok, skip, ehDerivado, listDir });
 // --- Guard 4: termos obsoletos/banidos nos docs vivos ---
 // Adicionar entradas conforme forem renomeados ficheiros/termos ou mudarem contagens.
 // Exclui historico (*-archive.md, CHANGELOG.md).

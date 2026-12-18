@@ -372,6 +372,14 @@ const PARES_DO_TEMPLATE = [
     neutro: '(() => ({ modo: "?", porque: "" }))(',
   },
   {
+    // O ESCRITOR da marca (#722): o §4 do `/upgrade`, o §2.0 e o fim do §2.6 do `BOOTSTRAP.md`. Cada `fatal(` e uma
+    // marca que sairia errada (o SHA ou o template do projeto, um clone sujo, um comentario apagado sem destino).
+    alvo: ".agent/scripts/grava-marca.mjs",
+    suite: ".agent/scripts/tests/test-modo-upgrade.mjs",
+    sinal: /(?<![\w.$]|function )fatal\(/,
+    neutro: "(() => {})(",
+  },
+  {
     alvo: ".agent/scripts/check-backlog.mjs",
     suite: ".agent/scripts/tests/test-backlog.mjs",
     sinal: /(?<![\w.$])warn\(/,

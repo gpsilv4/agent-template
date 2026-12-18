@@ -51,7 +51,7 @@ export function modoDoProjeto({ marca, temGuardTests }) {
   if (m === "parcial") return resultado("parcial", `a marca diz \`modo: parcial\` (e o ci.yml ${job})`);
   if (m === "completo" && temGuardTests) return resultado("completo", `a marca diz \`modo: completo\` (e o ci.yml ${job})`);
   if (m === "completo") return resultado("contradicao", `a marca diz \`modo: completo\` e o ci.yml ${job}`);
-  if (m !== null) return resultado("contradicao", `a marca diz \`modo: ${m}\`, que nao e \`parcial\` nem \`completo\` (sozinho na linha: um comentario vai noutra)`, true);
+  if (m !== null) return resultado("contradicao", `a marca diz \`modo: ${m}\`, que nao e \`parcial\` nem \`completo\` (sozinho na linha; o porque vai para o \`decisions.md\`)`, true);
   if (temGuardTests) return resultado("completo", `a marca nao tem \`modo:\` e o ci.yml ${job}`);
   return resultado("parcial", `a marca nao tem \`modo:\` e o ci.yml ${job}: propor o modo parcial, e perguntar antes de o escrever`);
 }

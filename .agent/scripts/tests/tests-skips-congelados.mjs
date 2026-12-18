@@ -130,11 +130,15 @@ const porGerar = (dir) =>
   }));
 
 /** O que distingue os dois estados, e e a medida do `ehDerivado()` vista pelos guards. */
-const SO_TEMPLATE = [{ chave: "Guard 13 (placeholders) — bootstrap ainda nao correu", vezes: 1 }];
+const SO_TEMPLATE = [
+  { chave: "Guard 13 (placeholders) — bootstrap ainda nao correu", vezes: 1 },
+  // A marca so existe num derivado (#722): no template por estrear nao ha o que verificar.
+  { chave: "Guard 25 (a marca) — template por estrear", vezes: 1 },
+];
 const SO_DERIVADO = [
   { chave: "Guard 21 (.agent/context/ por estrear) — projeto derivado", vezes: 1 },
-  // Num derivado o `.agent/TEMPLATE_VERSION` e o da versao de onde ele saiu, e mante-lo e do
-  // `/upgrade` (M6 do #195): o guard so verifica o template.
+  // O `.agent/TEMPLATE_VERSION` e so do template (#722): num derivado o bootstrap e o `/upgrade` apagam-no, e o
+  // Guard 25 avisa se ficou. Este guard so verifica o do template.
   { chave: "versao do template — projeto derivado", vezes: 1 },
 ];
 
