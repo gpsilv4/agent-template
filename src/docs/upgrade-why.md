@@ -328,8 +328,9 @@ o sintoma parece uma regressao grave em vez de um passo em falta.
 
 ## Porque o `--verify ...^{commit}` e obrigatorio ao gravar a marca
 
-O `upgrade.md` §4 diz que e obrigatorio e nao explica porque — a explicacao e esta, e e um modo
-de falha silencioso na direcao perigosa.
+Vive no `grava-marca.mjs` (o §4 chama-o desde o #722), e nao no bash do §4 — a explicacao e esta, e e um modo
+de falha silencioso na direcao perigosa. O `^{commit}` tambem: numa tag anotada, o SHA da tag e o do objeto tag, e
+nao o do commit que o §1 compara.
 
 Sem `--verify`, o `rev-parse main` num template cujo branch principal se chame `master`
 **IMPRIME a palavra "main"** em vez de falhar, e grava uma marca invalida. O upgrade seguinte
@@ -934,6 +935,24 @@ continua a funcionar sem os nomes, e um novo sem a lib recusa com a razao — nu
 - **O `simulate-upgrade --projeto` explica e sai != 0** num projeto parcial: um 0 que nao mediu nada era um portao a
   passar sobre nada. Medir de facto o modo parcial e um simulador novo, que so vale a pena com um segundo derivado
   assim.
+
+## Porque a marca tem um so formato, e um escritor (#722)
+
+- **O que aconteceu.** Medido nos derivados a 17 dez: chaves em ordens diferentes, um `TEMPLATE_VERSION` ao lado da
+  marca, comentarios na marca, um derivado sem marca, e — com "Use this template" — o `commit:` e o `template:` do
+  PROJETO, que o bootstrap de entao gravava por nao ter tags (o §1 so se salvava pelo `versao:`).
+- **Um formato, num sitio.** As sete chaves e a ordem vivem em `lib/marca.mjs`; o `processo:` (`minimo`, `completo`,
+  `a-medida`) calcula-se dos workflows no disco, e nunca se escreve a mao.
+- **Quem escreve faz cumprir.** O Guard 25 nao corre num projeto `modo: parcial` (os `guards/` nao vem) e corre no
+  §3, antes de o §4 regravar a marca. Por isso o `grava-marca.mjs` e que recusa uma marca com o que o formato nao tem;
+  e o guard so reprova o que o §4 nao corrige (um comentario, uma chave desconhecida): o resto e NOTE.
+- **Sem tags, pergunta-se ao GitHub.** O bootstrap de um "Use this template" le o `template_repository` com o `gh` e
+  resolve a tag do `TEMPLATE_VERSION` no template (`git ls-remote`). Sem um deles (sem `gh`, sem rede), grava
+  `commit: desconhecido` e a `versao:`, que o §1 resolve no clone: nunca o `HEAD` e o `origin` do projeto, que era o
+  defeito. Recusar parava o §2.0, o passo que liga o Guard 13.
+- **Os valores que o §4 reescreve sao NOTE** (o `commit`, a `versao`, o `template`, a `data`, o `processo`), mesmo
+  mal formados: a `versao: desconhecida` do bootstrap antigo nao pode pintar de vermelho o §3 de um upgrade que a
+  corrige. A `versao:` e a `fronteira:` aceitam a tag de pre-release que a guarda do #490 aceita (`vX.Y.Z-pre`).
 
 ## Porque o template de um upgrade e um clone limpo numa tag (#490)
 

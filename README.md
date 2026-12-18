@@ -172,8 +172,8 @@ not to* line, so every agent sees it.
 ```
 .agent/                         <- AI knowledge management
 ├── BOOTSTRAP.md                <- Setup guide: Phase 0-R (existing code) or Phase 0 (analysis) + Phase 1 (config) — run once
-├── TEMPLATE_VERSION            <- the template's version (`vX.Y.Z`); travels with the files, so
-│                                 "Use this template" (no tags) still knows where it came from
+├── TEMPLATE_VERSION            <- the template's version (`vX.Y.Z`), template-only: the bootstrap
+│                                 writes it into the marker's `versao:` and deletes it (#722)
 ├── rules/                     <- loaded (core, process, anti-patterns) + reference,
 │                                 not loaded: scripts-guide, hooks-guide, sync-docs,
 │                                 propagation, ticket-method, mcp-policy
@@ -216,8 +216,9 @@ not to* line, so every agent sees it.
 │   ├── market-scan.md          <- /market-scan — Market/competitor analysis + feature ideation
 │   ├── backlog-review.md       <- /backlog-review — Review the existing backlog against the code
 │   └── upgrade.md              <- /upgrade — Pull template improvements into a derived project
-└── scripts/                    <- 13 entry points at the root: what you INVOKE
+└── scripts/                    <- 14 entry points at the root: what you INVOKE
     ├── check-doc-versions.mjs  <- Doc guards: entry point + doc-parity guards
+    ├── grava-marca.mjs         <- Writes .agent/.template-version in its one format: /upgrade §4, bootstrap (#722)
     ├── check-backlog.mjs       <- Backlog counters/progress, duplicate IDs and the format rules; --corrigir (#431, #445)
     ├── backlog-board.mjs       <- A local, read-only HTML board of the backlog; --vigiar (#446)
     ├── check-bundle-sizes.mjs  <- Bundle size checker (Next.js) — logic only
@@ -267,6 +268,7 @@ not to* line, so every agent sees it.
     │   ├── runners.mjs         <- Guard 22: the template's CI runners on one pinned label, not ubuntu-latest (#488)
     │   ├── env-example.mjs     <- Guard 23: a .env.example/.sample/.template carries no real secret (#595)
     │   ├── sdks-analytics.mjs  <- Guard 24: an analytics SDK in package.json — only a NOTE (#495)
+    │   ├── marca.mjs           <- Guard 25: the .template-version marker in its one format (#722)
     │   └── ligacao-proprios.mjs <- The project's own guards (config/guards-do-projeto.mjs), and a module
     │                              in guards/ that nothing calls (#176, #539)
     │
@@ -336,6 +338,7 @@ not to* line, so every agent sees it.
     │   ├── saida-upgrade.mjs   <- The lists /upgrade shows before approval, one formatter for both modes
     │   ├── medida-upgrade.mjs  <- Section 2b measured from BOTH sides (template and consumer)
     │   ├── modo-upgrade.mjs    <- Full or partial /upgrade: the mark decides, the guard-tests job proposes (#429)
+    │   ├── marca.mjs           <- The marker's format: the keys and their order, the URL, `processo:` (#722)
     │   ├── medida-upgrade-ci.mjs  <- ...and its notes on the SHAPE of ci.yml (each optional CI change, #347)
     │   ├── fronteira-upgrade.mjs  <- The boundary an upgrade changes, staged for the USER to copy (#304)
     │   ├── origem-upgrade.mjs     <- The template of an upgrade is a clean clone at a tag, no downgrade (#490)
@@ -561,7 +564,7 @@ The app steps (TypeScript to Security Audit) are steps of ONE job, `Code Quality
 | Release Tests | `node .agent/scripts/tests/test-release-da-tag.mjs` — the arguments `release-da-tag.sh` passes to `gh release create` for each kind of tag (pre-release, highest final, late patch, lightweight tag, existing Release), with a fake `gh` (runs in the `guard-tests` job) |
 | Tmpdir Tests | `node .agent/scripts/tests/test-tmp-limpo.mjs` — asserts a dead run's copy is swept and a LIVE run's copy is never touched (runs in the `guard-tests` job) |
 | CI Minutes & CI Example Tests | `node .agent/scripts/tests/test-minutos-ci.mjs` — the minutes script against a fake `gh` (rounding, paging, `dynamic`, each refusal by its message, never a false 0; the cost per PR by type and mode, `--por-pr`, and every private repo run by run, `--todos`, #517; each job's limit — the thresholds at the boundary, the workflow of each run's commit, the cut read from the check-run annotation, #542; the PR wait — the last job that ran, cancelled runs out, the cut at the boundary, #554); `node .agent/scripts/tests/test-ci-exemplo.mjs` — the CI example's properties, each with its own mutated control, and its `scope` step run in a git fixture (#429); the merge-push skip, the `(deps`/`,deps` step and the PR-description check run in fixtures, the `cache-sem-maquinaria.yml` example (#439) and the private `dependabot-privado.yml` (#440) (both in the `guard-tests` job) |
-| Partial Upgrade Tests | `node .agent/scripts/tests/test-modo-upgrade.mjs` — the mode rule (mark decides, the `guard-tests` job proposes), `/upgrade` §4 run for real (the mark keeps `modo:` and drops the stale `versao:`, and §1 reads the new SHA), the order of `upgrade-parcial.md`, and its "what comes" list against the import closure of the hooks, `commit-msg`, `check-backlog` and `minutos-ci` (in the `guard-tests` job, #429) |
+| Partial Upgrade Tests | `node .agent/scripts/tests/test-modo-upgrade.mjs` — the mode rule (mark decides, the `guard-tests` job proposes), `/upgrade` §4 run for real (`grava-marca.mjs`: the marker in its key order, `modo:` and `fronteira:` kept, a comment or an unknown key refused, and §1 reads the new SHA; the bootstrap with a fake `gh`), the order of `upgrade-parcial.md`, and its "what comes" list against the import closure of the hooks, `commit-msg`, `check-backlog` and `minutos-ci` (in the `guard-tests` job, #429) |
 | Public Text Tests | `node .agent/scripts/tests/test-textos-publicos.mjs` — fixture readers, no network: exit 0/1/2, tag messages reported as known, a read cut at the limit is never "clean" (runs in the `guard-tests` job). The scan itself, `check-textos-publicos.mjs`, needs your list (`~/.config/agent-template/nomes-proibidos`, outside the repo) and `gh`, so you run it **by hand**; with no list the `commit-msg` stays silent, and only the scan and the Claude Code hook (`guard-textos-publicos`, once a session) say so. In a PRIVATE repo where the names are legitimate, the USER can switch it off for that repo (`src/docs/upgrade-why.md`, never an agent; #375), and the scan's `1` says so there. Its output masks every listed name as `[line N]` in what it did not write — the URLs and tag names (#626) |
 | Sweep Tests | `node .agent/scripts/tests/test-mutation-sweep.mjs` — fake checker + fake suite with known behaviour; asserts the sweep detects an untested warning site and fails on every failure path (runs in the `guard-tests` job) |
 
@@ -734,7 +737,8 @@ Full guide in [CONTRIBUTING.md](CONTRIBUTING.md) and `.agent/rules/process-rules
 (`.agent/workflows/upgrade.md`). It decides by **file category**, never by a list of names, and
 never touches `.agent/context/`. If the project has `.agent/.template-version` (written at
 bootstrap) it diffs only what changed since — also for a project made with "Use this template",
-which has no tags: the marker records the version from `.agent/TEMPLATE_VERSION`. If not, it
+which has no tags: the bootstrap asks GitHub which template it came from and records that tag's commit (offline, only
+the version, which `/upgrade` resolves in the template's clone). If not, it
 detects which capabilities are missing instead of diffing — and writes the marker, so the next
 upgrade is cheap.
 

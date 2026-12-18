@@ -180,6 +180,9 @@ export function fixture({ stubFalha = null, sobraPlaceholder = false, bootstrapQ
     w("RELATORIO-TEMPLATE-RONDA9.md", "# notas de trabalho\n");
   }
   copyFileSync(SIMULADOR, join(dir, ".agent/scripts/simulate-derived.mjs"));
+  // O escritor da marca (#722): o simulador corre-o no §2.0 (o `--processo`), como o BOOTSTRAP.md. A `lib/marca.mjs`
+  // vem com a `lib/` inteira, abaixo.
+  copyFileSync(join(ROOT, ".agent/scripts/grava-marca.mjs"), join(dir, ".agent/scripts/grava-marca.mjs"));
   // O simulador importa `lib/patch.mjs` — a distincao entre "o patch nao aplicou" e "o valor ja
   // era o desejado", que vive num sitio so de proposito. Sem o copiar, o import rebenta e TODOS
   // estes casos falham por uma razao que nada tem a ver com eles.

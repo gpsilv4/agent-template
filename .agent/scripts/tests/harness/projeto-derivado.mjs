@@ -73,7 +73,7 @@ export function bootstrapado(dir, valor = "VALOR") {
   }
   const marca = join(dir, ".agent/.template-version");
   mkdirSync(dirname(marca), { recursive: true });
-  writeFileSync(marca, "sha: abc1234\nversao: v0.3.0\n");
+  writeFileSync(marca, "commit: abc1234abc1234abc1234abc1234abc1234abcde\nversao: v0.3.0\ntemplate: https://github.com/dono/template.git\ndata: 2026-01-01\nprocesso: completo\n");
 }
 
 /**

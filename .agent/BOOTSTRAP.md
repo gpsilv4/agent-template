@@ -362,18 +362,17 @@ Apos obter as respostas, a AI deve processar TODOS os ficheiros abaixo:
 > **para sempre**, em silencio. Medido.
 
 ```bash
-# Correr AINDA dentro do clone do template, para que `git rev-parse HEAD` seja o commit DO
-# TEMPLATE. Se ja fizeste "Use this template" no GitHub (que nao copia historico nem tags),
-# o HEAD aqui e o do TEU projeto — e por isso que a VERSAO tambem se grava: sem tags, vem do
-# `.agent/TEMPLATE_VERSION`, que viaja com os ficheiros, e o /upgrade resolve-a no clone do
-# template quando o commit gravado nao for de la (Modo A, passo 1). O `commit:` vai PRIMEIRO: o /upgrade
-# le o 1.o hex da marca, e um caminho em `template:` pode ter um (#429).
-printf 'commit: %s\ntemplate: %s\nversao: %s\ndata: %s\n' \
-  "$(git rev-parse HEAD 2>/dev/null || echo desconhecido)" \
-  "$(git remote get-url origin 2>/dev/null || echo desconhecido)" \
-  "$(git describe --tags --abbrev=0 2>/dev/null || cat .agent/TEMPLATE_VERSION 2>/dev/null || echo desconhecida)" \
-  "$(date +%F)" > .agent/.template-version
+# Num CLONE do template (tem tags v*): o HEAD e o origin sao do template. Com "Use this template"
+# (sem historia nem tags): o template vem do `template_repository` do GitHub (`gh`) e o SHA do
+# `git ls-remote` da tag do `.agent/TEMPLATE_VERSION`. Sem `gh` ou sem rede, `commit: desconhecido`
+# e a versao (o §1 do /upgrade resolve-a no clone) — NUNCA o HEAD nem o origin do PROJETO, que era
+# o defeito do #722. Apaga o TEMPLATE_VERSION.
+node .agent/scripts/grava-marca.mjs --bootstrap
 ```
+
+A marca sai no formato de `.agent/scripts/lib/marca.mjs` (`commit`, `versao`, `template`, `data`,
+`processo`), sem comentarios — o porque de uma escolha vai para o `decisions.md`. O `processo:`
+recalcula-se no fim do §2.6, depois da poda.
 
 **Projeto existente (o template entrou pelo `adotar-template.mjs` — Fase 0-R):** aqui o `HEAD` e as
 tags sao do PROJETO. Gravar a partir do manifesto, que o script escreveu com os dados do CLONE, e
@@ -382,9 +381,11 @@ tags sao do PROJETO. Gravar a partir do manifesto, que o script escreveu com os 
 
 ```bash
 node -e 'const fs = require("fs"); const t = JSON.parse(fs.readFileSync(".agent/adocao.json", "utf8")).template;
-fs.writeFileSync(".agent/.template-version", `commit: ${t.commit}\ntemplate: ${t.origem ?? "desconhecido"}\n` +
-  `versao: ${t.versao ?? "desconhecida"}\ndata: ${new Date().toISOString().slice(0, 10)}\n`)'
+fs.writeFileSync(".agent/.template-version", `commit: ${t.commit}\n` + (t.versao ? `versao: ${t.versao}\n` : "") +
+  (t.origem ? `template: ${t.origem}\n` : "") + `data: ${new Date().toISOString().slice(0, 10)}\n`)'
 ```
+
+O que o manifesto nao sabe fica de fora (o Guard 25 so da NOTE, e o `/upgrade` escreve-o no §4).
 
 - [ ] `.agent/.template-version` criado e **commitado** (nao esta no `.gitignore` de propósito)
 
@@ -515,7 +516,7 @@ cabecalho diz o formato: `produto`, `pacotes`, `nomes`); tirar um que nao se apl
 
 ### 2.4 Configurar os Doc Guards
 
-O `.agent/scripts/check-doc-versions.mjs` corre **sem configuracao** 32 guards numerados. O total que ele reporta como "executados" **nao e um numero fixo** e nao vale a pena decora-lo: o Guard 1 conta uma vez por rule obrigatoria, os Guards 3 e 4 saltam sem `package.json`/`BANNED`, e cada `CHECK` configurado soma um. Correr e ler o que ele diz; o que importa e o exit code e a ausencia de `WARN`. Os guards sao: orcamento de bytes das rules (por ficheiro **e** do total carregado a cada sessao), as Fronteiras copiadas nos ponteiros do Cursor/Copilot, as referencias a anti-padroes que resolvem, paridade `CLAUDE.md`≡`GEMINI.md`, versao `package.json`≡`CHANGELOG`, termos obsoletos, `.nvmrc`, paridade workflows↔wrappers (existencia **e** conteudo do ponteiro), workflows listados em `CLAUDE`/`GEMINI`/`AGENTS`/`agent-guide`, `@imports` que resolvem, sanidade do `.claude/settings.json`, a politica de servidores MCP, os ficheiros de exemplo do `.env` sem segredo real, os SDKs de analytics do `package.json` que faltam no inventario de privacidade (Guard 24), uma nota quando ao `SECURITY.md` falta uma das suas seccoes (no Guard 13; apaga-lo e decisao do projeto), o flag das 500 linhas nos ficheiros da maquinaria, o isolamento das suites (o que torna a varredura paralela segura), as citacoes de ficheiro nas instrucoes, o `.agent/context/` por estrear **enquanto este repo for o template** (num projeto derivado esses ficheiros sao o estado dele, e o guard salta com `SKIP`), o orcamento de bytes dos **workflows** e dos catalogos de definicoes (tecto unico de 12 000 para tudo o que se le), e o rotulo fixo dos runners do CI do template (`ubuntu-24.04`; salta num derivado).
+O `.agent/scripts/check-doc-versions.mjs` corre **sem configuracao** 33 guards numerados. O total que ele reporta como "executados" **nao e um numero fixo** e nao vale a pena decora-lo: o Guard 1 conta uma vez por rule obrigatoria, os Guards 3 e 4 saltam sem `package.json`/`BANNED`, e cada `CHECK` configurado soma um. Correr e ler o que ele diz; o que importa e o exit code e a ausencia de `WARN`. Os guards sao: orcamento de bytes das rules (por ficheiro **e** do total carregado a cada sessao), as Fronteiras copiadas nos ponteiros do Cursor/Copilot, as referencias a anti-padroes que resolvem, paridade `CLAUDE.md`≡`GEMINI.md`, versao `package.json`≡`CHANGELOG`, termos obsoletos, `.nvmrc`, paridade workflows↔wrappers (existencia **e** conteudo do ponteiro), workflows listados em `CLAUDE`/`GEMINI`/`AGENTS`/`agent-guide`, `@imports` que resolvem, sanidade do `.claude/settings.json`, a politica de servidores MCP, os ficheiros de exemplo do `.env` sem segredo real, os SDKs de analytics do `package.json` que faltam no inventario de privacidade (Guard 24), uma nota quando ao `SECURITY.md` falta uma das suas seccoes (no Guard 13; apaga-lo e decisao do projeto), o flag das 500 linhas nos ficheiros da maquinaria, o isolamento das suites (o que torna a varredura paralela segura), as citacoes de ficheiro nas instrucoes, o `.agent/context/` por estrear **enquanto este repo for o template** (num projeto derivado esses ficheiros sao o estado dele, e o guard salta com `SKIP`), o orcamento de bytes dos **workflows** e dos catalogos de definicoes (tecto unico de 12 000 para tudo o que se le), o rotulo fixo dos runners do CI do template (`ubuntu-24.04`; salta num derivado), e a marca `.agent/.template-version` no formato de `lib/marca.mjs` (Guard 25; o que o §4 do `/upgrade` corrige e so NOTE).
 
 > **Os guards tem os seus proprios testes.** `node .agent/scripts/tests/test-guards.mjs`,
 > `test-bundle-sizes.mjs` e `test-backlog.mjs` quebram cada guard de proposito e exigem que
@@ -612,6 +613,9 @@ Dependendo da stack (pergunta 5), ajustar seccoes especificas:
 > sem mexer na prosa deixa o `README.md` a citar um total que ja nao existe — e o CI
 > reprova. Achar as citacoes com:
 > `grep -rniE '[0-9]+ (workflows|comandos|commands)' README.md .agent/ src/docs/ *.md`
+
+**No fim, podado ou nao:** `node .agent/scripts/grava-marca.mjs --processo` — reescreve o `processo:` da marca
+(`minimo` com os 5, `completo` com todos, `a-medida` com outro conjunto). Calculado, nunca escrito a mao.
 
 ### 2.7 Customizar GitHub CI/CD e Governance
 

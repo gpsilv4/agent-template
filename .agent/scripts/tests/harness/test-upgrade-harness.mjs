@@ -64,7 +64,7 @@ export function repo({ comTag = null, comMarca = false, semBootstrap = false } =
   const dir = registaTmp(mkdtempSync(join(tmpdir(), "sim-up-")));
   mkdirSync(join(dir, ".agent", "scripts"), { recursive: true });
   if (!semBootstrap) writeFileSync(join(dir, ".agent/BOOTSTRAP.md"), "# Bootstrap\n");
-  if (comMarca) writeFileSync(join(dir, ".agent/.template-version"), "sha: abc1234\n");
+  if (comMarca) writeFileSync(join(dir, ".agent/.template-version"), "commit: abc1234abc1234abc1234abc1234abc1234abcde\n");
   writeFileSync(join(dir, "README.md"), "# repo\n");
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "user.email", "t@t"]);

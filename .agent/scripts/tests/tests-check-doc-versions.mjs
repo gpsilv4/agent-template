@@ -201,7 +201,7 @@ export function registar() {
 
   test("G8: num DERIVADO, o import das rules do bootstrap ausentes avisa", (dir) => {
     // O marcador poe o repo em derivado; as duas rules ausentes sao o bootstrap a meio (#190).
-    writeF(dir, ".agent/.template-version", "sha: abc1234\nversao: v0.3.0\n");
+    writeF(dir, ".agent/.template-version", "commit: abc1234abc1234abc1234abc1234abc1234abcde\nversao: v0.3.0\ntemplate: https://github.com/dono/template.git\ndata: 2026-01-01\nprocesso: completo\n");
     for (const f of ["business-logic.md", "pages-architecture.md"]) rmSync(file(dir, `.agent/rules/${f}`), { force: true });
   }, {
     code: 1,
@@ -249,7 +249,7 @@ export function registar() {
   }, { code: 1, synthetic: true, includes: ["devia ser `vX.Y.Z`"] });
 
   test("versao do template: num derivado, salta", (dir) => {
-    writeF(dir, ".agent/.template-version", "sha: abc1234\nversao: v0.3.0\n");
+    writeF(dir, ".agent/.template-version", "commit: abc1234abc1234abc1234abc1234abc1234abcde\nversao: v0.3.0\ntemplate: https://github.com/dono/template.git\ndata: 2026-01-01\nprocesso: completo\n");
     rmSync(file(dir, ".agent/TEMPLATE_VERSION"), { force: true });
   }, { code: 1, synthetic: true, anyOut: ["SKIP  versao do template"], excludes: ["`.agent/TEMPLATE_VERSION` nao existe"] });
 
