@@ -52,6 +52,23 @@ export const linhasDoProjeto = (doProjeto = []) =>
         "        Comparar com a versao do template e decidir a mao; o motor deixou-os como estavam.",
       ];
 
+/** Os ESSENCIAIS (`WORKFLOWS_MINIMO`) que o projeto tinha apagado e o motor repos (#529). Aqui as linhas das tabelas
+ *  NAO sao "a decidir": sem elas os Guards 7/9a/9b reprovam, e um essencial volta sempre. Cada linha a escrever sai
+ *  com o ficheiro e o texto exato (o do template), para o §2 a copiar tal como esta. */
+export const linhasEssenciais = (essenciais = []) =>
+  essenciais.length === 0
+    ? []
+    : [
+        `${essenciais.length} ficheiro(s) de workflows ESSENCIAIS (WORKFLOWS_MINIMO) que o projeto apagou VOLTAM — um essencial volta sempre:`,
+        ...essenciais.flatMap(({ caminho, pendentes, linhas }) => [
+          `        ${caminho}`,
+          ...(pendentes.length ? [`          placeholders a preencher A MAO (o projeto nao tem um valor unico): ${pendentes.join(" ")}`] : []),
+          ...linhas.map(({ ficheiro, linha, onde }) => `          ESCREVER em ${ficheiro}${onde ? ` (${onde})` : ""}:  ${linha}`),
+        ]),
+        "        Obrigatorio no §2: cada ESCREVER acima (propagation.md, a linha do workflow), e acertar as citacoes do",
+        "        numero de workflows (Guard 12e). Sem isso a bateria reprova: nunca trazer e deixar vermelho.",
+      ];
+
 /** Os ficheiros que sairam do template e o projeto ainda tem. Numa MIGRACAO (o mesmo nome noutra
  *  pasta) adiar a remocao deixa as duas estruturas, e e isso que poe o gate vermelho. */
 export const linhasRemovidos = (removidos, desde, sai = new Set()) => {
@@ -78,12 +95,13 @@ export const linhasRemovidos = (removidos, desde, sai = new Set()) => {
 
 /**
  * Tudo o que se le antes de aprovar, pela MESMA ordem nos dois modos: o que vai ser substituido,
- * o que e do projeto adotado e fica, o que nao foi copiado, os agentes, as constantes que mudaram de casa, e o que saiu do template.
+ * os essenciais que voltam, o que e do projeto adotado e fica, o que nao foi copiado, os agentes, as constantes que mudaram de casa, e o que saiu do template.
  * @returns {string[][]} so os blocos nao vazios; o primeiro elemento de cada um e o titulo.
  */
 export const blocosAntesDeAprovar = ({ medido, agentes, desde, sai }) =>
   [
     linhasSubstituidos(medido.substituidos),
+    linhasEssenciais(medido.essenciais),
     linhasDoProjeto(medido.doProjeto),
     linhasNaoCopiados(medido.naoCopiados),
     linhasAgentes(agentes),

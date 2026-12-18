@@ -8,8 +8,9 @@
  *
  * Nao tem sitios de recusa: sao listas, e um percurso de arvore.
  */
-import { readdirSync } from "fs";
+import { readdirSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
+import { WORKFLOWS_MINIMO } from "./marca.mjs";
 
 /** Tipos que a Fase 2.1 do BOOTSTRAP manda varrer. Curta de mais, sobram placeholders — e o
  *  Guard 13 denuncia-o no fim, por desenho. */
@@ -100,3 +101,48 @@ export const CONSTANTES_DO_PROJETO = [
   // estava em varias linhas e o motor nao a le: essa unica mudanca de casa aparece em `substituidos`.
   [".githooks/lib/commit-msg.mjs", "IA"],
 ];
+
+/** Um workflow ESSENCIAL (`WORKFLOWS_MINIMO`) que o projeto apagou VOLTA SEMPRE, com os wrappers (#529): o resto do que
+ *  o projeto apagou fica apagado. Um wrapper so volta para uma pasta que o projeto tem — sem ela e um opt-out, e o
+ *  Guard 6 le-o assim (a mesma regra do `temGemini` do motor, aqui tambem para o `.claude/commands`). */
+export function voltaSempre(rel, dir) {
+  const m = /^(\.agent\/workflows|\.claude\/commands|\.gemini\/commands)\/([\w-]+)\.(md|toml)$/.exec(rel);
+  if (!m || !WORKFLOWS_MINIMO.includes(m[2]) || (m[3] === "toml") !== (m[1] === ".gemini/commands")) return false;
+  return m[1] === ".agent/workflows" || existsSync(join(dir, m[1]));
+}
+
+/** Como se escreve um essencial reposto: um placeholder recebe o valor do projeto so se ele tiver UM (`unico`). Sem
+ *  nenhum, ou com dois (um conflito), fica (`{{ X }}`, sem os espacos) e a 2b lista-o para o agente: um nome de fachada
+ *  dava uma 2b verde e um upgrade real vermelho no Guard 13, e um conflito abortava a medicao inteira por um ficheiro
+ *  que o projeto nem tinha (o `fatal` dos conflitos, #529). */
+export const repoeEssencial = ({ substitui, unico }) => (t) =>
+  t.replace(PLACEHOLDER, (p) => (unico(p.slice(2, -2)) ? substitui(p) : p));
+
+/** Onde um workflow tem de estar listado (Guards 2, 7, 9a e 9b), e o que la se procura. */
+const ENTRADAS = [
+  ["CLAUDE.md", (w) => `.agent/workflows/${w}.md`],
+  ["GEMINI.md", (w) => `.agent/workflows/${w}.md`],
+  ["AGENTS.md", (w) => `\`${w}\``, "na lista de workflows, so o token"],
+  ["src/docs/agent-guide.md", (w) => `\`/${w}\``],
+];
+
+/**
+ * Um essencial reposto (`voltaSempre`), como a 2b o lista: o que ficou por preencher e as linhas que o §2 tem de
+ * escrever, lido do ficheiro ja escrito. Nas tabelas o motor nao escreve — os pontos de entrada sao do projeto —, e sem elas os Guards 7/9a/9b
+ * reprovam: "nunca trazer e deixar vermelho". A linha e a do TEMPLATE (a primeira linha de tabela com o token); no
+ * `AGENTS.md`, uma lista numa so linha, so o token. So nos ficheiros que o projeto tem e onde ele falta.
+ * @returns {{caminho: string, pendentes: string[], linhas: {ficheiro: string, linha: string, onde?: string}[]}}
+ */
+export function essencialReposto(root, dir, caminho) {
+  const pendentes = [...new Set(readFileSync(join(dir, caminho), "utf8").match(PLACEHOLDER) ?? [])];
+  const w = /^\.agent\/workflows\/([\w-]+)\.md$/.exec(caminho)?.[1];
+  const linhas = [];
+  for (const [ficheiro, token, onde] of w ? ENTRADAS : []) {
+    const doProjeto = existsSync(join(dir, ficheiro)) ? readFileSync(join(dir, ficheiro), "utf8") : null;
+    if (doProjeto === null || doProjeto.includes(token(w))) continue;
+    const doTemplate = existsSync(join(root, ficheiro)) ? readFileSync(join(root, ficheiro), "utf8") : "";
+    const daTabela = doTemplate.split("\n").find((l) => l.startsWith("|") && l.includes(token(w)));
+    linhas.push({ ficheiro, linha: onde || !daTabela ? token(w) : daTabela, ...(onde ? { onde } : {}) });
+  }
+  return { caminho, pendentes, linhas };
+}

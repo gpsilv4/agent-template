@@ -166,6 +166,19 @@ Each one is a file in `.agent/workflows/` — the single source of truth every a
 files tell them to open the workflow. Each workflow also opens with its own *when to use / when
 not to* line, so every agent sees it.
 
+**Two independent axes.** The **process** (which workflows the project keeps) and the
+**machinery** (the guards, the suites, the mutation sweep and the simulators) are chosen
+separately, and any combination of the two is possible:
+
+| Axis | Values | Where it is recorded | How to change it later |
+|---|---|---|---|
+| Process | `minimo` (only `WORKFLOWS_MINIMO`), `completo` (all), `a-medida` | `processo:` in `.agent/.template-version`, computed from the workflows on disk | add or prune workflows (`.agent/rules/propagation.md`), then `grava-marca.mjs --processo` (a `parcial` project has no `grava-marca.mjs`: the next `/upgrade` §4 recomputes it) |
+| Machinery | `completo`, `parcial` (only the boundary — the hooks and `.githooks/` — and none of the rest) | `modo:` in `.agent/.template-version`, when present | `src/docs/upgrade-parcial.md` |
+
+The essential workflows (`WORKFLOWS_MINIMO` in `.agent/scripts/lib/marca.mjs`) are never pruned:
+Guard 25 fails without one (in a `parcial` project, which has no guards, the `/upgrade` §4 warns), and the next
+`/upgrade` brings it back (#529).
+
 <details>
 <summary><strong>What's included</strong> — the full file inventory (click to expand)</summary>
 
@@ -268,7 +281,7 @@ not to* line, so every agent sees it.
     │   ├── runners.mjs         <- Guard 22: the template's CI runners on one pinned label, not ubuntu-latest (#488)
     │   ├── env-example.mjs     <- Guard 23: a .env.example/.sample/.template carries no real secret (#595)
     │   ├── sdks-analytics.mjs  <- Guard 24: an analytics SDK in package.json — only a NOTE (#495)
-    │   ├── marca.mjs           <- Guard 25: the .template-version marker in its one format (#722)
+    │   ├── marca.mjs           <- Guard 25: the .template-version marker in its one format (#722), and no essential workflow missing (#529)
     │   └── ligacao-proprios.mjs <- The project's own guards (config/guards-do-projeto.mjs), and a module
     │                              in guards/ that nothing calls (#176, #539)
     │

@@ -67,6 +67,14 @@ export const PARES_DOS_SIMULADORES = [
     neutro: "(() => {})(",
   },
   {
+    // A excecao ao "apagado nao volta" (#529): um ESSENCIAL volta sempre. O neutro e o comportamento de antes (nenhum
+    // volta), e o `tests-upgrade-essenciais.mjs` reprova sem ele.
+    alvo: ".agent/scripts/lib/upgrade-mecanico.mjs",
+    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
+    sinal: /(?<![\w.$]|function )voltaSempre\(/,
+    neutro: "(() => false)(",
+  },
+  {
     // A ORIGEM do upgrade (#490): as guardas que o motor e a 2b chamam antes de ler o template. Um
     // `recusa(` que deixe de disparar deixava passar um template sujo, ou um downgrade, em silencio.
     alvo: ".agent/scripts/lib/origem-upgrade.mjs",

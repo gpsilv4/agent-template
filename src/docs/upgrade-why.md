@@ -954,6 +954,27 @@ continua a funcionar sem os nomes, e um novo sem a lib recusa com a razao — nu
   mal formados: a `versao: desconhecida` do bootstrap antigo nao pode pintar de vermelho o §3 de um upgrade que a
   corrige. A `versao:` e a `fronteira:` aceitam a tag de pre-release que a guarda do #490 aceita (`vX.Y.Z-pre`).
 
+## Porque um workflow essencial volta sempre (#529)
+
+- **O que aconteceu.** Medido a 18 dez, no branch por omissao de cada derivado: 2 dos 7 derivados nao tinham o
+  `/upgrade` — o workflow que traz o template novo. Um projeto sem ele nao tem por onde receber a correcao que lho
+  devolveria.
+- **A regra geral fica:** um workflow que o projeto apagou nao volta (podar e decisao dele, `tests-upgrade-wrappers.mjs`).
+  **A excecao sao os de `WORKFLOWS_MINIMO`** (`lib/marca.mjs`), os mesmos que a frase do processo minimo do
+  `BOOTSTRAP.md` manda manter (um teste no template compara as duas listas): esses voltam sempre.
+- **Quem repoe.** Na medicao da 2b, o motor (`voltaSempre`, em `lib/upgrade-categorias.mjs`) repoe o workflow e os
+  wrappers na copia — um wrapper so para uma pasta que o projeto tem: sem ela e um opt-out, e o Guard 6 le-o assim.
+  No `/upgrade` real e o agente, pela frase do §2: as linhas das tabelas sao obrigatorias, porque sem elas os Guards
+  7/9a/9b reprovam, e a 2b imprime-as uma a uma, com o texto exato do template. A linha vai para o `CLAUDE.md` E para
+  o `GEMINI.md` (o Guard 2 prende-os um ao outro), e as citacoes do numero de workflows acertam-se (o Guard 12e).
+- **Os placeholders de um essencial reposto** nao entram na verificacao dos conflitos: com um valor so no projeto,
+  substitui-se; sem nenhum, ou com dois (o `TEST_FRAMEWORK` que o bootstrap adapta por ficheiro), o placeholder fica e
+  a 2b lista-o. Abortar era perder a medicao inteira por um ficheiro que o projeto nem tinha; e o nome de fachada da 2b
+  dava uma medicao verde e um upgrade real vermelho no Guard 13.
+- **Quem avisa.** O Guard 25 reprova um derivado sem um essencial (fora da marca: corre tambem sem ela), e o §4 avisa
+  num projeto parcial, onde o guard nao corre. A classe da taxonomia e a **verificacao nova sem dados** — e a
+  decisao aqui e sempre "acrescentar o que falta".
+
 ## Porque o template de um upgrade e um clone limpo numa tag (#490)
 
 - **O que aconteceu.** O motor (`lib/upgrade-mecanico.mjs`) le o lado NOVO do disco do template (`arvoreNoDisco`,

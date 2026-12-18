@@ -17,6 +17,7 @@ import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO, processoDe, urlCanonico, semCr
 import { ehDerivado } from "../lib/derivado.mjs";
 import { guardMarca } from "../guards/marca.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
+import { listasDoMinimo, podaWorkflows } from "../lib/derivado-maduro.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -40,15 +41,17 @@ const marca = (trocas = {}, mais = "") => {
   const v = { commit: SHA, versao: "v0.64.1", template: URL, data: "2026-12-17", processo: CERTO, ...trocas };
   return Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => `${k}: ${x}`).join("\n") + "\n" + mais;
 };
-/** Um derivado completo com a marca `m`. */
-const comMarca = (m) => (dir) => {
+/** Um derivado completo com a marca `m`; `antes` mexe nos workflows antes de o `processo:` se calcular. */
+const comMarca = (m, antes = () => {}) => (dir) => {
   bootstrapado(dir);
+  antes(dir);
   const p = processoDe(readdirSync(join(dir, ".agent/workflows")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)));
   writeF(dir, ".agent/.template-version", m.replaceAll(CERTO, p).replaceAll(ERRADO, p === "completo" ? "minimo" : "completo"));
 };
 const W = (s) => `Guard 25: .agent/.template-version — ${s}`;
 
 export function registar() {
+  const ler = (rel) => leOuNull(join(ROOT, rel));
   // --- Os estados do repo -------------------------------------------------------------------------------------------
   test("G25: no formato, OK", comMarca(marca()), { code: 0, includes: ["Guard 25: a marca no formato (5 chaves)"], excludes: ["NOTE  Guard 25: .agent/.template-version"] });
   test("G25: um derivado sem marca (sem o BOOTSTRAP.md) da NOTE", (dir) => {
@@ -59,12 +62,12 @@ export function registar() {
   // O derivado que nunca escreveu a marca nem apagou o bootstrap (o C de 17 dez): o CLAUDE.md sem placeholders.
   // Pela funcao, e nao numa sandbox: um repo com o bootstrap e os placeholders substituidos poe outros guards a avisar
   // (o 21, por exemplo), e a sandbox mediria esses. Com o seu controlo: o CLAUDE.md COM um placeholder fica no SKIP.
-  const doGuard = (claude) => {
+  const doGuard = (claude, workflows = WORKFLOWS_MINIMO) => {
     const saida = [];
     guardMarca({
       read: (p) => (p === "CLAUDE.md" ? claude : null),
       warn: (m) => saida.push(`WARN ${m}`), note: (m) => saida.push(`NOTE ${m}`), ok: (m) => saida.push(`OK ${m}`), skip: (m) => saida.push(`SKIP ${m}`),
-      ehDerivado: () => false, listDir: () => null,
+      ehDerivado: () => false, listDir: () => workflows,
     });
     return saida.join("\n");
   };
@@ -74,6 +77,17 @@ export function registar() {
     return [
       ...(/^NOTE Guard 25: o `BOOTSTRAP.md` existe e nao ha/m.test(preenchido) ? [] : [`preenchido: ${preenchido}`]),
       ...(/^SKIP Guard 25 \(a marca\) — template por estrear/m.test(virgem) && !virgem.includes("NOTE") ? [] : [`controlo, com placeholder: ${virgem}`]),
+    ];
+  })());
+  // O mesmo derivado C sem um essencial: o aviso corre tambem aqui (#529, o leitor 2). Controlo: o template por estrear
+  // (com placeholders) com os mesmos workflows nao avisa — e o template, e o Guard 25 salta.
+  registarResultado("G25: o derivado C (com o BOOTSTRAP.md, sem marca) sem o `review` reprova; o template por estrear nao", (() => {
+    const semReview = WORKFLOWS_MINIMO.filter((w) => w !== "review");
+    const c = doGuard("# Meu Projeto\n", semReview);
+    const virgem = doGuard("# {{" + "PROJECT_NAME}}\n", semReview);
+    return [
+      ...(/^WARN Guard 25: workflow essencial em falta — `review`/m.test(c) ? [] : [`o C: ${c}`]),
+      ...(virgem.includes("essencial") ? [`controlo, o template: ${virgem}`] : []),
     ];
   })());
   // O repo como esta, so no template: num derivado a copia tem a marca e o CLAUDE.md preenchido (o `comoTemplate` nao
@@ -125,10 +139,49 @@ export function registar() {
     includes: ["NOTE  " + W("as chaves estao por `commit, template, versao, data, processo`")],
   });
 
+  // --- Um workflow ESSENCIAL em falta (#529) ------------------------------------------------------------------------
+  // Podado como a §2.6 poda (o ficheiro, os wrappers, as linhas e o numero), para o Guard 6/7/9/12e nao avisarem: o
+  // WARN e o do Guard 25, e mais nada. Fora da marca: corre tambem num derivado SEM ela.
+  const ESSENCIAL = "Guard 25: workflow essencial em falta — `review`";
+  test("G25: um derivado sem o `review` (um essencial) reprova", comMarca(marca(), (d) => podaWorkflows(d, ["review"])), { code: 1, includes: [ESSENCIAL] });
+  test("G25: controlo — sem o `grill` (podavel), calado", comMarca(marca(), (d) => podaWorkflows(d, ["grill"])), { code: 0, excludes: ["workflow essencial em falta"] });
+  test("G25: sem marca e sem o `review`, reprova na mesma (nao e um defeito da marca)", (dir) => {
+    bootstrapado(dir);
+    podaWorkflows(dir, ["review"]);
+    rmSync(join(dir, ".agent/.template-version"));
+    rmSync(join(dir, ".agent/BOOTSTRAP.md"), { force: true });
+  }, { code: 1, includes: [ESSENCIAL], anyOut: ["NOTE  Guard 25: derivado sem `.agent/.template-version`"] });
+  // Sem a pasta inteira e a poda extrema: faltam os cinco (o `grava-marca` ja o dizia assim, o leitor 2 do #529a).
+  registarResultado("G25: sem a pasta dos workflows (`listDir` nulo), faltam os cinco essenciais", (() => {
+    const corre = (listDir) => {
+      const saida = [];
+      guardMarca({ read: () => null, warn: (m) => saida.push(m), note: () => {}, ok: () => {}, skip: () => {}, ehDerivado: () => true, listDir });
+      return saida.join("\n");
+    };
+    return [
+      ...(corre(() => null).includes("em falta — `debug`, `deploy`, `plan`, `review`, `upgrade`") ? [] : ["com `listDir` nulo, nao listou os cinco"]),
+      ...(corre(() => WORKFLOWS_MINIMO).includes("essencial") ? ["controlo: com os cinco, avisou"] : []),
+      ...(corre(() => ["plan"]).includes("em falta — `debug`, `deploy`, `review`, `upgrade`") ? [] : ["controlo: com so o `plan`, devia listar os outros quatro"]),
+    ];
+  })());
+  // A frase do processo minimo do `BOOTSTRAP.md` e a lista da lib dizem o mesmo (so no template: o BOOTSTRAP e apagado
+  // no fim do bootstrap). Com o seu controlo: sem o `upgrade` na prosa, a comparacao reprova.
+  if (!ehDerivado(ler)) {
+    const iguais = (texto) => {
+      const { essenciais, podar } = listasDoMinimo(texto);
+      return [...essenciais].sort().join() === [...WORKFLOWS_MINIMO].sort().join() &&
+        [...podar].sort().join() === WORKFLOWS_DO_TEMPLATE.filter((w) => !WORKFLOWS_MINIMO.includes(w)).sort().join();
+    };
+    const bootstrap = ler(".agent/BOOTSTRAP.md");
+    registarResultado("marca: os essenciais e os podaveis da frase do BOOTSTRAP.md sao os de WORKFLOWS_MINIMO", [
+      ...(iguais(bootstrap) ? [] : [`a frase: ${JSON.stringify(listasDoMinimo(bootstrap))}`]),
+      ...(iguais(bootstrap.replace("`deploy`, `upgrade`", "`deploy`")) ? ["controlo: sem o `upgrade` na frase, passou"] : []),
+    ]);
+  }
+
   // --- A lista dos workflows do template nao envelhece --------------------------------------------------------------
   // So no template: num derivado a pasta e a dele (podada, ou com workflows proprios), e a lista e a da versao de onde
   // veio. Quem acrescenta um workflow ao template tem de a acrescentar aqui, ou o `processo: completo` mente.
-  const ler = (rel) => leOuNull(join(ROOT, rel));
   if (!ehDerivado(ler)) {
     const emDisco = readdirSync(join(ROOT, ".agent/workflows")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).sort();
     registarResultado("G25: o WORKFLOWS_DO_TEMPLATE e o que esta em .agent/workflows/", emDisco.join() === [...WORKFLOWS_DO_TEMPLATE].sort().join() ? [] : [`em disco: ${emDisco.join(", ")}; na lista: ${WORKFLOWS_DO_TEMPLATE.join(", ")}`]);

@@ -27,8 +27,12 @@ export const CHAVES = ["commit", "versao", "template", "data", "processo", "modo
 export const PROCESSOS = ["minimo", "completo", "a-medida"];
 export const MODOS = ["parcial", "completo"];
 
-/** Os workflows do processo minimo (o `BOOTSTRAP.md` §2.6 poda os outros). */
+/** Os workflows do processo minimo (o `BOOTSTRAP.md` §2.6 poda os outros). Sao ESSENCIAIS: nao se podam, e um
+ *  `/upgrade` repoe os que faltarem (`voltaSempre`, #529). */
 export const WORKFLOWS_MINIMO = ["debug", "deploy", "plan", "review", "upgrade"];
+
+/** Os essenciais que faltam nos workflows `doProjeto` (#529): o Guard 25 reprova, o §4 do `/upgrade` avisa. */
+export const essenciaisEmFalta = (doProjeto) => WORKFLOWS_MINIMO.filter((w) => !doProjeto.includes(w));
 
 /** Os workflows do template NESTA versao: o `processo: completo` e "tem todos estes". Um teste no template compara-a
  *  com `.agent/workflows/` (`tests-marca.mjs`), para nao envelhecer quando entra um workflow novo. */

@@ -79,6 +79,8 @@ export function valoresDoProjeto(substituto) {
       }
     },
     substitui: (t) => t.replace(g, (_, k) => (valores.get(k)?.size === 1 ? [...valores.get(k)][0] : substituto)),
+    // O projeto tem UM valor para `k` (nem nenhum, nem dois): so entao um essencial reposto o recebe (#529).
+    unico: (k) => valores.get(k)?.size === 1,
     // So os `X` em conflito que `usados` vai precisar: um conflito num placeholder que nenhum
     // ficheiro a escrever leva nao decide nada (#179, leitor independente). E ha divergencias
     // legitimas — o `TEST_FRAMEWORK` que o bootstrap adapta por ficheiro.

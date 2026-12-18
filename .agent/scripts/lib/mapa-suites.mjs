@@ -75,9 +75,14 @@ export const SUITES = [
   // `--processo`); a lib e lida pelo escritor e pelo Guard 25.
   { re: /^\.agent\/scripts\/grava-marca\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-derived.mjs")], only: "grava-marca" },
   { re: /^\.agent\/scripts\/lib\/marca\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-guards.mjs"), S("test-simulate-derived.mjs")], only: "marca" },
-  { re: /^src\/docs\/upgrade-parcial\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs")] },
+  // As frases dos essenciais (#529) estao presas pelo `tests-docs-essenciais` (no `test-guards`), nos quatro sitios.
+  { re: /^src\/docs\/upgrade-parcial\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   // O §4 e corrido pela suite, e o §1 tambem (a extracao do SHA).
-  { re: /^\.agent\/workflows\/upgrade\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs")] },
+  { re: /^\.agent\/workflows\/upgrade\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs")] },
+  { re: /^\.agent\/rules\/propagation\.md$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
+  // A frase do processo minimo e lida pelo `derivado-maduro` (as duas listas) e comparada com `WORKFLOWS_MINIMO` no
+  // `tests-marca`; a recusa da §2.6 e uma das frases dos essenciais.
+  { re: /^\.agent\/BOOTSTRAP\.md$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs"), S("test-derivado-maduro.mjs"), S("test-simulate-derived.mjs")] },
   // O exemplo de CI de um derivado sem a maquinaria (#429): nenhum gate o le, e esta suite e a unica protecao dele.
   // O par do `cache.yml` (#439) e os leitores e casos que sairam da suite pelo tamanho, tambem.
   { re: /^src\/docs\/exemplos\/(?:cache-sem-maquinaria|dependabot-privado)\.yml$/, verifica: [S("test-ci-exemplo.mjs")] },
@@ -322,7 +327,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/patch\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   // A maturidade saiu do simulador quando ele bateu nas 500 linhas, e traz a sua suite. A
   // regra vem ANTES da geral de `lib/` porque o mapa decide pela primeira que casa.
-  { re: /^\.agent\/scripts\/lib\/derivado-maduro\.mjs$/, verifica: [S("test-derivado-maduro.mjs"), S("test-simulate-derived.mjs")] },
+  // A poda e as duas listas do processo minimo (#529) tambem servem os casos do Guard 25 (`tests-marca`, no `test-guards`).
+  { re: /^\.agent\/scripts\/lib\/derivado-maduro\.mjs$/, verifica: [S("test-derivado-maduro.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // A ordem por alvo (#156) e lida pelo REGISTO e pelo MOTOR da varredura: as duas suites.
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda
@@ -343,8 +349,8 @@ export const SUITES = [
   { re: /^\.claude\/hooks\/lib\/fronteira-dados\.mjs$/, verifica: [".claude/hooks/tests/test-hooks.mjs", S("test-guards.mjs")] },
   { re: /^\.claude\/hooks\//, verifica: [".claude/hooks/tests/test-hooks.mjs", S("test-modo-upgrade.mjs")] },
   { re: /^\.agent\/(rules|workflows)\//, verifica: [S("check-doc-versions.mjs")] },
-  // Qualquer `.md` na RAIZ de `.agent/` — hoje so o `BOOTSTRAP.md`, e ele e lido por tres
-  // guards (12, 13 e 15). A regra e por pasta e nao pelo nome do ficheiro de proposito: escrita
+  // Qualquer `.md` na RAIZ de `.agent/` — hoje nenhum: o `BOOTSTRAP.md` tem regra propria acima (#529), e e lido por
+  // tres guards (12, 13 e 15). A regra e por pasta e nao pelo nome do ficheiro de proposito: escrita
   // a nome, um `.agent/QUALQUER.md` novo voltava a nao gerar obrigacao nenhuma, que e o mesmo
   // buraco outra vez.
   { re: /^\.agent\/[^/]+\.md$/, verifica: [S("check-doc-versions.mjs")] },
