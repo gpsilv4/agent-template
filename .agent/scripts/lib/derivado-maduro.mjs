@@ -260,19 +260,19 @@ export function comoUmDerivadoReal({ dir, ok, fatal }) {
 }
 
 // --- 3g. o derivado que usa os OPT-OUTS ------------------------------------------
-// O template oferece-os e as suites nao os aguentavam (#189): o Modo minimo da §2.6 (podar oito
+// O template oferece-os e as suites nao os aguentavam (#189): o processo minimo da §2.6 (podar nove
 // workflows) deixava o `test-guards` com 3 falhas, e dispensar o Cursor juntava mais 5. As
 // suites do template correm sobre o proprio repo, com o inventario COMPLETO; esta simulacao e o
 // caso oposto — o derivado que dispensou o que e opcional —, e e por isso que os dois juntos
 // cobrem os dois extremos.
 //
-// A lista a podar vem do PROPRIO `BOOTSTRAP.md` (a frase do Modo minimo), e nao escrita aqui:
+// A lista a podar vem do PROPRIO `BOOTSTRAP.md` (a frase do processo minimo), e nao escrita aqui:
 // escrita a mao, envelhecia no primeiro workflow novo, e a simulacao podava outra coisa.
 export function comOptOuts({ dir, ok, fatal }) {
   const bootstrap = leOuNull(join(dir, ".agent/BOOTSTRAP.md")) ?? "";
   const frase = /remover os restantes\*\* \(([^)]*?)(?: —|\))/.exec(bootstrap);
   const podar = frase ? [...frase[1].matchAll(/`([\w-]+)`/g)].map((m) => m[1]) : [];
-  if (podar.length === 0) fatal("nao derivei os workflows do Modo minimo do BOOTSTRAP.md (§2.6) — a frase mudou de forma?");
+  if (podar.length === 0) fatal("nao derivei os workflows do processo minimo do BOOTSTRAP.md (§2.6) — a frase mudou de forma?");
   const apaga = (rel) => {
     try {
       unlinkSync(join(dir, rel));
@@ -301,5 +301,5 @@ export function comOptOuts({ dir, ok, fatal }) {
     if (c !== null) writeFileSync(join(dir, rel), c.replace(/\b\d+ (workflows|comandos|commands)\b/g, `${n} $1`));
   }
   rmSync(join(dir, ".cursor"), { recursive: true, force: true });
-  ok(`derivado com os opt-outs: Modo minimo (${podar.length} workflows podados, ficam ${n}) e sem .cursor/`);
+  ok(`derivado com os opt-outs: processo minimo (${podar.length} workflows podados, ficam ${n}) e sem .cursor/`);
 }

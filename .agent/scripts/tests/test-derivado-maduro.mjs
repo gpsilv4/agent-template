@@ -375,7 +375,7 @@ const comWorkflows = (bootstrap) => {
   w(".cursor/rules/project.mdc", "ponteiro\n");
   return dir;
 };
-const FRASE = "- **Modo minimo**: **remover os restantes** (`audit` — sem uso) na Fase 2.\n";
+const FRASE = "- **Processo minimo**: **remover os restantes** (`audit` — sem uso) na Fase 2.\n";
 await test("comOptOuts: poda o que a §2.6 manda, acerta a contagem e tira o .cursor/", async () => {
   const dir = comWorkflows(FRASE);
   try {
@@ -392,13 +392,13 @@ await test("comOptOuts: poda o que a §2.6 manda, acerta a contagem e tira o .cu
     limpa(dir);
   }
 });
-await test("comOptOuts: sem a frase do Modo minimo no BOOTSTRAP, REPROVA", async () => {
+await test("comOptOuts: sem a frase do processo minimo no BOOTSTRAP, REPROVA", async () => {
   const dir = comWorkflows("# Bootstrap sem a frase\n");
   try {
     comOptOuts({ dir, ...espia() });
     return ["devia ter reprovado"];
   } catch (err) {
-    return err instanceof Recusa && /Modo minimo/.test(err.message) ? [] : [`razao errada: ${err.message}`];
+    return err instanceof Recusa && /processo minimo/.test(err.message) ? [] : [`razao errada: ${err.message}`];
   } finally {
     limpa(dir);
   }

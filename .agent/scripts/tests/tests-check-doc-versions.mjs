@@ -157,8 +157,8 @@ export function registar() {
     for (const f of ["CLAUDE.md", "GEMINI.md"]) dropLinesContaining(dir, f, ".agent/workflows/plan.md");
   }, { code: 1, includes: ['Workflow "plan" nao listado'] });
 
-  /** Um workflow que EXISTE na sandbox, para os testes que tiram um das tabelas. O Modo minimo
-   *  (§2.6) poda oito, e cravar o nome partia o teste no derivado que o seguiu (#189). O preferido
+  /** Um workflow que EXISTE na sandbox, para os testes que tiram um das tabelas. O processo minimo
+   *  (§2.6) poda nove, e cravar o nome partia o teste no derivado que o seguiu (#189). O preferido
    *  se estiver; senao o primeiro que nao seja `review`/`plan`, que tem os seus casos proprios. */
   const umWorkflow = (dir, preferido) => {
     const ws = readdirSync(file(dir, ".agent/workflows")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
