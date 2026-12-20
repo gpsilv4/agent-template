@@ -31,7 +31,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, rmSync, realpathS
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHAVES, MODOS, linhasDaMarca, urlCanonico, semCredenciais, processoDe, WORKFLOWS_DO_TEMPLATE } from "./lib/marca.mjs";
+import { CHAVES, MODOS, linhasDaMarca, urlCanonico, semCredenciais, processoDe, essenciaisEmFalta, WORKFLOWS_DO_TEMPLATE } from "./lib/marca.mjs";
 import { TAG_DE_RELEASE, confirmaTemplateLimpoNumaTag } from "./lib/origem-upgrade.mjs";
 
 const MARCA = ".agent/.template-version";
@@ -88,6 +88,15 @@ function camposAntigos(raiz) {
   return v;
 }
 
+/** O aviso de um workflow ESSENCIAL em falta (#529), em cada gravacao: o §4, o bootstrap e o `--processo` depois de
+ *  uma poda. So avisa — o §4 nao bloqueia o fim do upgrade, e a marca grava-se na mesma; num projeto parcial (sem o
+ *  Guard 25) e o unico sitio onde a falta se ve. */
+function avisaEssenciais(raiz) {
+  const emFalta = essenciaisEmFalta(workflowsDe(raiz));
+  if (emFalta.length === 0) return;
+  console.log(`  AVISO grava-marca: faltam essenciais: ${emFalta.map((w) => `\`${w}\``).join(", ")} — os de \`WORKFLOWS_MINIMO\` nao se podam: trazer do template, como manda a matriz (\`propagation.md\`): o workflow, os wrappers e as linhas das tabelas`);
+}
+
 /** Escreve as chaves que tem valor, pela ordem de `CHAVES`. */
 function grava(raiz, v) {
   const texto = CHAVES.filter((c) => v[c]).map((c) => `${c}: ${v[c]}`).join("\n") + "\n";
@@ -97,6 +106,7 @@ function grava(raiz, v) {
     rmSync(join(raiz, VERSAO_DO_TEMPLATE));
     console.log(`  OK    ${VERSAO_DO_TEMPLATE} apagado: e so do template, e a versao de origem vive no \`versao:\` da marca`);
   }
+  avisaEssenciais(raiz);
 }
 
 const args = process.argv.slice(2);

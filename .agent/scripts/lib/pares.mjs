@@ -379,6 +379,8 @@ const PARES_DO_TEMPLATE = [
     sinal: /(?<![\w.$]|function )fatal\(/,
     neutro: "(() => {})(",
   },
+  // O aviso do §4 (#529): um essencial em falta. Num projeto parcial, sem o Guard 25, e o unico sitio onde se ve.
+  { alvo: ".agent/scripts/grava-marca.mjs", suite: ".agent/scripts/tests/test-modo-upgrade.mjs", sinal: /(?<![\w.$]|function )avisaEssenciais\(/, neutro: "(() => {})(" },
   {
     alvo: ".agent/scripts/check-backlog.mjs",
     suite: ".agent/scripts/tests/test-backlog.mjs",

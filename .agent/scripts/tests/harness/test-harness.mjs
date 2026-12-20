@@ -28,6 +28,7 @@ import { dirname, resolve, join } from "path";
 import { tmpdir } from "os";
 import { TETOS } from "../../guards/sizes.mjs";
 import { NOMES_DE_EXEMPLO } from "../../lib/permissoes.mjs";
+import { WORKFLOWS_MINIMO } from "../../lib/marca.mjs";
 // Re-exportado para as suites nao terem de conhecer dois caminhos: quem monta uma fixture
 // importa tudo do harness.
 import { recongelarContexto } from "./recongelar-contexto.mjs";
@@ -373,12 +374,15 @@ function syntheticSandbox() {
       .flatMap((f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*\/\/ --- (?:Guard )?(\d+[a-z]?):/gm)].map((m) => m[1]))
   ).size;
   // E a tabela 2.2, como a real: e dela que o `bootstrapado()` tira as rules a gerar (#190).
-  w(".agent/BOOTSTRAP.md", `# Bootstrap\n\nO checker corre ${nGuards} guards numerados.\nO template traz 1 workflows.\n\n### 2.2 Ficheiros a GERAR\n\n| \`.agent/rules/business-logic.md\` |\n| \`.agent/rules/pages-architecture.md\` |\n\n### 2.3 Fim\n`);
-  w(".agent/workflows/plan.md", "# /plan\n");
+  w(".agent/BOOTSTRAP.md", `# Bootstrap\n\nO checker corre ${nGuards} guards numerados.\nO template traz ${WORKFLOWS_MINIMO.length} workflows.\n\n### 2.2 Ficheiros a GERAR\n\n| \`.agent/rules/business-logic.md\` |\n| \`.agent/rules/pages-architecture.md\` |\n\n### 2.3 Fim\n`);
+  // Os ESSENCIAIS, e so eles (#529): um derivado sem um deles reprova no Guard 25, e esta fixture tem de dar derivados limpos.
+  for (const wf of WORKFLOWS_MINIMO) w(`.agent/workflows/${wf}.md`, `# /${wf}\n`);
   // O template declara a sua versao (M6 do #195): sem ela, o guard da versao avisa.
   w(".agent/TEMPLATE_VERSION", "v1.0.0\n");
-  w(".claude/commands/plan.md", "---\ndescription: x\n---\n\nLer `.agent/workflows/plan.md`.\n");
-  w(".gemini/commands/plan.toml", 'description = "x"\nprompt = "Le .agent/workflows/plan.md"\n');
+  for (const wf of WORKFLOWS_MINIMO) {
+    w(`.claude/commands/${wf}.md`, `---\ndescription: x\n---\n\nLer \`.agent/workflows/${wf}.md\`.\n`);
+    w(`.gemini/commands/${wf}.toml`, `description = "x"\nprompt = "Le .agent/workflows/${wf}.md"\n`);
+  }
   w(".agent/context/session.md", "# Session\n");
   const entry = [
     "# Entry",
@@ -395,12 +399,12 @@ function syntheticSandbox() {
     "",
     "| Workflow | Ficheiro |",
     "|---|---|",
-    "| Planear | `.agent/workflows/plan.md` |",
+    ...WORKFLOWS_MINIMO.map((wf) => `| ${wf} | \`.agent/workflows/${wf}.md\` |`),
   ].join("\n") + "\n";
   w("CLAUDE.md", entry);
   w("GEMINI.md", entry.replace(/^@(.*)$/gm, "@./$1"));
-  w("AGENTS.md", "# Agents\n\nWorkflows: `plan`\n");
-  w("src/docs/agent-guide.md", "# Guia\n\n| **`/plan`** | Planear |\n");
+  w("AGENTS.md", `# Agents\n\nWorkflows: ${WORKFLOWS_MINIMO.map((wf) => `\`${wf}\``).join(" · ")}\n`);
+  w("src/docs/agent-guide.md", `# Guia\n\n${WORKFLOWS_MINIMO.map((wf) => `| **\`/${wf}\`** | ${wf} |`).join("\n")}\n`);
   w(".nvmrc", "24\n");
   w(".claude/settings.json", JSON.stringify({
     permissions: {

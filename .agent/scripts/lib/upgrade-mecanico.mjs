@@ -28,7 +28,7 @@ import { intactoAMenosDePlaceholders, capturaPlaceholders, valoresDoProjeto } fr
 
 // As categorias (o que se copia, o que e do projeto, o que mudou de casa) vivem em
 // `upgrade-categorias.mjs` (#243); reexportadas para quem ja as importava daqui.
-import { substituivel, PLACEHOLDER, andaFicheiros, PREFIXOS_COPIADOS, MIGRACOES, CONSTANTES_DO_PROJETO } from "./upgrade-categorias.mjs";
+import { substituivel, PLACEHOLDER, andaFicheiros, PREFIXOS_COPIADOS, MIGRACOES, CONSTANTES_DO_PROJETO, voltaSempre, repoeEssencial, essencialReposto } from "./upgrade-categorias.mjs";
 export { substituivel, PLACEHOLDER, andaFicheiros, MIGRACOES, CONSTANTES_DO_PROJETO };
 
 /**
@@ -40,7 +40,7 @@ export { substituivel, PLACEHOLDER, andaFicheiros, MIGRACOES, CONSTANTES_DO_PROJ
  * seguranca tem de parar tudo. Escrever por cima dos ficheiros de um consumidor as cegas e
  * pior do que nao fazer upgrade nenhum.
  *
- * @returns {{repostas: number, trazidos: number, placeholders: number, removidos: object[], migracoes: object[], naoCopiados: object[], substituidos: string[], doProjeto: string[], protegidosMigrados: boolean}}
+ * @returns {{repostas: number, trazidos: number, placeholders: number, removidos: object[], migracoes: object[], naoCopiados: object[], substituidos: string[], essenciais: object[], doProjeto: string[], protegidosMigrados: boolean}}
  *          o que mediu. `naoCopiados` sao `{caminho, razao}`: o que estava no disco do template
  *          e NAO e dele (ignorado pelo git, ou nome de segredo/lixo) — ver `lib/fora-do-template.mjs`. `removidos` sao `{caminho, migrado}`: os ficheiros que sairam do template e o
  *          consumidor ainda tem. `migrado: true` quando o mesmo NOME existe noutro caminho — ou
@@ -205,7 +205,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
     .sort();
 
   // Os VALORES reais dos placeholders, recolhidos dos ficheiros intactos do consumidor (#179).
-  const { recolhe, substitui, emConflito } = valoresDoProjeto(substituto);
+  const { recolhe, substitui, emConflito, unico } = valoresDoProjeto(substituto);
 
   // Guardar os blocos do projeto ANTES de copiar por cima.
   const guardados = [];
@@ -388,6 +388,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   // essa mistura que esta simulacao existe para exercitar.
   let trazidos = 0;
   const novos = [];
+  const repostos = []; // os ESSENCIAIS que o projeto apagou (#529): voltam, fora da verificacao dos conflitos
   const atualizados = [];
   {
     const JA_TRATADO = new Set([".agent/rules/anti-patterns.md", ".agent/rules/anti-patterns-template.md"]);
@@ -432,6 +433,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
         novos.push([sub, novoC]);
         return;
       }
+      if (doConsumidor === null && voltaSempre(sub, dir)) return void repostos.push([sub, leOuNull(join(root, sub))]);
       // Contra a versao antiga A MENOS DOS PLACEHOLDERS (`lib/intacto.mjs`): um so `substituto`
       // dava por customizado todo o ficheiro com o nome real ou com outro placeholder (#179).
       const vals = doConsumidor === null ? null : capturaPlaceholders(doConsumidor, antigo);
@@ -452,7 +454,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   andaFicheiros(dir, (sub, nome) => !doProjeto.has(sub) && substituivel(sub, nome) && nomesEm(readFileSync(join(dir, sub), "utf8")));
   const conflito = emConflito(usados);
   if (conflito) fatal(`placeholders com mais de um valor nos ficheiros intactos: ${conflito} — sem consenso nao sei o que escrever`);
-  for (const [sub, c, escreve] of [...atualizados.map(([s, c]) => [s, c, (t) => t]), ...novos.map(([s, c]) => [s, c, substitui])]) {
+  for (const [sub, c, escreve] of [...atualizados.map(([s, c]) => [s, c, (t) => t]), ...novos.map(([s, c]) => [s, c, substitui]), ...repostos.map(([s, c]) => [s, c, repoeEssencial({ substitui, unico })])]) {
     mkdirSync(dirname(join(dir, sub)), { recursive: true });
     writeFileSync(join(dir, sub), escreve(c));
     trazidos++;
@@ -465,7 +467,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   // esta simulacao, na primeira corrida, que o mostrou.
   let repostosPh = 0;
   andaFicheiros(dir, (sub, nome) => {
-    if (doProjeto.has(sub) || !substituivel(sub, nome)) return;
+    if (doProjeto.has(sub) || repostos.some(([s]) => s === sub) || !substituivel(sub, nome)) return;
     const p = join(dir, sub);
     const c = readFileSync(p, "utf8");
     const n = substitui(c);
@@ -481,6 +483,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
     placeholders: repostosPh,
     removidos,
     substituidos,
+    essenciais: repostos.map(([caminho]) => essencialReposto(root, dir, caminho)),
     // As colisoes do adotado que caem no que o motor copia, que o projeto AINDA tem e de que o
     // template AINDA tem o caminho: ficaram como o projeto as tinha. As outras nao sao noticia.
     doProjeto: [...doProjeto]

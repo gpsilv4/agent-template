@@ -110,6 +110,17 @@ Os workflows sao sequencias de passos que o Agente executa para tarefas especifi
 
 > **Como sao invocados:** os workflows vivem em `.agent/workflows/` e sao lidos **on-demand** (nao carregam sempre no contexto). No **Claude Code** e no **Gemini CLI** existem tambem como slash commands nativos, em `.claude/commands/` e `.gemini/commands/` (wrappers finos). Com **outro agente** (Cursor, Copilot, Codex), dizes _"corre o /plan"_ ou _"segue `.agent/workflows/plan.md`"_ — le o mesmo ficheiro. O `.claude/` (commands, `agents/` subagentes — os tres sem Write/Edit; dois com o Bash limitado, o `debugger` com Bash livre —, `settings.json` de permissions) e so-Claude; os outros ignoram-no. **O que se perde fora do Claude Code esta listado no `README.md`** (fronteira de permissoes, subagente da Fase 4, slash commands) — a logica nao, essa vive toda em `.agent/`. Entry cross-tool: `AGENTS.md`, com ponteiros finos em `.github/copilot-instructions.md` e `.cursor/rules/*.mdc` porque sao esses os ficheiros que o Copilot e o Cursor carregam.
 
+> **Dois eixos, independentes.** O **processo** (que workflows o projeto tem) e a **maquinaria** (os guards, as suites, a
+> varredura e os simuladores) escolhem-se em separado, e qualquer combinacao dos dois e possivel:
+>
+> | Eixo | Valores | Onde fica | Como mudar depois |
+> |---|---|---|---|
+> | Processo | `minimo` (so os de `WORKFLOWS_MINIMO`), `completo` (todos), `a-medida` | `processo:` da marca, calculado dos workflows no disco | podar ou acrescentar (`propagation.md`), e `grava-marca.mjs --processo` (num projeto `parcial`, que nao o tem, o §4 do proximo `/upgrade` recalcula-o) |
+> | Maquinaria | `completo`, `parcial` (so a fronteira — os hooks e o `.githooks/` — e nada do resto) | `modo:` da marca, quando existe | `src/docs/upgrade-parcial.md` |
+>
+> Os essenciais (`WORKFLOWS_MINIMO`, em `.agent/scripts/lib/marca.mjs`) nunca se podam: o Guard 25 reprova sem um
+> deles (num projeto `parcial`, que nao tem guards, avisa o §4 do `/upgrade`), e o proximo `/upgrade` repoe-no (#529).
+
 ---
 
 ## 6. Backlog (`.agent/context/backlog.md`)

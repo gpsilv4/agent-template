@@ -269,10 +269,27 @@ export function comoUmDerivadoReal({ dir, ok, fatal }) {
 // A lista a podar vem do PROPRIO `BOOTSTRAP.md` (a frase do processo minimo), e nao escrita aqui:
 // escrita a mao, envelhecia no primeiro workflow novo, e a simulacao podava outra coisa.
 export function comOptOuts({ dir, ok, fatal }) {
-  const bootstrap = leOuNull(join(dir, ".agent/BOOTSTRAP.md")) ?? "";
-  const frase = /remover os restantes\*\* \(([^)]*?)(?: —|\))/.exec(bootstrap);
-  const podar = frase ? [...frase[1].matchAll(/`([\w-]+)`/g)].map((m) => m[1]) : [];
+  const { podar } = listasDoMinimo(leOuNull(join(dir, ".agent/BOOTSTRAP.md")));
   if (podar.length === 0) fatal("nao derivei os workflows do processo minimo do BOOTSTRAP.md (§2.6) — a frase mudou de forma?");
+  const n = podaWorkflows(dir, podar);
+  rmSync(join(dir, ".cursor"), { recursive: true, force: true });
+  ok(`derivado com os opt-outs: processo minimo (${podar.length} workflows podados, ficam ${n}) e sem .cursor/`);
+}
+
+/** As DUAS listas da frase do processo minimo (`BOOTSTRAP.md` §1, a decisao de arranque): os essenciais e os que se
+ *  podam, lidas num so sitio (#529). Um teste no template compara os essenciais com `WORKFLOWS_MINIMO`. Uma lista
+ *  vazia e a frase que mudou de forma. */
+export function listasDoMinimo(bootstrap) {
+  const lista = (re) => {
+    const m = re.exec(bootstrap ?? "");
+    return m ? [...m[1].matchAll(/`([\w-]+)`/g)].map((x) => x[1]) : [];
+  };
+  return { essenciais: lista(/workflows essenciais \(([^)]*?)(?: —|\))/), podar: lista(/remover os restantes\*\* \(([^)]*?)(?: —|\))/) };
+}
+
+/** Poda workflows como a §2.6 manda: o ficheiro, os dois wrappers, as linhas das tabelas, e as citacoes do NUMERO
+ *  (o Guard 12e reprova se ficarem). Devolve quantos ficam. */
+export function podaWorkflows(dir, podar) {
   const apaga = (rel) => {
     try {
       unlinkSync(join(dir, rel));
@@ -300,6 +317,5 @@ export function comOptOuts({ dir, ok, fatal }) {
     const c = leOuNull(join(dir, rel));
     if (c !== null) writeFileSync(join(dir, rel), c.replace(/\b\d+ (workflows|comandos|commands)\b/g, `${n} $1`));
   }
-  rmSync(join(dir, ".cursor"), { recursive: true, force: true });
-  ok(`derivado com os opt-outs: processo minimo (${podar.length} workflows podados, ficam ${n}) e sem .cursor/`);
+  return n;
 }

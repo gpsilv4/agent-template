@@ -39,6 +39,7 @@ import { registar as registarAdotado } from "./tests-upgrade-adotado.mjs";
 import { registar as registarPlaceholders } from "./tests-upgrade-placeholders.mjs";
 import { registar as registarConstantes } from "./tests-upgrade-constantes.mjs";
 import { registar as registarWrappers } from "./tests-upgrade-wrappers.mjs";
+import { registar as registarEssenciais } from "./tests-upgrade-essenciais.mjs";
 import { registar as registarGuardas } from "./tests-upgrade-guardas.mjs";
 import { registar as registarOrigem } from "./tests-upgrade-origem.mjs";
 import { contaLinhas, LIMITE } from "../guards/sizes.mjs";
@@ -57,6 +58,7 @@ registarAdotado();
 registarPlaceholders();
 registarConstantes();
 registarWrappers();
+registarEssenciais();
 registarGuardas();
 registarOrigem();
 
