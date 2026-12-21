@@ -168,6 +168,9 @@ export function registar() {
   const CASOS = 10;
   if (ehDerivado(ler)) {
     console.log(`  SKIP  trazer de volta: ${CASOS} casos — a prova corre no template: este projeto nao tem a fonte (os workflows podaveis com os placeholders)`);
+    // Um modulo que nao regista nada reprova no registo de suites — e o salto e uma decisao que
+    // se afirma: aqui o projeto e derivado (o `ehDerivado` acima), e os casos nao correram.
+    registarResultado("trazer de volta: num derivado salta com SKIP visivel, e nenhum caso corre", ehDerivado(ler) ? [] : ["nao e derivado"]);
     return;
   }
   let corridas = 0;
