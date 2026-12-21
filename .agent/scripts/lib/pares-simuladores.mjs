@@ -67,12 +67,45 @@ export const PARES_DOS_SIMULADORES = [
     neutro: "(() => {})(",
   },
   {
+    // O leitor das `colisoes` de um ADOTADO (#290), movido do motor para lhe dar folga (#529): os mesmos dois `fatal()`,
+    // medidos pela mesma suite (o `tests-upgrade-adotado.mjs` passa-lhe um manifesto ilegivel e um interrompido).
+    alvo: ".agent/scripts/lib/upgrade-categorias.mjs",
+    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
+    sinal: /(?<![\w.$])fatal\(/,
+    neutro: "(() => {})(",
+  },
+  {
     // A excecao ao "apagado nao volta" (#529): um ESSENCIAL volta sempre. O neutro e o comportamento de antes (nenhum
     // volta), e o `tests-upgrade-essenciais.mjs` reprova sem ele.
     alvo: ".agent/scripts/lib/upgrade-mecanico.mjs",
     suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
     sinal: /(?<![\w.$]|function )voltaSempre\(/,
     neutro: "(() => false)(",
+  },
+  {
+    // O wrapper so para uma pasta que o projeto tem (#529): o neutro e o `.claude/` a entrar inteiro, como antes, e o
+    // `tests-upgrade-wrappers.mjs` reprova (o Claude) — o do Gemini tambem, que perdia o `temGemini`.
+    alvo: ".agent/scripts/lib/upgrade-mecanico.mjs",
+    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
+    sinal: /(?<![\w.$]|function )semPastaDeWrapper\(/,
+    neutro: "(() => false)(",
+  },
+  {
+    // Um workflow que SAIU (#367): as linhas a TIRAR, e nunca MIGRACAO. Os neutros sao a lista sem linhas, um
+    // `copiado` sempre verdadeiro (um `x.md` na maquinaria passava o workflow a MIGRADO), e um wrapper que sai sem o
+    // seu workflow (o `{}` nao e `null` nem nome nenhum: o de um workflow ADOTADO saia).
+    alvo: ".agent/scripts/lib/upgrade-mecanico.mjs",
+    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
+    sinal: /(?<![\w.$]|function )(?:workflowRetirado|copiado|workflowDoWrapper)\(/,
+    neutro: "(() => ({}))(",
+  },
+  {
+    // A copia da 2b e do simulador tira o workflow como o §2 manda (#367): o neutro e o `rm` so dos ficheiros, e o
+    // numero fica errado (o Guard 12e, no `tests-upgrade-essenciais.mjs`).
+    alvo: ".agent/scripts/lib/ciclo-workflows.mjs",
+    suite: ".agent/scripts/tests/test-simulate-upgrade.mjs",
+    sinal: /(?<![\w.$]|function )podaWorkflows\(/,
+    neutro: "(() => 0)(",
   },
   {
     // A ORIGEM do upgrade (#490): as guardas que o motor e a 2b chamam antes de ler o template. Um

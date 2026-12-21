@@ -73,4 +73,55 @@ export function registar() {
       const v = c.ler(X);
       return v === null ? [] : ["a pasta do Gemini apareceu num projeto que nao a tinha (o Guard 6 le a falta como opt-out)"];
     }));
+
+  // A mesma regra para o Claude (#529, `semPastaDeWrapper`): o `.claude/` entrava inteiro. O controlo e o mesmo cenario
+  // num projeto que tem a pasta.
+  test("o wrapper do Claude de um workflow NOVO so chega a um projeto com .claude/commands (#529)", () => [
+    ...mede({ ontem: {}, hoje: { [CX]: cmd("x") } }, (c) => (c.ler(CX) === null ? [] : ["a pasta do Claude apareceu num projeto que nao a tinha"])),
+    ...mede({ ontem: { [CO]: cmd("outro") }, hoje: { [CO]: cmd("outro"), [CX]: cmd("x") } }, (c) => (c.ler(CX) === cmd("x") ? [] : [`controlo: com a pasta, ficou ${JSON.stringify(c.ler(CX))}`])),
+  ]);
+
+  // #367: um workflow que SAIU do template sai com os wrappers, nunca como MIGRACAO — nem com um `x.md` na maquinaria
+  // copiada, que e o que a regra do nome leria como "mudou de pasta". O controlo: o que fica, nao sai.
+  test("um workflow que SAIU do template entra nos removidos com os dois wrappers, e o que fica nao (#367)", () => {
+    const ontem = { [WX]: "# x\n", [CX]: cmd("x"), [X]: toml("x"), [WO]: "# outro\n", [CO]: cmd("outro"), [OUTRO]: toml("outro"), ".agent/scripts/notas/x.md": "# notas\n" };
+    const hoje = { ...ontem, [WX]: null, [CX]: null, [X]: null };
+    return mede({ ontem, hoje }, (c) => {
+      const r = c.medido.removidos.map(({ caminho, migrado }) => `${caminho}${migrado ? " MIGRADO" : ""}`).sort();
+      return r.join() === [CX, X, WX].sort().join() ? [] : [`os removidos: ${JSON.stringify(c.medido.removidos)}`];
+    });
+  });
+
+  // O leitor do 529b-1: num ADOTADO, o workflow pode ser do projeto (uma colisao) e o wrapper do template (a adocao
+  // copia o ausente). O template retira-o: o wrapper fica, senao a proposta punha o Guard 6 a reprovar. O controlo e o
+  // mesmo cenario sem a colisao.
+  test("o wrapper de um workflow que e do projeto ADOTADO nao sai com o do template (#367)", () => {
+    const ontem = { [WX]: "# x\n", [CX]: cmd("x") };
+    const hoje = { [WX]: null, [CX]: null };
+    const manifesto = JSON.stringify({ estado: "commitado", colisoes: [WX] });
+    const sai = (consumidor) => mede({ ontem, hoje, consumidor }, (c) => c.medido.removidos.map((r) => r.caminho).sort().join());
+    const adotado = sai({ [WX]: "# o x do projeto\n", [CX]: cmd("x"), ".agent/adocao.json": manifesto });
+    const controlo = sai({ [WX]: "# x\n", [CX]: cmd("x") });
+    return [
+      ...(adotado === "" ? [] : [`adotado: sairam ${adotado}`]),
+      ...(controlo === [CX, WX].sort().join() ? [] : [`controlo: sem a colisao sairam ${controlo}`]),
+    ];
+  });
+
+  // So as LINHAS DE TABELA saem: a prosa que cita o workflow (o guia cita o `/plan` num paragrafo) nao e uma linha a
+  // tirar. O controlo e a linha da tabela no mesmo ficheiro.
+  test("as linhas a TIRAR de um workflow que saiu sao so as das tabelas, nunca a prosa (#367)", () => {
+    const guia = "# Guia\n\n| Comando | Uso |\n|---|---|\n| `/x` | x |\n\nO `/x` e o que se corre antes do `/outro`.\n";
+    const ontem = { [WX]: "# x\n", "src/docs/agent-guide.md": guia };
+    return mede({ ontem, hoje: { [WX]: null } }, (c) => {
+      const l = c.medido.removidos.find((r) => r.caminho === WX)?.linhas?.map((x) => x.linha).join(" / ");
+      return l === "| `/x` | x |" ? [] : [`as linhas a TIRAR: ${l}`];
+    });
+  });
 }
+
+const WX = ".agent/workflows/x.md";
+const WO = ".agent/workflows/outro.md";
+const CX = ".claude/commands/x.md";
+const CO = ".claude/commands/outro.md";
+const cmd = (w) => `Le e segue \`.agent/workflows/${w}.md\`.\n`;

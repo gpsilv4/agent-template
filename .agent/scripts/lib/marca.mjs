@@ -6,7 +6,7 @@
  * de linhas do Guard 25 e do `grava-marca.mjs` (`TP8`). Os leitores de UM campo (o §1, o `versaoDeOrigem`, o
  * `modoDaMarca`) ficam com o seu: ancorados no nome da chave, leem tambem as marcas de antes do formato.
  *
- *   commit: <40 hex>                  o SHA do template de onde o projeto veio (ou `desconhecido`: o Modo B)
+ *   commit: <40 hex>                  o SHA do template de onde o projeto veio (ou `desconhecido`: so sem `versao:` e o Modo B)
  *   versao: vX.Y.Z[-pre]              a tag desse commit (num clone do template fora de uma tag, a anterior)
  *   template: https://<host>/<dono>/<repo>.git
  *   data: AAAA-MM-DD

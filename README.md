@@ -298,6 +298,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── baseline-superficie.mjs <- The test-surface baseline (what "before" means)
     │   ├── superficie-contaveis.mjs <- What the test surface measures by COUNT (workflows, PARES, verifiers, hooks) (#400)
     │   ├── derivado-maduro.mjs <- A derived project with real, accumulated customisations
+    │   ├── ciclo-workflows.mjs <- A workflow's way out: the §2.6 pruning, and what /upgrade has a project remove (#367)
     │   ├── derivado-docs.mjs   <- The bootstrap's docs steps the derived simulation replays (docs/README.md, docs/legal/)
     │   ├── pares.mjs           <- The mutation sweep's target/suite table (data, not logic)
     │   ├── pares-hooks.mjs     <- ...its entries for .claude/hooks/, joined in the same place

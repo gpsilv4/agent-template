@@ -79,11 +79,18 @@ export const linhasRemovidos = (removidos, desde, sai = new Set()) => {
     // Os da FRONTEIRA tambem aparecem no bloco dela, com o `rm` que e do utilizador (#317): marcados, para a
     // mesma remocao nao ser lida como duas — nem aprovada ao agente, que nao a pode fazer. `sai` e o que o
     // bloco da 2b de facto lista: no modo template nao ha bloco, e nada se marca.
-    ...removidos.map(({ caminho, migrado }) => {
+    ...removidos.flatMap(({ caminho, migrado, linhas = [] }) => {
       const marca = migrado ? "   (MIGRADO: o mesmo nome existe noutra pasta)" : "";
       const daFronteira = sai.has(caminho);
-      return `        ${caminho}${marca}${daFronteira ? "   (FRONTEIRA: o rm e do utilizador, no bloco da fronteira)" : ""}`;
+      // Um WORKFLOW que saiu (#367) leva as linhas das tabelas de entrada: sem as tirar, os Guards 7/9 reprovam.
+      return [
+        `        ${caminho}${marca}${daFronteira ? "   (FRONTEIRA: o rm e do utilizador, no bloco da fronteira)" : ""}`,
+        ...linhas.map(({ ficheiro, linha, onde }) => `          TIRAR de ${ficheiro}${onde ? ` (${onde})` : ""}:  ${linha}`),
+      ];
     }),
+    ...(removidos.some((r) => r.linhas)
+      ? ["        Num workflow que saiu, o §2 tira cada TIRAR acima e acerta as citacoes do numero de workflows (Guard 12e)."]
+      : []),
     ...(migrados
       ? [
           `        ${migrados} sao MIGRACAO, nao limpeza — adiar a remocao deixa o projeto`,

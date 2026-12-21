@@ -7,14 +7,13 @@
  * Desligada a excecao (o par `voltaSempre(` em `PARES`), fica vermelho todo o caso que espera um essencial de volta;
  * verdes, so as metades "nao volta" (o podavel, e o wrapper sem a pasta).
  *
- * O ultimo caso e de ponta a ponta, pela 2b (`contraProjeto`), com o `check-doc-versions` e os `guards/` REAIS dos dois
+ * O penultimo caso e de ponta a ponta, pela 2b (`contraProjeto`), com o `check-doc-versions` e os `guards/` REAIS dos dois
  * lados: o motor repoe o workflow, mas as linhas das tabelas sao do agente, no §2. A 2b anuncia o que passa a reprovar
  * e imprime as linhas a escrever; escritas essas linhas e mais nada, a bateria fica sem um aviso do `review`. Isto
  * prova que a instrucao CHEGA ao agente e que basta. Nao prova que o agente a segue.
  *
- * Fora do ambito, e escrito aqui para nao se perder (529b): um workflow NOVO do template (o ramo `antigo === null` do
- * motor) escreve o wrapper do Claude mesmo num projeto sem `.claude/commands` — a assimetria que o `voltaSempre` fecha
- * so para os essenciais.
+ * O ultimo caso e o inverso (#367, 529b): um workflow que SAIU do template sai com as linhas a TIRAR, e a copia da 2b
+ * mede-o com elas tiradas. O wrapper de um workflow NOVO num projeto sem a pasta esta no `tests-upgrade-wrappers.mjs`.
  *
  * NAO e um entry point. O `test-simulate-upgrade.mjs` importa-o e chama `registar()`.
  */
@@ -109,6 +108,42 @@ export function registar() {
     ]));
 
   test("de ponta a ponta: a 2b anuncia os Guards 7/9 do essencial reposto, e as linhas que imprime bastam (#529)", pontaAPontaDa2b);
+  test("de ponta a ponta: um workflow que SAIU do template sai da 2b com as linhas a TIRAR, e a bateria nao reprova (#367)", pontaAPontaDoRetirado);
+}
+
+// O inverso do essencial: o `grill` sai do template. A 2b lista-o com os wrappers, imprime as linhas a TIRAR, e mede a
+// copia como o §2 a deixa (`aplicaRemovidos`: as linhas e o NUMERO). Os Guards 7/9 so medem workflow -> tabela, logo uma
+// linha a mais nao reprova; o que reprova e a citacao do numero num ficheiro do projeto (o Guard 12e). O controlo e a
+// copia como a 2b a media antes do #367, so com os ficheiros apagados: o `README.md` do projeto fica a dizer 6.
+function pontaAPontaDoRetirado() {
+  const COM = [...ESSENCIAIS, "grill"];
+  const r = contraProjeto({
+    ontem: { ...REAIS, ...CI, ...entradas(COM), "README.md": "# T\n\n6 workflows.\n" },
+    hoje: { ...entradas(ESSENCIAIS), [W("grill")]: null, [C("grill")]: null, "README.md": "# T\n\n5 workflows.\n" },
+    projeto: { "README.md": "# Meu\n\nOs 6 workflows, adaptados.\n" },
+  });
+  const anuncio = exige(r, {
+    codigo: 0,
+    inclui: [W("grill"), C("grill"), `TIRAR de CLAUDE.md:  | grill | \`${W("grill")}\` |`, "TIRAR de AGENTS.md (na lista de workflows, so o token):  `grill`", "TIRAR de src/docs/agent-guide.md:  | `/grill` | grill |"],
+    exclui: ["MIGRADO", "mas existem 5 workflows"],
+  });
+  const linhas = [...r.out.matchAll(/TIRAR de ([^\s:]+)/g)].map((m) => m[1]);
+  // O controlo: so os ficheiros apagados, com as tabelas intactas — o que a copia da 2b media antes do #367.
+  const dir = `${r.proj}-so-rm`;
+  let antes = "";
+  try {
+    cpSync(r.proj, dir, { recursive: true });
+    for (const rel of [W("grill"), C("grill")]) rmSync(join(dir, rel), { force: true });
+    antes = spawnSync(process.execPath, [join(dir, ".agent/scripts/check-doc-versions.mjs")], { encoding: "utf8" }).stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return [
+    ...anuncio,
+    ...espera(linhas.join() === "CLAUDE.md,GEMINI.md,src/docs/agent-guide.md,AGENTS.md", `as linhas a TIRAR: ${linhas.join()}`),
+    ...espera(r.out.includes("acerta as citacoes do numero de workflows (Guard 12e)"), "a 2b nao manda acertar o numero"),
+    ...espera(antes.includes('README.md diz "6 workflows" mas existem 5 workflows'), `controlo: so com os ficheiros apagados, o Guard 12e devia reprovar: ${antes.slice(0, 300)}`),
+  ];
 }
 
 // --- De ponta a ponta, pela 2b ------------------------------------------------------------------------------------------

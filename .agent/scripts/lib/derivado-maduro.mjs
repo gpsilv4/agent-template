@@ -23,11 +23,12 @@
  * @param ok     reporter de sucesso do simulador
  * @param fatal  recusa do simulador: avisa e sai `!= 0` na hora
  */
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, unlinkSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "fs";
 import { pathToFileURL } from "url";
 import { join, dirname } from "path";
 import { aplica } from "./patch.mjs";
 import { leOuNull } from "./ficheiros.mjs";
+import { podaWorkflows } from "./ciclo-workflows.mjs"; // a poda da §2.6, partilhada com o `/upgrade` (#529)
 
 // --- 3c. o derivado com HISTORIA, e nao so o dia 1 --------------------------------
 // PORQUE EXISTE: este simulador validava o **dia 1**. O derivado que ele construia tinha zero
@@ -285,37 +286,4 @@ export function listasDoMinimo(bootstrap) {
     return m ? [...m[1].matchAll(/`([\w-]+)`/g)].map((x) => x[1]) : [];
   };
   return { essenciais: lista(/workflows essenciais \(([^)]*?)(?: —|\))/), podar: lista(/remover os restantes\*\* \(([^)]*?)(?: —|\))/) };
-}
-
-/** Poda workflows como a §2.6 manda: o ficheiro, os dois wrappers, as linhas das tabelas, e as citacoes do NUMERO
- *  (o Guard 12e reprova se ficarem). Devolve quantos ficam. */
-export function podaWorkflows(dir, podar) {
-  const apaga = (rel) => {
-    try {
-      unlinkSync(join(dir, rel));
-    } catch {
-      /* um wrapper que a copia nao tem: nada a podar */
-    }
-  };
-  for (const w of podar) {
-    for (const rel of [`.agent/workflows/${w}.md`, `.claude/commands/${w}.md`, `.gemini/commands/${w}.toml`]) apaga(rel);
-    for (const rel of ["CLAUDE.md", "GEMINI.md", "src/docs/agent-guide.md"]) {
-      const c = leOuNull(join(dir, rel));
-      if (c !== null) writeFileSync(join(dir, rel), c.split("\n").filter((l) => !l.includes(`workflows/${w}.md`) && !l.includes(`\`/${w}\``)).join("\n"));
-    }
-    const agents = leOuNull(join(dir, "AGENTS.md"));
-    if (agents !== null) writeFileSync(join(dir, "AGENTS.md"), agents.replace(`\`${w}\` · `, "").replace(` · \`${w}\``, ""));
-  }
-  // A §2.6 manda acertar as citacoes do NUMERO de workflows; o Guard 12e reprova se ficarem.
-  let n = 0;
-  try {
-    n = readdirSync(join(dir, ".agent/workflows")).filter((f) => f.endsWith(".md")).length;
-  } catch {
-    /* uma copia sem a pasta (a fixture minima): nada a contar, nada a acertar */
-  }
-  if (n > 0) for (const rel of ["README.md", ".agent/BOOTSTRAP.md", ".agent/rules/scripts-guide.md", "CLAUDE.md", "GEMINI.md", "AGENTS.md", "src/docs/agent-guide.md"]) {
-    const c = leOuNull(join(dir, rel));
-    if (c !== null) writeFileSync(join(dir, rel), c.replace(/\b\d+ (workflows|comandos|commands)\b/g, `${n} $1`));
-  }
-  return n;
 }

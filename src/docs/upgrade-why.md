@@ -974,6 +974,14 @@ continua a funcionar sem os nomes, e um novo sem a lib recusa com a razao — nu
 - **Quem avisa.** O Guard 25 reprova um derivado sem um essencial (fora da marca: corre tambem sem ela), e o §4 avisa
   num projeto parcial, onde o guard nao corre. A classe da taxonomia e a **verificacao nova sem dados** — e a
   decisao aqui e sempre "acrescentar o que falta".
+- **O inverso: um workflow que SAI do template (#367, 529b).** Entra na lista do que saiu, com os dois wrappers
+  (`PREFIXOS_QUE_SAEM`), e nunca como MIGRACAO: um renomeado chega como novo. A 2b imprime cada linha a `TIRAR` das
+  tabelas, e a copia que mede tira-as como a poda do `BOOTSTRAP.md` §2.6 (`lib/ciclo-workflows.mjs`, a mesma funcao).
+  Os Guards 7/9 so medem workflow -> tabela, logo uma linha a mais nao reprova: fica a mandar o agente para um
+  ficheiro que nao existe. O que reprova e o numero (o Guard 12e). E um wrapper novo so chega a uma pasta que o
+  projeto tem, nos dois agentes (`semPastaDeWrapper`): o `.claude/` entrava inteiro.
+- **`commit: desconhecido` nao e o Modo B** quando a marca tem `versao:`: o commit resolve-se pela tag. O Guard 25
+  diz qual dos dois; so sem `versao:` e o Modo B.
 
 ## Porque o template de um upgrade e um clone limpo numa tag (#490)
 
