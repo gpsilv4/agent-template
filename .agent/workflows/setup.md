@@ -131,7 +131,7 @@ a unica que nenhum guard verificava — logo era a primeira a envelhecer. Os Gua
 validam as outras quatro (o 7 a do `CLAUDE.md`, o 2 o espelho `GEMINI.md`, o 9 as do `AGENTS.md` e
 do `agent-guide.md`).
 
-Os dois que interessam no primeiro dia: **`/grill`** antes de um ticket `L` ou ambiguo, e
+Os dois que interessam no primeiro dia: **`/grill`** (se existir) antes de um ticket `L` ou ambiguo, e
 **`/review`** antes de qualquer commit.
 
 ## 10. Convencoes Importantes

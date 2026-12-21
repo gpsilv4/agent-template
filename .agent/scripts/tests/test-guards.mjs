@@ -34,7 +34,8 @@ import { registaDescobertos, resumoDescoberta, ENTRY_POINTS } from "../lib/regis
 // `tests-commit-msg-tesoura.mjs` exercita a tesoura do `.githooks/lib/commit-msg.mjs` com commits verdadeiros (#399), e o
 // `tests-estrutura-workflow.mjs` os defeitos de estrutura do gate, `lib/estrutura-workflow.mjs` (o dono na varredura, #382), e o
 // `tests-saltos-variavel.mjs` os passos que saltam por uma variavel, `lib/saltos-variavel.mjs` (o dono na varredura, #353), e o
-// `tests-passos-novos.mjs` os passos novos antes das suites, `lib/passos-novos.mjs` (o dono na varredura, #362).
+// `tests-passos-novos.mjs` os passos novos antes das suites, `lib/passos-novos.mjs` (o dono na varredura, #362). O
+// `tests-referencias-workflow.mjs` exercita o `lib/referencias-workflow.mjs` e o `check-referencias-workflow.mjs` (#529).
 // Fica escrito porque o mapa de suites exige que a suite
 // **fale** do modulo que verifica, e a descoberta, sendo automatica, nao o nomeia em lado nenhum.
 import { fileURLToPath } from "url";

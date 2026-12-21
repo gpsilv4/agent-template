@@ -121,6 +121,55 @@ Os workflows sao sequencias de passos que o Agente executa para tarefas especifi
 > Os essenciais (`WORKFLOWS_MINIMO`, em `.agent/scripts/lib/marca.mjs`) nunca se podam: o Guard 25 reprova sem um
 > deles (num projeto `parcial`, que nao tem guards, avisa o §4 do `/upgrade`), e o proximo `/upgrade` repoe-no (#529).
 
+### Apagar um workflow, ou trazer um de volta
+
+<!-- receitas-workflows -->
+O `$TPL` e um clone local do template, na tag da `versao:` da marca deste projeto (`.agent/.template-version`) — como
+no §1 do `/upgrade`: `git -C "$TPL" checkout <versao>`. Nunca o `HEAD`: o que vem de la chegava mais novo do que o
+resto do projeto. Num projeto `parcial`, que nao tem os scripts, cada `node .agent/scripts/<x>.mjs` destas receitas
+corre-se do `$TPL`, com `--projeto=.` onde o script o aceita.
+
+**Antes de apagar um workflow `<w>`** (#529, #367):
+
+1. Se `<w>` e essencial (`WORKFLOWS_MINIMO`), recusar, com a razao: o Guard 25 reprova sem ele, e o proximo
+   `/upgrade` repoe-no.
+2. `node .agent/scripts/check-referencias-workflow.mjs <w>` lista quem o cita: `TABELA` (a poda tira), `ISENTA` (ja
+   diz "se existir") e `DECIDIR` (prosa que cita o workflow). Num `parcial`:
+   `node "$TPL/.agent/scripts/check-referencias-workflow.mjs" --projeto=. <w>`.
+3. Mostrar ao utilizador o que muda no fluxo (ex.: "sem o `/grill`, um ticket `L` vai direto a Fase 0").
+4. Decidir cada linha `DECIDIR` no mesmo passo: se MANDA o agente para o workflow, acerta-la (um "se existir", ou
+   reescrever a frase); se so o descreve (um exemplo, a historia de uma regra), deixar estar — e e uma decisao, nao um
+   esquecimento. Ou desistir de apagar.
+5. Apagar o workflow, os wrappers (`.claude/commands/<w>.md`, `.gemini/commands/<w>.toml`) e as linhas `TABELA` (no
+   `AGENTS.md`, so o token na lista, nunca a linha), e acertar a contagem "N workflows" (Guard 12e), achada com
+   `grep -rniE '[0-9]+ (workflows|comandos|commands)' README.md .agent/ src/docs/ *.md`.
+6. `node .agent/scripts/grava-marca.mjs --processo` (so num projeto `completo`; num `parcial` recalcula o §4 do
+   proximo `/upgrade`).
+
+**Trazer de volta um workflow `<w>`** (os que faltam: `check-referencias-workflow.mjs --em-falta`):
+
+1. A fonte e o `$TPL` (acima), nunca o `HEAD`.
+2. Se o `.agent/adocao.json` tem uma colisao com esse nome, parar e perguntar: o nome e do projeto.
+3. Copiar `$TPL/.agent/workflows/<w>.md` e os wrappers, so para as pastas que o projeto tem (`.claude/commands/`,
+   `.gemini/commands/`).
+4. As linhas das tabelas, uma por ponto de entrada que o projeto tem, copiadas da mesma tabela do `$TPL`:
+   - `CLAUDE.md`/`GEMINI.md`: `grep -n '^|.*\.agent/workflows/<w>\.md' "$TPL/<f>"`;
+   - `src/docs/agent-guide.md`: ``grep -n '^|.*`/<w>`' "$TPL/src/docs/agent-guide.md"``;
+   - `AGENTS.md`: o token `` `<w>` `` na lista de workflows.
+
+   Cada linha entra na posicao que tem no template: a seguir a linha da tabela que a precede la (se essa tambem faltar,
+   a seguir a ultima anterior que exista; sem nenhuma, logo depois do separador `|---|` da tabela).
+5. Os placeholders do template (duas chavetas, um nome em MAIUSCULAS e `_`, duas chavetas — o Guard 13) nos ficheiros
+   copiados E nas linhas do passo 4: cada um pelo valor que o projeto ja usa no mesmo sitio de outro ficheiro (ex.: o
+   nome do projeto no `CLAUDE.md`); sem um valor unico, perguntar. O `{{args}}` dos wrappers do Gemini fica. No fim,
+   `grep -nE '\{\{[A-Z_]+\}\}'` sobre os ficheiros copiados e os pontos de entrada tocados da vazio.
+6. As adaptacoes da §2.6 do bootstrap (`$TPL/.agent/BOOTSTRAP.md`: o do projeto foi apagado) para os que as tem
+   (`setup`, `e2e-tests`, `security-tests`, `design-review`).
+7. A contagem "N workflows" sobe 1 (Guard 12e; o `grep` do passo 5 de cima), e, num projeto `completo`,
+   `node .agent/scripts/check-doc-versions.mjs` passa (num `parcial`, sem guards, os `grep` dos passos 4, 5 e 7).
+8. `node .agent/scripts/grava-marca.mjs --processo` (so num projeto `completo`).
+<!-- /receitas-workflows -->
+
 ---
 
 ## 6. Backlog (`.agent/context/backlog.md`)
@@ -139,7 +188,7 @@ O backlog e o documento central de trabalho pendente, organizado por prioridade:
 - Items concluidos saem das tabelas ativas e passam para o "Historico" em `backlog-archive.md` (nao carregado no contexto)
 - O `/audit` guarda cada baseline datada em `.agent/context/audit-history.md` — acumulado e **nao** carregado no contexto (criado na primeira corrida)
 - Sprints organizam a ordem de execucao com dependencias entre items
-- O Agente consulta o backlog antes de planear (`/plan`), corrigir (`/debug`) ou refatorar (`/refactor`)
+- O Agente consulta o backlog antes de planear (`/plan`), corrigir (`/debug`) ou refatorar (`/refactor`, se existir)
 
 ---
 
@@ -152,8 +201,8 @@ O backlog e o documento central de trabalho pendente, organizado por prioridade:
 2. (implementar codigo)
 3. /review    -> antes de fazer commit (build, logica, mobile, seguranca)
 4. commit + git push -> Preview URL (se o hosting a gerar por branch)
-5. /e2e-tests -> correr testes E2E contra a Preview URL, ou localmente
-6. /security-tests -> se o §0 dele se aplica (uma rota, um formulario, um header, uma tabela ou uma dependencia novos)
+5. /e2e-tests -> (se existir) correr testes E2E contra a Preview URL, ou localmente
+6. /security-tests -> (se existir) se o §0 dele se aplica (uma rota, um formulario, um header, uma tabela ou uma dependencia novos)
 ```
 
 > O ticket **acaba no `/review`**. O `/deploy` e sprint-level — ver abaixo.
@@ -169,7 +218,7 @@ O backlog e o documento central de trabalho pendente, organizado por prioridade:
 ### Refactoring
 
 ```
-1. /refactor  -> workflow de refactoring seguro (baseline -> extracao -> verificacao)
+1. /refactor  -> (se existir) workflow de refactoring seguro (baseline -> extracao -> verificacao)
 2. /review    -> antes de commit
 ```
 
@@ -190,7 +239,7 @@ O backlog e o documento central de trabalho pendente, organizado por prioridade:
 ### Onboarding (novo developer)
 
 ```
-1. /setup     -> configurar ambiente local (uma vez so)
+1. /setup     -> (se existir) configurar ambiente local (uma vez so)
 ```
 
 ---

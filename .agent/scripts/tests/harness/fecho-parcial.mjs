@@ -231,6 +231,8 @@ export const ISENCOES = [
   { ficheiro: ".agent/scripts/minutos-ci.mjs", literal: ".github/workflows/ci.yml", porque: "le-se de OUTRO repo, pela API (#517): o modo de cada privado, nao um ficheiro do disco" },
   { ficheiro: ".agent/scripts/check-backlog.mjs", literal: ".agent/context/backlog-archive.md", porque: "o arquivo e do projeto" },
   { ficheiro: ".claude/hooks/reinject-fronteiras.mjs", literal: "CLAUDE.md", porque: "o ponto de entrada e do projeto (o hook le as Fronteiras DELE)" },
+  { ficheiro: ".claude/hooks/prompt-fase0.mjs", literal: ".agent/workflows/grill.md", porque: "um workflow do projeto, e podavel (#529): o hook so pergunta se existe, para nao mandar para um `/grill` que falta" },
+  { ficheiro: ".claude/hooks/prompt-fase0.mjs", literal: ".agent/workflows", porque: "a pasta do projeto: o hook so pergunta se existe (a prova de que a raiz e um projeto)" },
   { ficheiro: ".agent/scripts/lib/mapa-suites.mjs", literal: ".agent/scripts/", porque: "dados da tabela (as suites que cada regra nomeia), e nao uma leitura" },
   { ficheiro: ".agent/scripts/lib/mapa-suites.mjs", literal: ".agent/scripts/tests/", porque: "dados da tabela (as suites que cada regra nomeia), e nao uma leitura" },
   { ficheiro: ".agent/scripts/lib/ordem-por-alvo.mjs", literal: ".agent/scripts/donos-medidos.json", porque: "o nome do JSON dos donos (#553): le-o a varredura e o gravar-donos, nenhum dos dois no upgrade parcial; o runner nao" },

@@ -31,6 +31,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/guards\/env-example\.mjs$/, verifica: [S("test-guards.mjs"), S("test-adotar-template.mjs")], only: "guards" },
   { re: /^\.agent\/scripts\/guards\//, verifica: [S("test-guards.mjs")], only: "guards" },
   { re: /^\.agent\/scripts\/check-doc-versions\.mjs$/, verifica: [S("test-guards.mjs")], only: "check-doc" },
+  // Quem cita um workflow (#529): a mao, sem gate; a suite e o `tests-referencias-workflow`, descoberto pelo `test-guards`.
+  { re: /^\.agent\/scripts\/check-referencias-workflow\.mjs$/, verifica: [S("test-guards.mjs")] },
   // O `check-backlog`, o `minutos-ci`, os hooks e o `.githooks/` vem no modo parcial (#429): mexer num pode acrescentar
   // uma dependencia que a lista do `upgrade-parcial.md` nao tem, e e o `test-modo-upgrade` que calcula o fecho.
   { re: /^\.agent\/scripts\/check-backlog\.mjs$/, verifica: [S("test-backlog.mjs"), S("test-backlog-corrige.mjs"), S("test-backlog-regras.mjs"), S("test-modo-upgrade.mjs")], only: "backlog" },
@@ -331,6 +333,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/derivado-maduro\.mjs$/, verifica: [S("test-derivado-maduro.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   // A poda saiu do `derivado-maduro` para o `/upgrade` a reutilizar num workflow que sai (#367, #529): os tres que a usam.
   { re: /^\.agent\/scripts\/lib\/ciclo-workflows\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
+  // A classificacao do script E das linhas do fluxo presas no `tests-docs-essenciais` (#529): ambos no `test-guards`.
+  { re: /^\.agent\/scripts\/lib\/referencias-workflow\.mjs$/, verifica: [S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // A ordem por alvo (#156) e lida pelo REGISTO e pelo MOTOR da varredura: as duas suites.
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda
@@ -350,6 +354,11 @@ export const SUITES = [
   // A copia do escape na folha da fronteira (#400) esta presa pelo `tests-regex-literal` (no `test-guards`).
   { re: /^\.claude\/hooks\/lib\/fronteira-dados\.mjs$/, verifica: [".claude/hooks/tests/test-hooks.mjs", S("test-guards.mjs")] },
   { re: /^\.claude\/hooks\//, verifica: [".claude/hooks/tests/test-hooks.mjs", S("test-modo-upgrade.mjs")] },
+  // As linhas que decidem o fluxo e citam um workflow podavel estao presas pelo `tests-docs-essenciais` (no
+  // `test-guards`, #529), e as receitas do agent-guide §5 tambem; o `tests-trazer-de-volta` le os pontos de entrada, os
+  // workflows que traz de volta (`grill`, `audit`, `e2e-tests`) e os wrappers. ANTES das regras genericas abaixo.
+  { re: /^(?:\.agent\/rules\/(?:process-rules|ticket-method)\.md|\.agent\/workflows\/(?:setup|grill|audit|e2e-tests)\.md|src\/docs\/agent-guide\.md|(?:CLAUDE|GEMINI|AGENTS)\.md)$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
+  { re: /^(?:\.claude\/commands\/[^/]+\.md|\.gemini\/commands\/[^/]+\.toml)$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/(rules|workflows)\//, verifica: [S("check-doc-versions.mjs")] },
   // Qualquer `.md` na RAIZ de `.agent/` — hoje nenhum: o `BOOTSTRAP.md` tem regra propria acima (#529), e e lido por
   // tres guards (12, 13 e 15). A regra e por pasta e nao pelo nome do ficheiro de proposito: escrita
