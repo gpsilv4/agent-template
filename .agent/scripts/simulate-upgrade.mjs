@@ -59,6 +59,7 @@ import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
 import { aplicaUpgradeMecanico, leOuNull } from "./lib/upgrade-mecanico.mjs";
 import { imprimeAntesDeAprovar } from "./lib/saida-upgrade.mjs";
+import { aplicaRemovidos } from "./lib/ciclo-workflows.mjs";
 import { agentesDesatualizados } from "./lib/agentes.mjs";
 import { ehDerivado } from "./lib/derivado.mjs";
 import { criaTmp, limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
@@ -304,7 +305,7 @@ imprimeAntesDeAprovar({ medido, agentes: agentesDesatualizados(dir, ROOT), desde
 // Por isso a simulacao **aplica** as remocoes e **diz que as aplicou**. A linha existe para
 // ninguem ler isto como "o /upgrade apaga sozinho": num projeto real sao propostas, uma a uma.
 if (medido.removidos.length) {
-  for (const { caminho } of medido.removidos) rmSync(join(dir, caminho), { force: true });
+  aplicaRemovidos(dir, medido.removidos); // um workflow sai com as linhas e o numero (#367)
   ok(`aplicadas ${medido.removidos.length} remocao(oes) propostas — num projeto real aprovam-se uma a uma`);
 } else {
   ok(`nenhum ficheiro saiu do template desde ${tag} — nada a propor remover`);

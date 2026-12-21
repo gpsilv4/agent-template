@@ -6,11 +6,13 @@
  * aplica e que escreve por cima dos ficheiros de um consumidor. O motor reexporta tudo, logo
  * quem ja os importava de la nao muda.
  *
- * Nao tem sitios de recusa: sao listas, e um percurso de arvore.
+ * Um so sitio de recusa, o `colisoesDoProjeto` (o manifesto de um ADOTADO ilegivel, #290), movido do motor para lhe
+ * dar folga (#529); o resto sao listas, e um percurso de arvore.
  */
 import { readdirSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { WORKFLOWS_MINIMO } from "./marca.mjs";
+import { leOuNull } from "./ficheiros.mjs";
 
 /** Tipos que a Fase 2.1 do BOOTSTRAP manda varrer. Curta de mais, sobram placeholders — e o
  *  Guard 13 denuncia-o no fim, por desenho. */
@@ -92,6 +94,30 @@ export const MIGRACOES = [
 //
 // As que ficam sao as que ainda vivem dentro de ficheiros de logica. A lista encolhe a cada
 // uma que se mude, e o objectivo e **desaparecer**.
+/** As `colisoes` de um projeto ADOTADO (#288): ficheiros DELE com o caminho de um do template.
+ *  Nao se copiam, nao sao "alterados" nem "removidos" — sao do projeto (#290). Um manifesto que
+ *  nao se le e PARAR, e nao "nao ha colisoes": seria medir por cima do que e dele sem o saber.
+ *  Saiu do `upgrade-mecanico.mjs` tal e qual (#529, folga): `fatal` e o do motor, e nao retorna. */
+export function colisoesDoProjeto(dir, fatal) {
+  const c = leOuNull(join(dir, ".agent/adocao.json"));
+  if (c === null) return new Set();
+  let m = null;
+  try {
+    m = JSON.parse(c);
+  } catch {
+    // cai no fatal abaixo, com a razao
+  }
+  if (!Array.isArray(m?.colisoes) || !m.colisoes.every((x) => typeof x === "string")) {
+    fatal(".agent/adocao.json ilegivel — sem ele nao sei que ficheiros sao do projeto adotado (#290)");
+  }
+  // `a copiar` e uma adocao interrompida: as colisoes que apareceram durante a copia so entram
+  // no manifesto final, logo esta lista pode estar incompleta.
+  if (m.estado !== "completo" && m.estado !== "commitado") {
+    fatal(`.agent/adocao.json com estado "${m.estado}" — a adocao nao acabou, e as colisoes podem estar incompletas (#290)`);
+  }
+  return new Set(m.colisoes);
+}
+
 export const CONSTANTES_DO_PROJETO = [
   [".agent/scripts/check-doc-versions.mjs", "BANNED"],
   [".agent/scripts/guards/versions.mjs", "CHECKS"],
@@ -104,12 +130,25 @@ export const CONSTANTES_DO_PROJETO = [
 
 /** Um workflow ESSENCIAL (`WORKFLOWS_MINIMO`) que o projeto apagou VOLTA SEMPRE, com os wrappers (#529): o resto do que
  *  o projeto apagou fica apagado. Um wrapper so volta para uma pasta que o projeto tem — sem ela e um opt-out, e o
- *  Guard 6 le-o assim (a mesma regra do `temGemini` do motor, aqui tambem para o `.claude/commands`). */
+ *  Guard 6 le-o assim (`semPastaDeWrapper`, a mesma regra da copia). */
 export function voltaSempre(rel, dir) {
   const m = /^(\.agent\/workflows|\.claude\/commands|\.gemini\/commands)\/([\w-]+)\.(md|toml)$/.exec(rel);
   if (!m || !WORKFLOWS_MINIMO.includes(m[2]) || (m[3] === "toml") !== (m[1] === ".gemini/commands")) return false;
-  return m[1] === ".agent/workflows" || existsSync(join(dir, m[1]));
+  return !semPastaDeWrapper(rel, dir);
 }
+
+/** Um wrapper (`.claude/commands/`, `.gemini/commands/`) num projeto que NAO tem a pasta dele: nao se escreve (#365,
+ *  #529). Sem a pasta e um opt-out, e o Guard 6 le-o assim; cria-la por um wrapper novo punha-o a reprovar em todos os
+ *  outros workflows. A mesma regra para os dois agentes: o `.claude/` entrava inteiro, e um derivado sem os comandos
+ *  do Claude recebia `.claude/commands/<novo>.md` sozinho. */
+export function semPastaDeWrapper(rel, dir) {
+  const m = /^(\.claude\/commands|\.gemini\/commands)\//.exec(rel);
+  return m !== null && !existsSync(join(dir, m[1]));
+}
+
+/** Os prefixos que o upgrade NAO copia as cegas mas cujo conteudo pode SAIR do template (#367, #529): um workflow e os
+ *  seus dois wrappers. Entram so na lista do que saiu (`removidos`); o que se copia continua a ser `PREFIXOS_COPIADOS`. */
+export const PREFIXOS_QUE_SAEM = [".agent/workflows/", ".claude/commands/", ".gemini/commands/"];
 
 /** Como se escreve um essencial reposto: um placeholder recebe o valor do projeto so se ele tiver UM (`unico`). Sem
  *  nenhum, ou com dois (um conflito), fica (`{{ X }}`, sem os espacos) e a 2b lista-o para o agente: um nome de fachada

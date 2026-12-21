@@ -19,7 +19,8 @@
  * fixture `lib/projeto-de-ontem.mjs`, o instrumento da seccao 2b em `lib/medida-upgrade.mjs` e `lib/medida-upgrade-ci.mjs`
  * e a fronteira em `lib/fronteira-upgrade.mjs` (em `tests-medida-2b*.mjs`), a origem em `lib/origem-upgrade.mjs`
  * (em `tests-upgrade-origem.mjs`, #490), o filtro em `lib/fora-do-template.mjs`
- * (em `tests-upgrade-fora-do-template.mjs`), o ADOTADO (`tests-upgrade-adotado.mjs`), os wrappers do Gemini (`tests-upgrade-wrappers.mjs`), e — pelo motor — as listas de `lib/saida-upgrade.mjs`
+ * (em `tests-upgrade-fora-do-template.mjs`), o ADOTADO (`tests-upgrade-adotado.mjs`), os wrappers (`tests-upgrade-wrappers.mjs`),
+ * o workflow que sai em `lib/ciclo-workflows.mjs` (`tests-upgrade-essenciais.mjs`, #367), e — pelo motor — as listas de `lib/saida-upgrade.mjs`
  * e a comparacao de `lib/intacto.mjs`, que tem tambem os seus casos puros no `tests-intacto.mjs`.
  * O `lib/mapa-suites.mjs` manda verificar estes modulos com esta suite.
  *

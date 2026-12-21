@@ -17,7 +17,8 @@ import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO, processoDe, urlCanonico, semCr
 import { ehDerivado } from "../lib/derivado.mjs";
 import { guardMarca } from "../guards/marca.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
-import { listasDoMinimo, podaWorkflows } from "../lib/derivado-maduro.mjs";
+import { listasDoMinimo } from "../lib/derivado-maduro.mjs";
+import { podaWorkflows } from "../lib/ciclo-workflows.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -125,7 +126,10 @@ export function registar() {
   test("G25: controlo — uma `versao:` de pre-release (uma tag que o `/upgrade` aceita) passa calada", comMarca(marca({ versao: "v0.65.0-rc.1" })), { code: 0, excludes: ["NOTE  " + W("`versao:")] });
   test("G25: `data:` mal formada da NOTE", comMarca(marca({ data: "17/12/2026" })), { code: 0, includes: ["NOTE  " + W("`data: 17/12/2026` nao e `AAAA-MM-DD`")] });
   test("G25: `processo:` fora dos valores da NOTE (o nome do outro eixo)", comMarca(marca({ processo: "parcial" })), { code: 0, includes: ["NOTE  " + W("`processo: parcial` nao e")] });
-  test("G25: `commit: desconhecido` da NOTE (o Modo B)", comMarca(marca({ commit: "desconhecido" })), { code: 0, includes: ["NOTE  " + W("`commit: desconhecido`")] });
+  // `commit: desconhecido` NAO e o Modo B quando ha `versao:` (#529): a mensagem diz qual dos dois, e cada um e o
+  // controlo do outro.
+  test("G25: `commit: desconhecido` com `versao:` da NOTE (resolve-se pela tag, nao e o Modo B)", comMarca(marca({ commit: "desconhecido" })), { code: 0, includes: ["NOTE  " + W("`commit: desconhecido` — o proximo `/upgrade` resolve-o pela `versao:`")], excludes: ["Modo B"] });
+  test("G25: `commit: desconhecido` sem `versao:` da NOTE (o Modo B)", comMarca(marca({ commit: "desconhecido", versao: null })), { code: 0, includes: ["NOTE  " + W("`commit: desconhecido` — o proximo `/upgrade` e o Modo B")] });
   test("G25: sem `versao:` da NOTE (a forma do derivado B)", comMarca(marca({ versao: null })), { code: 0, includes: ["NOTE  " + W("sem `versao:`")] });
   test("G25: sem `template:` da NOTE", comMarca(marca({ template: null })), { code: 0, includes: ["NOTE  " + W("sem `template:`")] });
   test("G25: sem `data:` da NOTE", comMarca(marca({ data: null })), { code: 0, includes: ["NOTE  " + W("sem `data:`")] });

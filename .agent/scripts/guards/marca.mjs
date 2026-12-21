@@ -84,7 +84,10 @@ export function guardMarca({ read, warn, note, ok, skip, ehDerivado, listDir }) 
   }
 
   if (v.commit === undefined) avisa("sem `commit:` — e a base do proximo `/upgrade`");
-  else if (v.commit === "desconhecido") avisa("`commit: desconhecido` — o proximo `/upgrade` e o Modo B");
+  // Com uma `versao:` legivel o commit resolve-se pela tag; so sem ela e o Modo B (#529).
+  else if (v.commit === "desconhecido") {
+    avisa(`\`commit: desconhecido\` — o proximo \`/upgrade\` ${SEMVER.test(v.versao ?? "") ? "resolve-o pela `versao:` no clone do template" : "e o Modo B"}`);
+  }
   else if (!/^[0-9a-f]{40}$/.test(v.commit)) avisa(`\`commit: ${v.commit}\` nao e um SHA de 40 hex`);
 
   if (v.versao === undefined) avisa("sem `versao:`");

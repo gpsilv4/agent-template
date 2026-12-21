@@ -21,12 +21,13 @@
  */
 
 import { execFileSync } from "child_process";
-import { readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from "fs";
+import { readFileSync, readdirSync, writeFileSync, existsSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
 import { leOuNull } from "./ficheiros.mjs";
 import { andaFicheiros, aplicaUpgradeMecanico } from "./upgrade-mecanico.mjs";
 import { imprimeAntesDeAprovar } from "./saida-upgrade.mjs";
+import { aplicaRemovidos } from "./ciclo-workflows.mjs";
 import { agentesDesatualizados } from "./agentes.mjs";
 import { regrasEmFalta } from "./permissoes.mjs";
 import { fronteiraDa2b, validaFronteiraEm, notasDaLigacaoParcial } from "./fronteira-upgrade.mjs";
@@ -457,7 +458,7 @@ export async function medeImpactoAqui({ raiz, template, dir, git, ok, note, fata
     // A copia e que fica sem eles — o projeto nao e tocado. Sem isto mediamos o MEIO da
     // migracao, um estado que ninguem deve ficar a ter, e a lista vinha cheia de ruido que
     // desaparece assim que as remocoes forem aprovadas.
-    for (const { caminho } of medido.removidos) rmSync(join(dir, caminho), { force: true });
+    aplicaRemovidos(dir, medido.removidos); // um workflow sai com as linhas e o numero (#367)
   }
 
   const depois = correBateria({ dir, comandos: cmdDepois.filter(correNaBateria) });

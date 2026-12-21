@@ -329,6 +329,8 @@ export const SUITES = [
   // regra vem ANTES da geral de `lib/` porque o mapa decide pela primeira que casa.
   // A poda e as duas listas do processo minimo (#529) tambem servem os casos do Guard 25 (`tests-marca`, no `test-guards`).
   { re: /^\.agent\/scripts\/lib\/derivado-maduro\.mjs$/, verifica: [S("test-derivado-maduro.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
+  // A poda saiu do `derivado-maduro` para o `/upgrade` a reutilizar num workflow que sai (#367, #529): os tres que a usam.
+  { re: /^\.agent\/scripts\/lib\/ciclo-workflows\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // A ordem por alvo (#156) e lida pelo REGISTO e pelo MOTOR da varredura: as duas suites.
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda

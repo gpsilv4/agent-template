@@ -28,7 +28,8 @@ import { intactoAMenosDePlaceholders, capturaPlaceholders, valoresDoProjeto } fr
 
 // As categorias (o que se copia, o que e do projeto, o que mudou de casa) vivem em
 // `upgrade-categorias.mjs` (#243); reexportadas para quem ja as importava daqui.
-import { substituivel, PLACEHOLDER, andaFicheiros, PREFIXOS_COPIADOS, MIGRACOES, CONSTANTES_DO_PROJETO, voltaSempre, repoeEssencial, essencialReposto } from "./upgrade-categorias.mjs";
+import { substituivel, PLACEHOLDER, andaFicheiros, PREFIXOS_COPIADOS, MIGRACOES, CONSTANTES_DO_PROJETO, voltaSempre, repoeEssencial, essencialReposto, colisoesDoProjeto, semPastaDeWrapper, PREFIXOS_QUE_SAEM } from "./upgrade-categorias.mjs";
+import { workflowRetirado, workflowDoWrapper } from "./ciclo-workflows.mjs";
 export { substituivel, PLACEHOLDER, andaFicheiros, MIGRACOES, CONSTANTES_DO_PROJETO };
 
 /**
@@ -42,7 +43,7 @@ export { substituivel, PLACEHOLDER, andaFicheiros, MIGRACOES, CONSTANTES_DO_PROJ
  *
  * @returns {{repostas: number, trazidos: number, placeholders: number, removidos: object[], migracoes: object[], naoCopiados: object[], substituidos: string[], essenciais: object[], doProjeto: string[], protegidosMigrados: boolean}}
  *          o que mediu. `naoCopiados` sao `{caminho, razao}`: o que estava no disco do template
- *          e NAO e dele (ignorado pelo git, ou nome de segredo/lixo) — ver `lib/fora-do-template.mjs`. `removidos` sao `{caminho, migrado}`: os ficheiros que sairam do template e o
+ *          e NAO e dele (ignorado pelo git, ou nome de segredo/lixo) — ver `lib/fora-do-template.mjs`. `removidos` sao `{caminho, migrado, linhas?}` (`linhas` num workflow, #367): os ficheiros que sairam do template e o
  *          consumidor ainda tem. `migrado: true` quando o mesmo NOME existe noutro caminho — ou
  *          seja, o ficheiro mudou de sitio e a remocao **faz parte da migracao**, nao e uma
  *          limpeza opcional. Continua a ser uma LISTA, nunca uma accao ja feita.
@@ -71,12 +72,12 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   /** Os ficheiros que a TAG tinha, sob os prefixos que o upgrade copia. `null` quando o `git`
    *  falha — e quem chama decide, porque "nao havia nenhum" e "nao consegui listar" pedem accoes
    *  diferentes (`TP2`). */
-  const arvoreNaTag = () => {
+  const arvoreNaTag = (prefixos) => {
     try {
       return new Set(
         execFileSync("git", ["ls-tree", "-r", "--name-only", tag], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
           .split("\n")
-          .filter((p) => PREFIXOS_COPIADOS.some((pre) => p.startsWith(pre)))
+          .filter((p) => prefixos.some((pre) => p.startsWith(pre)))
       );
     } catch {
       return null;
@@ -90,9 +91,9 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
    *  e um ficheiro acrescentado ao template e ainda por commitar aparecia como REMOVIDO. A
    *  primeira versao usava `HEAD` e um teste apanhou-a: e o `TP1` na sua forma mais barata, duas
    *  leituras do mesmo conceito com normalizacoes diferentes. */
-  const arvoreNoDisco = () => {
+  const arvoreNoDisco = (prefixos) => {
     const fs = new Set();
-    for (const pre of PREFIXOS_COPIADOS) {
+    for (const pre of prefixos) {
       const base = join(root, pre);
       if (!existsSync(base)) continue;
       andaFicheiros(base, (sub) => {
@@ -108,28 +109,8 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   if (semIgnorados !== undefined) {
     fatal(`nao consegui perguntar ao git o que o template ignora (${semIgnorados}) — sem isso copiava-se o que nao e do template, segredos incluidos`);
   }
-  // As `colisoes` de um projeto ADOTADO (#288): ficheiros DELE com o caminho de um do template.
-  // Nao se copiam, nao sao "alterados" nem "removidos" — sao do projeto (#290). Um manifesto que
-  // nao se le e PARAR, e nao "nao ha colisoes": seria medir por cima do que e dele sem o saber.
-  const doProjeto = (() => {
-    const c = leOuNull(join(dir, ".agent/adocao.json"));
-    if (c === null) return new Set();
-    let m = null;
-    try {
-      m = JSON.parse(c);
-    } catch {
-      // cai no fatal abaixo, com a razao
-    }
-    if (!Array.isArray(m?.colisoes) || !m.colisoes.every((x) => typeof x === "string")) {
-      fatal(".agent/adocao.json ilegivel — sem ele nao sei que ficheiros sao do projeto adotado (#290)");
-    }
-    // `a copiar` e uma adocao interrompida: as colisoes que apareceram durante a copia so entram
-    // no manifesto final, logo esta lista pode estar incompleta.
-    if (m.estado !== "completo" && m.estado !== "commitado") {
-      fatal(`.agent/adocao.json com estado "${m.estado}" — a adocao nao acabou, e as colisoes podem estar incompletas (#290)`);
-    }
-    return new Set(m.colisoes);
-  })();
+  // As `colisoes` de um projeto ADOTADO (#288, #290): o leitor vive em `upgrade-categorias.mjs`.
+  const doProjeto = colisoesDoProjeto(dir, fatal);
 
   // Nunca em silencio: o que fica de fora vai no resultado, e quem chama mostra-o.
   const naoCopiados = new Map();
@@ -155,12 +136,21 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
    *  **Isto NAO apaga nada.** Devolve a lista; a decisao e do passo de aprovacao do workflow, que
    *  e onde tem de estar (`Fase 0: nada e copiado antes de aprovacao`).
    */
-  const naTag = arvoreNaTag();
+  // Tambem um WORKFLOW que saiu, e os seus wrappers (`PREFIXOS_QUE_SAEM`, #367): nao se copiam as cegas, mas saem.
+  const QUE_SAEM = [...PREFIXOS_COPIADOS, ...PREFIXOS_QUE_SAEM];
+  const naTag = arvoreNaTag(QUE_SAEM);
   if (naTag === null) {
     fatal(`nao consegui listar a arvore do ${tag} — sem ela nao sei o que saiu do template`);
   }
-  const agora = arvoreNoDisco();
-  const saiu = [...naTag].filter((p) => !agora.has(p) && existsSync(join(dir, p)) && !doProjeto.has(p)).sort();
+  const agora = arvoreNoDisco(PREFIXOS_COPIADOS);
+  const aindaLa = arvoreNoDisco(QUE_SAEM);
+  const saiuBruto = [...naTag].filter((p) => !aindaLa.has(p) && existsSync(join(dir, p)) && !doProjeto.has(p));
+  // Um wrapper so sai com o seu workflow (ou sem ele no projeto): o de um workflow que e do projeto (um ADOTADO) fica,
+  // senao a proposta punha o Guard 6 a reprovar.
+  const saiu = saiuBruto.filter((p) => {
+    const w = workflowDoWrapper(p);
+    return w === null || saiuBruto.includes(`.agent/workflows/${w}.md`) || !existsSync(join(dir, `.agent/workflows/${w}.md`));
+  }).sort();
 
   // MIGRACAO vs LIMPEZA, e a distincao decide se a remocao e opcional.
   //
@@ -175,7 +165,10 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   // esta certo para um ficheiro solto e errado para uma migracao.
   const nomeDe = (p) => p.split("/").pop();
   const nomesAgora = new Set([...agora].map(nomeDe));
-  const removidos = saiu.map((p) => ({ caminho: p, migrado: nomesAgora.has(nomeDe(p)) }));
+  // Um workflow que saiu nunca e MIGRACAO (por desenho: um renomeado chega como novo), e leva as linhas que o projeto
+  // tem de TIRAR das tabelas de entrada, lidas antes de nada mudar (`lib/ciclo-workflows.mjs`).
+  const copiado = (p) => PREFIXOS_COPIADOS.some((pre) => p.startsWith(pre));
+  const removidos = saiu.map((p) => ({ caminho: p, migrado: copiado(p) && nomesAgora.has(nomeDe(p)), ...workflowRetirado(dir, p) }));
 
   // O que o projeto ALTEROU e a copia vai SUBSTITUIR (#176). A copia de `.agent/scripts/**` e dos
   // hooks e limpa por desenho, e foi assim que um derivado perdeu as ligacoes dos seus guards
@@ -393,10 +386,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
   {
     const JA_TRATADO = new Set([".agent/rules/anti-patterns.md", ".agent/rules/anti-patterns-template.md"]);
     // Os wrappers do Gemini sao a metade da linha "workflows + os dois wrappers" do `upgrade.md`
-    // que nunca chegava (#365): um workflow novo reprovava a FASE 2 so pelo `.toml` em falta.
-    // So num projeto que JA tem a pasta — sem ela, e um opt-out (o Guard 6 le-o assim), e cria-la
-    // por um wrapper novo punha-o a reprovar em todos os outros workflows.
-    const temGemini = existsSync(join(dir, ".gemini/commands"));
+    // que nunca chegava (#365). So para uma pasta que o projeto JA tem: `semPastaDeWrapper` (#529).
     andaFicheiros(root, (sub, nome) => {
       // Os da RAIZ entram: `README.md`, `CLAUDE.md`, `CONTRIBUTING.md` sao documentos do
       // template como os outros, e citam anti-padroes na mesma. Ficaram de fora na primeira
@@ -405,7 +395,7 @@ export function aplicaUpgradeMecanico({ dir, root, tag, fatal, substituto, const
       // paz sozinha; nao e preciso excepcao nenhuma.
       const naRaiz = !sub.includes("/");
       const doGemini = sub.startsWith(".gemini/commands/");
-      if (doGemini && !temGemini) return;
+      if (semPastaDeWrapper(sub, dir)) return;
       if (!naRaiz && !doGemini && !sub.startsWith(".agent/") && !sub.startsWith("src/docs/") && !sub.startsWith(".claude/")) return;
       if (sub.startsWith(".agent/context/") || sub.startsWith(".agent/scripts/") || sub.startsWith(".claude/hooks/")) return;
       if (JA_TRATADO.has(sub) || !substituivel(sub, nome)) return;
