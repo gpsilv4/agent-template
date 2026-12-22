@@ -73,6 +73,8 @@ export const SUITES = [
   // o fecho (o `harness/fecho-parcial.mjs`, do `test-modo-upgrade`) e o doc, cuja ordem e lista a suite verifica.
   { re: /^\.agent\/scripts\/lib\/modo-upgrade\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-ci-exemplo.mjs"), S("test-minutos-ci.mjs")], only: "modo-upgrade" },
   { re: /^\.agent\/scripts\/tests\/harness\/fecho-parcial\.mjs$/, verifica: [S("test-modo-upgrade.mjs")] },
+  // As fixtures do §4 (#723, sairam da suite para lhe dar espaco).
+  { re: /^\.agent\/scripts\/tests\/harness\/modo-upgrade-fixtura\.mjs$/, verifica: [S("test-modo-upgrade.mjs")] },
   // A marca (#722): o escritor e corrido pelo `test-modo-upgrade` (o §4, o bootstrap) e pelo `simulate-derived` (o
   // `--processo`); a lib e lida pelo escritor e pelo Guard 25.
   { re: /^\.agent\/scripts\/grava-marca\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-derived.mjs")], only: "grava-marca" },

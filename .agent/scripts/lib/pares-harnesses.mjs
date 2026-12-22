@@ -60,6 +60,9 @@ export const PARES_DOS_HARNESSES = [
     sinal: /(?<![\w.$])throw new Error\(/,
     neutro: "(() => {})(",
   },
+  // As fixtures do §4 do `/upgrade` (#723, sairam do `test-modo-upgrade`): o `git` que para num comando falhado. Calado,
+  // um `rev-parse` falhado dava um SHA vazio, e os casos do §4 comparavam a marca com nada.
+  { alvo: ".agent/scripts/tests/harness/modo-upgrade-fixtura.mjs", suite: ".agent/scripts/tests/test-modo-upgrade.mjs", sinal: /(?<![\w.$])throw new Error\(/, neutro: "(() => {})(" },
   // O ambiente isolado do `git` das fixtures (#611): sem o filtro, um `GIT_DIR` herdado aponta a fixture para outro
   // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },
