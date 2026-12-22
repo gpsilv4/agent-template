@@ -4,9 +4,9 @@
  *
  * Prova quatro coisas, cada uma com o seu controlo (o mesmo texto mutado de UMA forma tem de dar vermelho):
  *   1. a regra do modo (`lib/modo-upgrade.mjs`): as seis linhas da tabela, e um `modo:` que nao e nenhum dos dois;
- *   2. o §4 do `upgrade.md` CORRIDO (o bloco `bash` tirado do ficheiro como texto), que chama o `grava-marca.mjs` (#722):
- *      a marca sai pela ordem canonica, com o `modo:` e a `fronteira:` mantidos, e a extracao do §1 (tambem tirada do
- *      ficheiro) le o SHA NOVO; recusa uma marca com o que o formato nao tem; o `--bootstrap` e o `--processo`, com um
+ *   2. o §4 CORRIDO (o bloco `bash` tirado do ficheiro como texto: o do `upgrade.md`, ou, numa marca parcial, o do
+ *      `upgrade-parcial.md` §6, #723), que chama o `grava-marca.mjs` (#722): a marca sai pela ordem canonica, com o
+ *      `modo:` mantido e a `fronteira:` decidida pela flag, e a extracao do §1 (tambem tirada do ficheiro) le o SHA NOVO; recusa uma marca com o que o formato nao tem; o `--bootstrap` e o `--processo`, com um
  *      `gh` falso e o template local por `insteadOf` (sem rede). Os controlos mutam o escritor, um sitio de cada vez;
  *   3. a ORDEM do `src/docs/upgrade-parcial.md`: a pergunta, o que vem, a fronteira, o CI, medir, as notas;
  *   4. o FECHO: a lista "o que vem" cobre tudo o que os hooks, o `commit-msg`, o `check-backlog` e o `minutos-ci`
@@ -26,7 +26,7 @@ import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO } from "../lib/marca.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 import { ISENCOES, listaDoDoc, literaisDe, problemasDoFecho } from "./harness/fecho-parcial.mjs";
-import { UPGRADE, GRAVA, extracaoDo1, le1, git, escreve, comEscritor, MARCA_ANTIGA, montaTpl, corre4, hoje } from "./harness/modo-upgrade-fixtura.mjs";
+import { UPGRADE, PARCIAL, GRAVA, blocoDo4, blocoParcial, extracaoDo1, le1, git, escreve, comEscritor, MARCA_ANTIGA, montaTpl, corre4, hoje } from "./harness/modo-upgrade-fixtura.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const ler = (p) => leOuNull(join(ROOT, p));
@@ -118,7 +118,7 @@ function problemasDo4(opts = {}) {
     ...espera(x.tv === null, "o `.agent/TEMPLATE_VERSION` ficou no projeto"),
   ];
 }
-caso("§4: o `grava-marca` reescreve a marca antiga pela ordem canonica, mantem `modo:`/`fronteira:`, e o §1 le o SHA novo", () => problemasDo4());
+caso("§4: o `grava-marca` reescreve a marca antiga pela ordem canonica, mantem o `modo:` e (por aplicar) a `fronteira:`, e o §1 le o SHA novo", () => problemasDo4());
 caso("§4: corrido duas vezes da o mesmo (le a marca que escreveu)", () => problemasDo4({ vezes: 2 }));
 // Um `GIT_DIR` herdado (de um hook, de um simulador) apontava o `git` das fixtures e o do §4 para outro repo (#611, #723).
 // O `GIT_DIR` vai so no ambiente de um processo filho, que corre o §4 pelo harness: esta suite nao lhe toca.
@@ -202,10 +202,59 @@ caso("§4: recusa um `--projeto=` que e o proprio clone do template, sem escreve
   return espera(r.status === 1 && /aponta para o proprio clone/.test(r.stderr) && leOuNull(join(tpl, ".agent/.template-version")) === null, `saiu ${r.status}: ${r.stderr}`);
 }));
 
+// --- 2a. A `fronteira:` de um projeto parcial (#723): a flag obrigatoria do §4 parcial ---
+
+const SEM_FRONTEIRA = MARCA_ANTIGA.replace("fronteira: v0.61.0\n", "");
+const COMPLETA = SEM_FRONTEIRA.replace("modo: parcial", "modo: completo");
+/** O §4 parcial (o do `upgrade-parcial.md` §6) com a flag trocada por `flag`. */
+const comFlag = (flag) => blocoParcial(PARCIAL)?.replace("--fronteira=por-aplicar", flag) ?? null;
+/** A marca escrita pelo §4 parcial, sem as linhas que nao mudam (o `commit:`, o `template:`, a `data:`). */
+const fronteiraDe = (x) => (x.erro ? x.erro : x.r.status !== 0 ? `saiu ${x.r.status}: ${x.r.stderr}` : x.marca.split("\n").filter((l) => /^(versao|modo|fronteira):/.test(l)).join(" | "));
+for (const [nome, opts, quer] of [
+  ["`por-aplicar` com `fronteira:` mantem-na", {}, "versao: v9.9.9 | modo: parcial | fronteira: v0.61.0"],
+  ["`por-aplicar` sem `fronteira:` grava a `versao:` de antes", { marca: SEM_FRONTEIRA }, "versao: v9.9.9 | modo: parcial | fronteira: v0.62.0"],
+  ["`aplicada` tira a linha", { fronteira: "aplicada" }, "versao: v9.9.9 | modo: parcial"],
+  ["`aplicada` sem `fronteira:` fica sem ela", { marca: SEM_FRONTEIRA, fronteira: "aplicada" }, "versao: v9.9.9 | modo: parcial"],
+]) {
+  caso(`§4 parcial: ${nome}`, () => {
+    const deu = fronteiraDe(corre4(opts));
+    return espera(deu === quer, `deu \`${deu}\`, e nao \`${quer}\``);
+  });
+}
+// Uma por condicao, com a condicao (o controlo tira-a). A marca fica intacta: o `grava-marca` decide antes de escrever.
+const RECUSAS_FRONTEIRA = [
+  ["parcial sem a flag (o §4 do `upgrade.md`)", { bloco: blocoDo4(UPGRADE) }, /onde a fronteira ficou: `--fronteira=por-aplicar`/, "if (flag === undefined) fatal("],
+  ["a flag num projeto completo", { marca: COMPLETA, bloco: comFlag("--fronteira=por-aplicar") }, /num projeto `modo: completo`/, 'if (v.modo === "completo") fatal('],
+  ["a flag sem `modo:` (pede-o primeiro)", { marca: SEM_FRONTEIRA.replace("modo: parcial\n", ""), bloco: comFlag("--fronteira=aplicada") }, /escrever primeiro `modo: parcial`/, "if (v.modo === undefined) fatal("],
+  ["um valor desconhecido", { fronteira: "talvez" }, /`--fronteira=talvez` nao e `por-aplicar` nem `aplicada`/, "if (flag !== undefined && !FRONTEIRAS.includes(flag)) fatal("],
+  ["a flag repetida", { bloco: comFlag("--fronteira=por-aplicar --fronteira=aplicada") }, /`--fronteira=` repetida/, "if (flags.length > 1) fatal("],
+  ["`--fronteira` sem `=`", { bloco: comFlag("--fronteira") }, /`--fronteira` sem valor/, 'if (flags.includes("--fronteira")) fatal('],
+  ["`por-aplicar` sem `fronteira:` nem `versao:`", { marca: SEM_FRONTEIRA.replace("versao: v0.62.0\n", "") }, /sem `fronteira:` nem `versao:`/, "if (valor === undefined) fatal("],
+  ["`por-aplicar` com uma `versao:` que nao e uma tag", { marca: SEM_FRONTEIRA.replace("versao: v0.62.0", "versao: desconhecida") }, /`versao: desconhecida`, que nao e `vX\.Y\.Z`/, "if (!TAG_DE_RELEASE.test(valor)) fatal("],
+  ["uma `fronteira:` que nao e anterior a tag nova", { marca: MARCA_ANTIGA.replace("fronteira: v0.61.0", "fronteira: v9.9.9") }, /`fronteira: v9\.9\.9` nao e anterior a tag nova `v9\.9\.9`/, "if (!anterior(valor, tag)) fatal("],
+];
+for (const [nome, opts, padrao] of RECUSAS_FRONTEIRA) caso(`§4 parcial: recusa ${nome}, e nao toca na marca`, () => recusa(opts, padrao));
+caso("§4: uma marca completa vai pelo §4 do `upgrade.md`, sem a flag, e grava como antes (sem `fronteira:`)", () => {
+  const x = corre4({ marca: COMPLETA });
+  const quer = [`commit: ${x.sha}`, "versao: v9.9.9", `template: ${x.tpl}`, `data: ${hoje()}`, "processo: minimo", "modo: completo"].join("\n") + "\n";
+  return espera(!x.erro && x.r.status === 0 && x.bloco === blocoDo4(UPGRADE) && x.marca === quer, `${x.erro ?? x.r.stderr}${x.marca}`);
+});
+/** A escolha do comando: a marca parcial corre o do doc (com a flag), a completa o do `upgrade.md` (sem ela). */
+const problemasDaEscolha = (parcial, completa) => [
+  ...espera(/ --fronteira=por-aplicar$/m.test(parcial.bloco ?? ""), `a marca parcial correu \`${parcial.bloco}\``),
+  ...espera(!/--fronteira/.test((completa.bloco ?? "").replace(/^#.*$/gm, "")), `a marca completa correu \`${completa.bloco}\``),
+];
+caso("§4: a marca escolhe o comando (parcial: o do `upgrade-parcial.md`, com a flag; completa: o do `upgrade.md`)", () => problemasDaEscolha(corre4(), corre4({ marca: COMPLETA })));
+caso("controlo escolha: o §4 do `upgrade.md` numa marca parcial reprova", () => (problemasDaEscolha(corre4({ bloco: blocoDo4(UPGRADE) }), corre4({ marca: COMPLETA })).length ? [] : ["a escolha errada passou"]));
+caso("controlo do comando do doc: uma gralha na flag (`por_aplicar`) reprova", () => {
+  const x = corre4({ bloco: blocoParcial((PARCIAL ?? "").replace("--fronteira=por-aplicar", "--fronteira=por_aplicar")) });
+  return x.r?.status === 1 && /`--fronteira=por_aplicar` nao e/.test(x.r.stderr) ? [] : [`devia recusar: ${x.erro ?? `${x.r.status} ${x.r.stderr}`}`];
+});
+
 // Cada controlo muda UMA coisa no escritor, e o caso que o prende tem de ficar vermelho.
 const MUTACOES_4 = [
   { nome: "as chaves pela ordem em que chegam", de: "CHAVES.filter((c) => v[c])", para: "Object.keys(v).filter((c) => v[c])", corre: {}, espera: "a marca escrita nao e a esperada" },
-  { nome: "sem manter os campos antigos", de: "grava(raiz, {\n    ...v,\n    commit", para: "grava(raiz, {\n    commit", corre: {}, espera: "a marca escrita nao e a esperada" },
+  { nome: "sem manter os campos antigos", de: "grava(raiz, {\n    ...v,\n    fronteira", para: "grava(raiz, {\n    fronteira", corre: {}, espera: "a marca escrita nao e a esperada" },
   { nome: "o SHA da tag anotada, e nao o do commit", de: "`${tag}^{commit}`", para: "tag", corre: {}, espera: "a marca escrita nao e a esperada" },
   { nome: "sem apagar o `TEMPLATE_VERSION`", de: "rmSync(join(raiz, VERSAO_DO_TEMPLATE));", para: "", corre: {}, espera: "TEMPLATE_VERSION` ficou" },
   { nome: "o `origin` tal como esta", de: "template: urlDe(", para: "template: (", corre: { origin: "git@github.com:dono/tpl" }, espera: "a marca escrita nao e a esperada" },
@@ -222,6 +271,19 @@ for (const m of MUTACOES_4) {
     return ps.some((p) => p.includes(m.espera)) ? [] : [`esperava "${m.espera}"; deu: ${ps.join(" | ") || "nenhum"}`];
   });
 }
+// Cada condicao de recusa da flag, tirada uma a uma: o caso dela deixa de recusar com a sua mensagem.
+for (const [nome, opts, padrao, de] of RECUSAS_FRONTEIRA) {
+  caso(`controlo §4 parcial: sem a recusa de ${nome}`, () => {
+    if (!GRAVA.includes(de)) return ["a mutacao nao se aplicou (o `grava-marca.mjs` mudou?)"];
+    return recusa({ ...opts, grava: GRAVA.replace(de, "if (false) fatal(") }, padrao).length ? [] : ["a recusa continuou com a mutacao"];
+  });
+}
+caso("controlo §4 parcial: sem a escrita da fronteira, o `aplicada` deixa-a como estava (o defeito de antes do #723)", () => {
+  const de = "    fronteira: fronteiraNova(v, tag),\n";
+  if (!GRAVA.includes(de)) return ["a mutacao nao se aplicou"];
+  const deu = fronteiraDe(corre4({ fronteira: "aplicada", grava: GRAVA.replace(de, "") }));
+  return deu.includes("fronteira: v0.61.0") ? [] : [`devia ficar a \`fronteira: v0.61.0\`, deu \`${deu}\``];
+});
 
 // --- 2b. O `--bootstrap` e o `--processo` (o BOOTSTRAP.md), no projeto ---
 

@@ -16,19 +16,31 @@ const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
 const ler = (p) => leOuNull(join(ROOT, p));
 
 export const UPGRADE = ler(".agent/workflows/upgrade.md") ?? "";
+/** O doc do `/upgrade` parcial: o §4 de um projeto parcial vive nele (§6, #723). */
+export const PARCIAL = ler("src/docs/upgrade-parcial.md");
 const TPL_LINHA = "TPL=<caminho-para-um-CLONE-LOCAL-do-template>";
 export const GRAVA = ler(".agent/scripts/grava-marca.mjs") ?? "";
 const LIB_MARCA = ler(".agent/scripts/lib/marca.mjs") ?? "";
 const LIB_ORIGEM = ler(".agent/scripts/lib/origem-upgrade.mjs") ?? "";
 
 /** O bloco `bash` da seccao `## 4.` do `upgrade.md`, ou `null`. */
-function blocoDo4(texto) {
+export function blocoDo4(texto) {
   const i = texto.search(/^## 4\./m);
   if (i < 0) return null;
   const fim = texto.slice(i + 1).search(/^## /m);
   const seccao = texto.slice(i, fim < 0 ? texto.length : i + 1 + fim);
   return /```bash\n([\s\S]*?)```/.exec(seccao)?.[1] ?? null;
 }
+/** O §4 de um projeto parcial (#723): o bloco `bash` da seccao `## 6.` do `upgrade-parcial.md` que tem a linha do
+ *  `TPL=`, ou `null`. */
+export function blocoParcial(texto) {
+  const i = (texto ?? "").search(/^## 6\./m);
+  if (i < 0) return null;
+  return [...texto.slice(i).matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.split("\n").includes(TPL_LINHA)) ?? null;
+}
+/** Uma marca de um projeto parcial: o `modo: parcial` sozinho na linha (um `modo:` mal escrito vai pelo `upgrade.md`, e
+ *  e o `grava-marca` que o recusa). */
+export const ehParcial = (marca) => /^modo: *parcial[ \t\r]*$/m.test(marca);
 /** A extracao do SHA do §1 (Modo A), tirada do ficheiro. */
 export const extracaoDo1 = (texto) => texto.split("\n").find((l) => /^SHA=\$\(.*\.agent\/\.template-version/.test(l)) ?? null;
 /** A leitura do `versao:` do §1 (a alternativa ao SHA), tirada do ficheiro. */
@@ -75,21 +87,23 @@ export function montaTpl(raiz, estado = "tag", { grava = GRAVA, origin = null } 
   return tpl;
 }
 
-/** Corre o §4 (o `bloco`, do `upgrade.md`) num projeto de fixture. Devolve o que ficou: a marca, o SHA do commit da tag,
- *  o que o §1 le dela, se o `TEMPLATE_VERSION` ficou, e o resultado do processo. */
-export function corre4({ bloco = blocoDo4(UPGRADE), marca = MARCA_ANTIGA, estado = "tag", ws = WORKFLOWS_MINIMO, vezes = 1, ...tplOpts } = {}) {
+/** Corre o §4 num projeto de fixture: o `bloco` dado, ou o que a marca escolhe — o do `upgrade-parcial.md` (§6) numa
+ *  marca parcial, com o valor `fronteira` na flag, senao o do `upgrade.md`. Devolve o que ficou: a marca, o SHA do commit
+ *  da tag, o que o §1 le dela, se o `TEMPLATE_VERSION` ficou, o resultado do processo, e o `bloco` que correu. */
+export function corre4({ bloco: dado, fronteira = "por-aplicar", marca = MARCA_ANTIGA, estado = "tag", ws = WORKFLOWS_MINIMO, vezes = 1, ...tplOpts } = {}) {
   const raiz = realpathSync(mkdtempSync(join(tmpdir(), "modo-upgrade-test-"))); // o `RAIZ` do escritor vem resolvido (macOS: /var -> /private/var)
   try {
     const tpl = montaTpl(raiz, estado, tplOpts);
     const sha = git(tpl, "rev-parse", "v9.9.9^{commit}");
     const proj = join(raiz, "proj");
     escreve(proj, { ".agent/.template-version": marca, ".agent/TEMPLATE_VERSION": "v0.62.0\n", ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, "x\n"])) });
+    const bloco = dado !== undefined ? dado : ehParcial(marca) ? blocoParcial(PARCIAL)?.replace("--fronteira=por-aplicar", `--fronteira=${fronteira}`) : blocoDo4(UPGRADE);
     if ((bloco ?? "").split("\n").filter((l) => l === TPL_LINHA).length !== 1) return { erro: `a linha \`${TPL_LINHA}\` nao aparece exatamente uma vez no §4` };
     let r;
     for (let i = 0; i < vezes; i++) r = spawnSync("bash", ["-c", bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)], { cwd: proj, encoding: "utf8", env: gitIsolado() });
     const nova = readFileSync(join(proj, ".agent/.template-version"), "utf8");
     const [ext, v] = [extracaoDo1(UPGRADE), versaoDo1(UPGRADE)];
-    return { r, marca: nova, sha, tpl, tv: leOuNull(join(proj, ".agent/TEMPLATE_VERSION")), lido: ext && le1(ext, "SHA", proj), versao: v && le1(v, "V", proj) };
+    return { r, bloco, marca: nova, sha, tpl, tv: leOuNull(join(proj, ".agent/TEMPLATE_VERSION")), lido: ext && le1(ext, "SHA", proj), versao: v && le1(v, "V", proj) };
   } finally {
     rmSync(raiz, { recursive: true, force: true });
   }

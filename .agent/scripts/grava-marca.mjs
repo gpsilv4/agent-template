@@ -10,8 +10,10 @@
  *
  *   node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=<raiz>     o §4 do `/upgrade`, corrido DO CLONE do template
  *        (como a 2b): o `$TPL` limpo e numa tag (a guarda do motor, `lib/origem-upgrade.mjs`) da o `commit:`, o
- *        `versao:` e o `template:`; o `processo:` compara os workflows do projeto com os do `$TPL`; o `modo:` e o
- *        `fronteira:` ficam os do projeto. Apaga o `.agent/TEMPLATE_VERSION` do projeto, que e so do template.
+ *        `versao:` e o `template:`; o `processo:` compara os workflows do projeto com os do `$TPL`; o `modo:` fica o do
+ *        projeto. Apaga o `.agent/TEMPLATE_VERSION` do projeto, que e so do template. Num projeto `modo: parcial`,
+ *        `--fronteira=por-aplicar|aplicada` e OBRIGATORIA (#723: o `fronteira:` diz de onde o §1 parcial lista a
+ *        fronteira); fora dele, recusa-se. Nao e o `--fronteira-em` da 2b (o simulador), que mede, e nao grava.
  *
  *   node .agent/scripts/grava-marca.mjs --bootstrap                  o §2.0 do `BOOTSTRAP.md`, no projeto. Distingue
  *        os dois casos pelas TAGS, sem rede: um clone do template tem tags `v*` (o `HEAD` e o `origin` sao do
@@ -31,11 +33,12 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, rmSync, realpathS
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHAVES, MODOS, linhasDaMarca, urlCanonico, semCredenciais, processoDe, essenciaisEmFalta, WORKFLOWS_DO_TEMPLATE } from "./lib/marca.mjs";
+import { CHAVES, MODOS, anterior, linhasDaMarca, urlCanonico, semCredenciais, processoDe, essenciaisEmFalta, WORKFLOWS_DO_TEMPLATE } from "./lib/marca.mjs";
 import { TAG_DE_RELEASE, confirmaTemplateLimpoNumaTag } from "./lib/origem-upgrade.mjs";
 
 const MARCA = ".agent/.template-version";
 const VERSAO_DO_TEMPLATE = ".agent/TEMPLATE_VERSION";
+const FRONTEIRAS = ["por-aplicar", "aplicada"];
 // A raiz e a do script (como nos outros entry points): `fileURLToPath`, e nao o `.pathname` (um espaco ficava `%20`).
 const RAIZ = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -76,8 +79,8 @@ function camposAntigos(raiz) {
     else if (l.chave in v) recusas.push(`linha ${l.n}: \`${l.chave}:\` repetida`);
     else v[l.chave] = l.valor;
   }
-  // O `modo:` e a `fronteira:` mantem-se: o escritor nao os inventa, logo nao os deixa passar mal formados (num projeto
-  // parcial o Guard 25 nao corre, e um `modo:` ilegivel e uma contradicao no upgrade seguinte, #508).
+  // O `modo:` mantem-se, e a `fronteira:` e de onde a flag parte (#723): o escritor nao os inventa, logo nao os deixa
+  // passar mal formados (num projeto parcial o Guard 25 nao corre, e um `modo:` ilegivel e uma contradicao, #508).
   if (v.modo !== undefined && !MODOS.includes(v.modo)) recusas.push(`\`modo: ${v.modo}\` nao e ${MODOS.join(" nem ")}`);
   if (v.fronteira !== undefined && (v.modo !== "parcial" || !TAG_DE_RELEASE.test(v.fronteira))) {
     recusas.push(`\`fronteira: ${v.fronteira}\` so com \`modo: parcial\`, e em \`vX.Y.Z\``);
@@ -86,6 +89,33 @@ function camposAntigos(raiz) {
     fatal(`a marca tem o que o formato nao tem — o historico vai para o \`.agent/context/decisions.md\`, uma chave antiga (\`sha:\`) apaga-se, e um \`modo:\`/\`fronteira:\` corrige-se, antes de a regravar:\n         ${recusas.join("\n         ")}`);
   }
   return v;
+}
+
+/**
+ * A `fronteira:` que o §4 grava (#723). Num projeto PARCIAL a fronteira copia-se a mao, e o §1 parcial le-a como o
+ * ponto de onde o diff dela parte: so quem copiou sabe se a aplicou, logo a flag e obrigatoria. `por-aplicar` grava a
+ * `fronteira:` de antes, ou, sem ela, a `versao:` de antes (onde a fronteira ficou); `aplicada` tira a linha. Fora de
+ * um parcial, a flag recusa-se. Recusa com a marca intacta: nada se escreveu ainda.
+ */
+function fronteiraNova(v, tag) {
+  const flags = args.filter((a) => a === "--fronteira" || a.startsWith("--fronteira="));
+  if (flags.includes("--fronteira")) fatal("`--fronteira` sem valor — `--fronteira=por-aplicar` ou `--fronteira=aplicada`");
+  if (flags.length > 1) fatal(`\`--fronteira=\` repetida (${flags.join(" ")}) — uma so, \`por-aplicar\` ou \`aplicada\``);
+  const flag = flags[0]?.slice("--fronteira=".length);
+  if (flag !== undefined && !FRONTEIRAS.includes(flag)) fatal(`\`--fronteira=${flag}\` nao e ${FRONTEIRAS.map((f) => `\`${f}\``).join(" nem ")}`);
+  if (v.modo !== "parcial") {
+    if (flag === undefined) return v.fronteira;
+    if (v.modo === undefined) fatal("`--fronteira=` sem `modo:` na marca — so um projeto parcial tem fronteira: escrever primeiro `modo: parcial` (`src/docs/upgrade-parcial.md` §1)");
+    if (v.modo === "completo") fatal("`--fronteira=` num projeto `modo: completo` — so um projeto parcial tem fronteira; o §4 dele e o do `upgrade.md`, sem a flag");
+  }
+  if (flag === undefined) fatal("um projeto `modo: parcial` diz onde a fronteira ficou: `--fronteira=por-aplicar` (por copiar: fica onde estava) ou `--fronteira=aplicada` (copiada: sai da marca) — `src/docs/upgrade-parcial.md` §6");
+  if (flag === "aplicada") return undefined;
+  const [valor, de] = v.fronteira !== undefined ? [v.fronteira, "fronteira"] : [v.versao, "versao"];
+  if (valor === undefined) fatal("`--fronteira=por-aplicar` sem `fronteira:` nem `versao:` na marca — nao sei onde a fronteira ficou: escreve-la a mao (`fronteira: vX.Y.Z`)");
+  if (!TAG_DE_RELEASE.test(valor)) fatal(`\`--fronteira=por-aplicar\` com \`versao: ${valor}\`, que nao e \`vX.Y.Z\` — escrever a \`fronteira:\` a mao`);
+  if (!anterior(valor, tag)) fatal(`\`fronteira: ${valor}\` nao e anterior a tag nova \`${tag}\` — uma fronteira ja la esta aplicada: \`--fronteira=aplicada\``);
+  console.log(`  OK    fronteira: ${valor} (da \`${de}:\` de antes) — o proximo §1 parcial lista a fronteira desde ai`);
+  return valor;
 }
 
 /** O aviso de um workflow ESSENCIAL em falta (#529), em cada gravacao: o §4, o bootstrap e o `--processo` depois de
@@ -130,6 +160,7 @@ if (arg("projeto") !== undefined) {
   const v = camposAntigos(raiz);
   grava(raiz, {
     ...v,
+    fronteira: fronteiraNova(v, tag),
     commit: sha,
     versao: tag,
     template: urlDe(git(tpl, "remote", "get-url", "origin") ?? tpl),

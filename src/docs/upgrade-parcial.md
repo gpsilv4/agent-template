@@ -27,9 +27,10 @@ Um job **comentado** conta como ausente. A regra vive em `.agent/scripts/lib/mod
 
 Com a resposta, escrever a linha na marca (`modo: parcial` ou `modo: completo`, sozinha na linha, #508). O porque da
 escolha vai para o `.agent/context/decisions.md`, e nao para a marca: a marca nao tem comentarios, e o §4 do
-`upgrade.md` (o `grava-marca.mjs`) recusa regrava-la com um (#722). Nos upgrades seguintes o §4 mantem o `modo:` e o
-`fronteira:`, e reescreve o resto no formato de `.agent/scripts/lib/marca.mjs`. Num projeto parcial o Guard 25 nao
-corre: **limpar a marca ANTES de copiar** (comentarios e chaves que o formato nao tem), senao so o §4 o diz, no fim.
+`upgrade.md` (o `grava-marca.mjs`) recusa regrava-la com um (#722). Nos upgrades seguintes o §4 (o deste doc, §6)
+mantem o `modo:`, decide o `fronteira:` com a flag, e reescreve o resto no formato de `.agent/scripts/lib/marca.mjs`.
+Num projeto parcial o Guard 25 nao corre: **limpar a marca ANTES de copiar** (comentarios e chaves que o formato nao
+tem), senao so o §4 o diz, no fim.
 
 O `simulate-upgrade --projeto` nao mede um projeto parcial. Antes de o dizer, recusa um template sujo ou fora de uma
 tag (#490), e uma marca que o template nao tem ou num commit que a tag nao contem (#509). Depois, lista o `deny`/`ask` do `settings.json` do template que o
@@ -167,3 +168,13 @@ O metodo, a faturacao da conta e as quatro regras estao no `src/docs/upgrade-der
   aprovacao, o Dependabot so de dev, publicar um texto, os minutos).
 - **Um PR antigo ou empilhado** durante o upgrade: a ordem (a base primeiro, depois o merge do `main`, depois o push) e
   o `check-backlog --corrigir` estao no `.agent/rules/backlog-method.md`.
+- **O §4 do `upgrade.md` num projeto parcial** e o bloco abaixo, e nao o de la (#723): o `grava-marca` recusa um
+  projeto parcial sem a flag, que diz onde a fronteira ficou. `por-aplicar` (a fronteira por copiar, ou copiada so em
+  parte) mantem o `fronteira:`, ou, sem ele, grava a `versao:` de antes; `aplicada` (copiada inteira) tira a linha. O
+  §1 parcial do upgrade seguinte (§3) lista a fronteira desde esse ponto.
+
+```bash
+TPL=<caminho-para-um-CLONE-LOCAL-do-template>
+# fronteira ja aplicada: --fronteira=aplicada
+node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=. --fronteira=por-aplicar
+```

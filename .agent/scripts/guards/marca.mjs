@@ -5,7 +5,8 @@
  * um `warn()` para o que o §4 corrige punha vermelho o upgrade de todos os derivados com a marca antiga (o `plan-auditor`
  * do #722, B1). Por isso:
  *   - `warn()` (sai 1): o que o §4 NAO corrige, e para nele — um comentario, uma chave que ninguem le, uma linha
- *     solta, e um `modo:`/`fronteira:` invalidos (o §4 mantem-nos, nao os inventa). Diz-se no §2b, antes de aplicar.
+ *     solta, e um `modo:`/`fronteira:` invalidos (o §4 nao os inventa: recusa-os; a `fronteira:` decide-a a flag
+ *     `--fronteira=` do §4 parcial, #723). Diz-se no §2b, antes de aplicar.
  *   - `note()` (sai 0): o que o §4 reescreve — `commit`, `versao`, `template`, `data` e `processo` (em falta ou mal
  *     formados, como a `versao: desconhecida` do bootstrap antigo), a ordem, e o `.agent/TEMPLATE_VERSION` que ficou.
  * O guard NAO sabe se o `commit:` e um SHA do template (nao tem o clone): numa marca de "Use this template" de antes
@@ -18,20 +19,11 @@
  *
  * Os avisos vivem aqui, logo este ficheiro esta em `PARES` (`lib/pares-guards.mjs`).
  */
-import { CHAVES, PROCESSOS, MODOS, essenciaisEmFalta, linhasDaMarca, urlCanonico, processoDe } from "../lib/marca.mjs";
+import { CHAVES, PROCESSOS, MODOS, anterior, essenciaisEmFalta, linhasDaMarca, urlCanonico, processoDe } from "../lib/marca.mjs";
 import { TAG_DE_RELEASE as SEMVER } from "../lib/origem-upgrade.mjs";
 
 const MARCA = ".agent/.template-version";
-// As tags que o `/upgrade` aceita (`vX.Y.Z[-pre]`): um `versao:` que o §4 grava de uma pre-release nao pode reprovar.
-const NUMEROS = /^v(\d+)\.(\d+)\.(\d+)/;
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/;
-
-/** `a` < `b`, as duas em `vX.Y.Z`. */
-const anterior = (a, b) => {
-  const [x, y] = [NUMEROS.exec(a).slice(1, 4).map(Number), NUMEROS.exec(b).slice(1, 4).map(Number)];
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
-  return false;
-};
 
 /** @returns {number} guards executados */
 export function guardMarca({ read, warn, note, ok, skip, ehDerivado, listDir }) {
