@@ -95,6 +95,35 @@ workflows novos do template sao copiados, e os de `WORKFLOWS_MINIMO` voltam semp
 
 ## 3. A ordem da fronteira
 
+Primeiro, **o que mudou na fronteira desde onde ficou** (#723), com o `$TPL`, o `$SHA` e o `$T` do §1 do `upgrade.md`.
+A marca diz de onde: a `fronteira:` que o §4 parcial (§6) deixou por aplicar, ou, sem ela, o `commit:`. O diff do §1
+parte do `commit:`, e o que mudou na fronteira antes dele nunca la aparecia.
+
+```bash
+F=$(sed -n 's/^fronteira: *\(v[^[:space:]]*\).*/\1/p' .agent/.template-version | head -1)
+B=$(git -C "$TPL" rev-parse -q --verify "${F:-$SHA}^{commit}")
+# Os caminhos do §2 (a suite `test-guards` compara-os com a lista): um `D` e o que saiu de dentro de uma pasta dela.
+git -C "$TPL" diff --name-status "${B:?fronteira $F nao existe no template}".."$T" -- \
+  .claude/hooks/ .claude/agents/ .githooks/ CONTRIBUTING.md .claude/settings.json \
+  .agent/scripts/lib/prefixo-commit.mjs .agent/scripts/lib/nomes-proibidos.mjs .agent/scripts/lib/agentes.mjs \
+  .agent/scripts/lib/mapa-suites.mjs .agent/scripts/check-backlog.mjs .agent/scripts/lib/backlog-calculo.mjs \
+  .agent/scripts/lib/backlog-itens.mjs .agent/scripts/lib/backlog-regras.mjs \
+  .agent/scripts/lib/backlog-corrige.mjs .agent/scripts/minutos-ci.mjs .agent/scripts/lib/minutos-calculo.mjs \
+  .agent/scripts/lib/minutos-por-pr.mjs .agent/scripts/lib/modo-upgrade.mjs .agent/scripts/lib/repo-origin.mjs \
+  .agent/scripts/lib/limites-ci.mjs .agent/scripts/lib/jobs-workflow.mjs .agent/scripts/lib/regex-literal.mjs \
+  .agent/scripts/lib/espera-ci.mjs .agent/scripts/lib/registo.mjs .agent/scripts/lib/varredura-paralela.mjs \
+  .agent/scripts/lib/varredura-corrida.mjs .agent/scripts/lib/varredura-fatia.mjs \
+  .agent/scripts/lib/ordem-por-alvo.mjs .agent/scripts/lib/donos-medidos.mjs .agent/scripts/lib/tmp-limpo.mjs \
+  .agent/scripts/lib/causa-rebentou.mjs .agent/scripts/tests/harness/relatorio.mjs \
+  .agent/scripts/tests/harness/hook-com-prazo.mjs
+# A lista do §2 como mudou: uma entrada que SAIU da fronteira sai tambem da lista, e so aqui se ve.
+git -C "$TPL" diff "${B:?fronteira $F nao existe no template}".."$T" -- src/docs/upgrade-parcial.md
+```
+
+O `CONTRIBUTING.md` entra por qualquer mudanca, e so a tabela `### Types` interessa. A guarda do `$B` vive dentro do
+argumento, como a do `$T` no §1: uma `fronteira:` que o template nao tem para o comando com a mensagem, e nao com um
+diff contra o `HEAD`.
+
 Cada passo e **aprovado um a um pelo utilizador**, por `Edit`/`Write` (nunca `cp` nem redireccionamento do `$TPL`:
 `git show ... > f` e um `cp` com outro nome, e com o clone apagado deixou seis hooks VAZIOS, #589), como no `upgrade.md` §2.
 A ordem importa: um hook ja esta ligado no `settings.json` de um derivado, e um hook novo escrito antes da lib de que
@@ -121,8 +150,8 @@ libs vem antes de quem as importa, e os testes (que nao estao ligados) no fim.
    `simulate-upgrade --projeto` listou. Um hook copiado e nao ligado nunca dispara, e o `test-hooks` nao o ve: a lista
    dos hooks por ligar e a unica rede. Ela so diz o que **falta** ligar: um hook que o template passou a ligar noutro
    sitio, ou deixou de ligar, nao se compara aqui. Para isso, ver o diff da chave `hooks` do `settings.json` do template
-   entre a marca e a tag (`git -C "$TPL" diff <marca>..<tag> -- .claude/settings.json`): um hook apagado e ainda ligado
-   faz o Claude Code falhar a cada evento.
+   desde a fronteira (`git -C "$TPL" diff "$B".."$T" -- .claude/settings.json`, o `$B` do bloco acima): um hook
+   apagado e ainda ligado faz o Claude Code falhar a cada evento.
 
 Depois, as tres verificacoes que o simulador nao faz aqui:
 

@@ -190,6 +190,8 @@ export const PREFIXOS_DE_TESTE = [
   "minutos-ci-test-",
   // Do `test-modo-upgrade.mjs` (#429): o template e o projeto de fixture onde o §4 do `upgrade.md` corre.
   "modo-upgrade-test-",
+  // Do `tests-fronteira-parcial.mjs` (#723): o template v1 < v2 < v3 onde o §1 parcial corre.
+  "fronteira-parcial-test-",
   "backlog-test-",
   "t-limpo-",
   "sim-test-",

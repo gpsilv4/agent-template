@@ -70,9 +70,10 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/tests\/harness\/casos-espera\.mjs$/, verifica: [S("test-minutos-ci.mjs")] },
   { re: /^\.agent\/scripts\/tests\/harness\/casos-derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // O modo parcial do `/upgrade` (#429): a regra (os casos no `test-modo-upgrade`, a ponta no `test-simulate-upgrade`),
-  // o fecho (o `harness/fecho-parcial.mjs`, do `test-modo-upgrade`) e o doc, cuja ordem e lista a suite verifica.
+  // o fecho (o `harness/fecho-parcial.mjs`, do `test-modo-upgrade`) e o doc, cuja ordem e lista a suite verifica. O
+  // `listaDoDoc` do fecho e tambem o do `tests-fronteira-parcial` (#723, no `test-guards`): os caminhos do §1 parcial.
   { re: /^\.agent\/scripts\/lib\/modo-upgrade\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-ci-exemplo.mjs"), S("test-minutos-ci.mjs")], only: "modo-upgrade" },
-  { re: /^\.agent\/scripts\/tests\/harness\/fecho-parcial\.mjs$/, verifica: [S("test-modo-upgrade.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/harness\/fecho-parcial\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-guards.mjs")] },
   // As fixtures do §4 (#723, sairam da suite para lhe dar espaco).
   { re: /^\.agent\/scripts\/tests\/harness\/modo-upgrade-fixtura\.mjs$/, verifica: [S("test-modo-upgrade.mjs")] },
   // A marca (#722): o escritor e corrido pelo `test-modo-upgrade` (o §4, o bootstrap) e pelo `simulate-derived` (o
