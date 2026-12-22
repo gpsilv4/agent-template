@@ -108,6 +108,12 @@ export function registar() {
     ...espera(ocorrencias("o /grill-x novo", "grill").length === 0, "/grill-x"),
     ...espera(ocorrencias("o `/review` e o `.agent/workflows/review.md`", "review").length === 2, "controlo: as duas formas contam"),
   ]);
+  // O nome vem da linha de comando (CodeQL js/regex-injection): e literal, nunca um padrao.
+  registarResultado("refs: o nome e literal — `gr.ll` nao casa `/grill`, e `(a+)+` nao rebenta", [
+    ...espera(ocorrencias("o /grill aqui", "gr.ll").length === 0, "gr.ll casou /grill"),
+    ...espera(ocorrencias("o /gr.ll aqui", "gr.ll").length === 1, "controlo: o literal /gr.ll conta"),
+    ...espera(ocorrencias("o /aaaa aqui", "(a+)+").length === 0, "(a+)+ casou"),
+  ]);
 
   // --- O script --------------------------------------------------------------------------------------------------------
   const grill = corre({ ...BASE, ".agent/rules/x.md": `${PROSA}\n${ISENTA}\n` }, ["grill"]);

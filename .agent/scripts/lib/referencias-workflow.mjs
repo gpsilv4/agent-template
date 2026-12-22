@@ -20,6 +20,7 @@ import { readdirSync, existsSync } from "fs";
 import { join } from "path";
 import { leOuNull } from "./ficheiros.mjs";
 import { citaNaTabela } from "./ciclo-workflows.mjs";
+import { literalEmRegex } from "./regex-literal.mjs";
 
 /** Os PONTOS DE ENTRADA: sem nenhum deles na raiz, "0 referencias" nao quer dizer nada (o script recusa). */
 export const PONTOS_DE_ENTRADA = ["CLAUDE.md", "AGENTS.md"];
@@ -36,7 +37,9 @@ export const JANELA = { antes: 120, depois: 80 };
 /** As posicoes de `/<w>` no inicio de uma palavra, ou de `.agent/workflows/<w>.md`. `review-why.md` e `/design-review`
  *  nao contam para `review`; `/grill-x` nao conta para `grill`. */
 export function ocorrencias(linha, w) {
-  const re = new RegExp(`(?:^|(?<=[\\s\`(]))/${w}(?![\\w-])|\\.agent/workflows/${w}\\.md`, "g");
+  // O nome vem da linha de comando: escapado, `gr.ll` e literal e nao casa `/grill` (CodeQL js/regex-injection).
+  const e = literalEmRegex(w);
+  const re = new RegExp(`(?:^|(?<=[\\s\`(]))/${e}(?![\\w-])|\\.agent/workflows/${e}\\.md`, "g");
   return [...linha.matchAll(re)].map((m) => m.index);
 }
 
