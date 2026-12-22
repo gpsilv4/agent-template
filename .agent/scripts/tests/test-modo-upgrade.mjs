@@ -27,6 +27,7 @@ import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO } from "../lib/marca.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 import { ISENCOES, listaDoDoc, literaisDe, problemasDoFecho } from "./harness/fecho-parcial.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 import { UPGRADE, PARCIAL, GRAVA, blocoDo4, blocoParcial, extracaoDo1, le1, git, escreve, comEscritor, MARCA_ANTIGA, montaTpl, corre4, hoje } from "./harness/modo-upgrade-fixtura.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -378,25 +379,24 @@ caso("`--processo`: recalcula da poda, e mantem o resto", () => {
 
 // O `T=` do §1 tambem para sem tag: vazio, o `"$SHA".."$T"` era `"$SHA"..HEAD` — o diff do branch de trabalho. A guarda
 // vive DENTRO do argumento (`"${T:?...}"`): numa shell interativa, um `: "${T:?}"` sozinho so abortava a sua linha.
-const tDo1 = UPGRADE.split("\n").find((l) => /^T=\$\(git -C "\$TPL" describe /.test(l) && !l.includes("||")) ?? null;
-const logDo1 = UPGRADE.split("\n").find((l) => /^git -C "\$TPL" log --oneline "\$SHA"\.\./.test(l)) ?? null;
-const correT1 = (log, estado) => {
+const [tDo1, logDo1] = [(l) => /^T=\$\(git -C "\$TPL" describe /.test(l) && !l.includes("||"), (l) => /^git -C "\$TPL" log --oneline "\$SHA"\.\./.test(l)].map((f) => UPGRADE.split("\n").find(f) ?? null);
+const correT1 = (log, estado, env = gitIsolado()) => {
   const raiz = mkdtempSync(join(tmpdir(), "modo-upgrade-test-"));
   try {
     const tpl = montaTpl(raiz, estado);
     const SHA = git(tpl, "rev-parse", "v9.9.9");
-    return spawnSync("bash", ["-c", `TPL=${JSON.stringify(tpl)}\nSHA=${SHA}\n${tDo1}\n${log}\nprintf 'T=%s' "$T"`], { encoding: "utf8" });
-  } finally {
-    rmSync(raiz, { recursive: true, force: true });
-  }
+    return spawnSync("bash", ["-c", `TPL=${JSON.stringify(tpl)}\nSHA=${SHA}\n${tDo1}\n${log}\nprintf 'T=%s' "$T"`], { encoding: "utf8", env });
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
 };
-caso("§1: o `T=` le a tag, e sem tag o `log` para (#490)", () => {
+caso("§1: o `T=` le a tag, e sem tag o `log` para (#490); um `GIT_DIR` herdado nao chega ao `T=` (controlo: sem isolar, chega)", () => {
   if (tDo1 === null || logDo1 === null) return ["nao encontrei o `T=` e o `git log` do §1"];
   if (!logDo1.includes('"${T:?')) return [`o \`log\` do §1 nao tem a guarda dentro do argumento: ${logDo1}`];
-  const [naTag, depois] = [correT1(logDo1, "tag"), correT1(logDo1, "depois")];
+  const fora = { ...process.env, GIT_DIR: join(ROOT, "nao-e-este-repo") };
+  const [naTag, depois, isolado, solto] = [correT1(logDo1, "tag"), correT1(logDo1, "depois"), correT1(logDo1, "tag", gitIsolado(fora)), correT1(logDo1, "tag", fora)];
   return [
     ...espera(naTag.status === 0 && naTag.stdout.endsWith("T=v9.9.9"), `numa tag devia dar v9.9.9: ${naTag.status} ${naTag.stdout}${naTag.stderr}`),
     ...espera(depois.status !== 0, `sem tag devia parar, deu ${depois.status} "${depois.stdout}"`),
+    ...espera(isolado.stdout.endsWith("T=v9.9.9") && !solto.stdout.endsWith("T=v9.9.9"), `um GIT_DIR herdado: isolado deu "${isolado.stdout}", sem isolar "${solto.stdout}" (devia falhar)`),
   ];
 });
 caso("controlo §1: o `log` sem a guarda segue com o T vazio (#490)", () => {
