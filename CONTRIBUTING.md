@@ -18,12 +18,12 @@ Follow the workflows in `.agent/workflows/`:
 | Task | Workflow |
 |------|----------|
 | New feature | `/plan` -> implement -> `/review` |
-| Large or ambiguous ticket | `/grill` -> `/plan` -> implement -> `/review` |
+| Large or ambiguous ticket | `/grill` (if present; without it, Phase 0 only) -> `/plan` -> implement -> `/review` |
 | Bug fix | `/debug` -> implement -> `/review` |
-| Refactor | `/refactor` -> implement -> `/review` |
-| UI change | its type's flow, then `/design-review` after `/review` |
-| Closing a sprint (a release) | implement all -> `/review` -> `/audit` -> `/security-tests` (if it applies) -> fix the Critical/High findings, or give them a written destination (a new ID, approved first) -> closing report -> `/deploy` -> `/backlog-review` (each if present) |
-| Product strategy | `/market-scan` -> backlog proposals, approved first |
+| Refactor | `/refactor` (if present; without it, `/plan`) -> implement -> `/review` |
+| UI change | its type's flow, then `/design-review` (if present) after `/review` |
+| Closing a sprint (a release) | implement all -> `/review` -> `/audit` (if present) -> `/security-tests` (if present and it applies) -> fix the Critical/High findings, or give them a written destination (a new ID, approved first) -> closing report -> `/deploy` -> `/backlog-review` (if present) |
+| Product strategy | `/market-scan` (if present) -> backlog proposals, approved first |
 | Opening a sprint | `/backlog-review` (if present) -> backlog proposals, approved first |
 
 ## Dependencies and the lockfile

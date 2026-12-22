@@ -127,6 +127,8 @@ const PARES_DO_TEMPLATE = [
     sinal: /(?<![\w.$])console\.log\(/,
     neutro: "(() => {})(",
   },
+  // O lembrete sem `/grill` num projeto que o podou (#529): sempre "com grill", o caso "sem grill" cai.
+  { alvo: ".claude/hooks/prompt-fase0.mjs", suite: ".claude/hooks/tests/test-hooks.mjs", sinal: /(?<![\w.$])existsSync\(/, neutro: "(() => true)(" },
   {
     // O hook nao tem `warn(`/`fatal(`: falha aberta por desenho. O sitio que DECIDE e o
     // `console.log` da reinjeccao — desliga-lo faz o hook nao entregar nada, que e
@@ -401,6 +403,10 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/backlog-vista-pecas.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )escapa\(/, neutro: "((x) => String(x ?? \"\"))(" },
   { alvo: ".agent/scripts/lib/backlog-vista-pecas.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )urlSegura\(/, neutro: "((x) => x)(" },
   { alvo: ".agent/scripts/lib/backlog-vista.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )jsonSeguro\(/, neutro: "((x) => JSON.stringify(x))(" },
+  // Quem cita um workflow (#529): cada recusa sai por `fatal(` (exit 2: um "0 referencias" sem ter lido nada nao e um zero).
+  { alvo: ".agent/scripts/check-referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
+  // A lib nao recusa, CLASSIFICA: sem a janela do "se existir", nada e ISENTA e o caso ISENTA cai.
+  { alvo: ".agent/scripts/lib/referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )isentaPerto\(/, neutro: "(() => false)(" },
   // As regras do backlog que nao sao contagens (#445 PR 2): desligada uma, a Ordem, o "Depende de" ou um riscado passavam.
   { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<![\w.$])problemas\.push\(/, neutro: "(() => {})(" },
   {

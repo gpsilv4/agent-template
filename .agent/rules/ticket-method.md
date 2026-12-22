@@ -41,7 +41,7 @@ num `S` e num `L`, e nao ha versao reduzida deles.
 ## Fase 0 — Explicar, e esperar
 
 **Primeiro perguntar, depois explicar** (`L`, ou `M` ambiguo): correr
-`.agent/workflows/grill.md` **antes** de escrever o plano — as "Decisoes fechadas" que saem
+`.agent/workflows/grill.md` (se existir) **antes** de escrever o plano — as "Decisoes fechadas" que saem
 dele sao o input desta fase. Num `S` **nao corre**. (Porque: `src/docs/ticket-method-why.md`.)
 
 Depois: o problema, os ficheiros que vao mudar, a abordagem, **as alternativas rejeitadas e

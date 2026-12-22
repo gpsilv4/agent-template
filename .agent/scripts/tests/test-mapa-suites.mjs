@@ -117,6 +117,21 @@ test("o `lib/exemplo-ci.mjs` leva as quatro suites que o leem (#534, #545)", () 
   return ["test-ci-exemplo.mjs", "test-simulate-upgrade.mjs", "test-simulate-derived.mjs", "test-guards.mjs"].filter((s) => !verifica.some((v) => v.endsWith(s))).map((s) => `falta ${s}`);
 });
 
+// Os textos presos pelo `tests-docs-essenciais` e o que o `tests-trazer-de-volta` le (#529, 529b-2): mexer-lhes corre o
+// `test-guards`. Controlo: sem as regras do #529, caem nas genericas (so `check-doc-versions`) ou em nenhuma, e reprova.
+const LIDOS_529 = [".agent/scripts/lib/referencias-workflow.mjs", ".agent/scripts/check-referencias-workflow.mjs",
+  ".agent/rules/process-rules.md", ".agent/rules/ticket-method.md", ".agent/workflows/setup.md", "src/docs/agent-guide.md",
+  "CONTRIBUTING.md", "CLAUDE.md", "GEMINI.md", "AGENTS.md", ".agent/workflows/grill.md", ".agent/workflows/audit.md",
+  ".agent/workflows/e2e-tests.md", ".claude/commands/grill.md", ".gemini/commands/e2e-tests.toml"];
+const semGuards529 = (regra) => LIDOS_529.filter((f) => !(regra(f)?.verifica ?? []).some((v) => v.endsWith("test-guards.mjs")));
+test("os textos presos e os lidos pela prova do \"trazer de volta\" levam ao `test-guards` (#529)", () =>
+  semGuards529(regraDe).map((f) => `${f} nao leva ao test-guards`));
+test("controlo: sem as regras do #529, os textos deixam de levar ao `test-guards`", () => {
+  const sem = SUITES.filter((r) => !/referencias-workflow|agent-guide|commands/.test(r.re.source));
+  const falta = semGuards529((f) => sem.find((r) => r.re.test(f)) ?? null);
+  return falta.length === LIDOS_529.length - 1 ? [] : [`sem as regras, so ${falta.length} de ${LIDOS_529.length - 1} cairam: ${JSON.stringify(falta)}`];
+});
+
 // O `regex-literal` e importado pelo `limites-ci` (#542) e esta no fecho do modo parcial: mexer-lhe corre as suites do
 // `minutos-ci` e do modo parcial (M2 do `/audit` da v0.63.6).
 test("o `lib/regex-literal.mjs` leva o `test-minutos-ci` e o `test-modo-upgrade` (M2 do /audit da v0.63.6)", () => {

@@ -23,8 +23,13 @@
  *
  * FALHA ABERTA: qualquer problema sai `0` calado. Um hook avariado no caminho de CADA
  * prompt seria a pior classe de defeito deste repo.
+ *
+ * SEM O `/grill` NO PROJETO (um derivado `minimo` podou-o, #529), o lembrete nao manda para ele: fala so da Fase 0 e
+ * do `plan-auditor`. A raiz e `CLAUDE_PROJECT_DIR || payload.cwd` (a ordem de `guard-subagent-bash.mjs`); sem raiz
+ * nenhuma, o lembrete completo.
  */
-import { readFileSync } from "fs";
+import { readFileSync, existsSync } from "fs";
+import { join } from "path";
 
 /** Verbos de ordem de implementacao, no imperativo e na 2a/3a pessoa que se usam em chat.
  *  Deliberadamente ESTREITO: e melhor nao disparar do que disparar em conversa. */
@@ -104,22 +109,30 @@ export function deveLembrar(prompt) {
   return ORDENS.test(p);
 }
 
-const LEMBRETE = [
-  "Este pedido parece uma ordem de implementacao. Antes de tocar no codigo, a **Fase 0** do",
-  "`.agent/rules/ticket-method.md` exige: o problema, os ficheiros que vao mudar, a abordagem,",
-  "**as alternativas rejeitadas e porque**, e o que conta como \"pronto\" em criterios testaveis.",
-  "Depois **espera-se pela aprovacao** — nao se comeca a implementar a seguir a explicacao.",
-  "",
-  "A forma escala com o tamanho:",
-  "  `S` (mudar um numero/texto) -> explicacao no chat",
-  "  `M`                          -> `.agent/context/implementation_plan.md`",
-  "  `L` ou nucleo do dominio     -> ficheiro + `/grill` ANTES, e `plan-auditor` depois",
-  "",
-  "Se o pedido for ambiguo, correr `.agent/workflows/grill.md` primeiro: interrogar antes de",
-  "planear custa menos do que descobrir o desacordo no code review.",
-  "",
-  "(Lembrete automatico do hook `UserPromptSubmit`. Se ja estas em Fase 0, ignora.)",
-].join("\n");
+/** O lembrete; `temGrill` falso tira o que manda para o `/grill` (um projeto que o podou). */
+const lembrete = (temGrill) =>
+  [
+    "Este pedido parece uma ordem de implementacao. Antes de tocar no codigo, a **Fase 0** do",
+    "`.agent/rules/ticket-method.md` exige: o problema, os ficheiros que vao mudar, a abordagem,",
+    "**as alternativas rejeitadas e porque**, e o que conta como \"pronto\" em criterios testaveis.",
+    "Depois **espera-se pela aprovacao** — nao se comeca a implementar a seguir a explicacao.",
+    "",
+    "A forma escala com o tamanho:",
+    "  `S` (mudar um numero/texto) -> explicacao no chat",
+    "  `M`                          -> `.agent/context/implementation_plan.md`",
+    temGrill
+      ? "  `L` ou nucleo do dominio     -> ficheiro + `/grill` ANTES, e `plan-auditor` depois"
+      : "  `L` ou nucleo do dominio     -> ficheiro, e `plan-auditor` depois",
+    "",
+    ...(temGrill
+      ? [
+          "Se o pedido for ambiguo, correr `.agent/workflows/grill.md` primeiro: interrogar antes de",
+          "planear custa menos do que descobrir o desacordo no code review.",
+          "",
+        ]
+      : []),
+    "(Lembrete automatico do hook `UserPromptSubmit`. Se ja estas em Fase 0, ignora.)",
+  ].join("\n");
 
 function main() {
   let payload;
@@ -129,12 +142,19 @@ function main() {
     return; // sem payload legivel nao ha nada a decidir
   }
   if (!deveLembrar(payload?.prompt)) return;
+  // So se encurta com PROVA de que e um projeto sem o `grill`: a raiz e uma string e tem a pasta dos workflows. Uma
+  // raiz que nao se le, ou uma subpasta (sem `CLAUDE_PROJECT_DIR`, o `cwd`), da o lembrete completo — nunca nenhum.
+  const raiz = process.env.CLAUDE_PROJECT_DIR || payload?.cwd;
+  const ehProjeto = typeof raiz === "string" && raiz !== "" &&
+    existsSync(join(raiz, ".agent/workflows"));
+  const temGrill = !ehProjeto ||
+    existsSync(join(raiz, ".agent/workflows/grill.md"));
 
   console.log(
     JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
-        additionalContext: LEMBRETE,
+        additionalContext: lembrete(temGrill),
       },
     })
   );

@@ -608,6 +608,8 @@ Dependendo da stack (pergunta 5), ajustar seccoes especificas:
 
 > **Processo minimo (ver decisao de arranque na Fase 1).** Se escolheste o processo minimo, **remover agora** os workflows nao-essenciais: para cada um, apagar o ficheiro `.agent/workflows/<x>.md` + os dois wrappers `.claude/commands/<x>.md` e `.gemini/commands/<x>.toml` + a linha na tabela de `CLAUDE.md`/`GEMINI.md`/`AGENTS.md`. **Os essenciais nao se podam** (`WORKFLOWS_MINIMO`, em `lib/marca.mjs`): um pedido para apagar um deles recusa-se, com a razao — o Guard 25 reprova sem ele, e o proximo `/upgrade` repo-lo. O Guard 6/7 (`check-doc-versions.mjs`) continua a validar a paridade e as tabelas dos que ficarem. Adicionar mais tarde e trivial (ver Matriz de Propagacao em `propagation.md`).
 >
+> **Antes de apagar cada um**, `node .agent/scripts/check-referencias-workflow.mjs <x>` lista quem o cita: as linhas `DECIDIR` decidem-se no mesmo passo (a receita, em `src/docs/agent-guide.md` §5). **Depois de podar**, `check-referencias-workflow.mjs --em-falta` lista os que faltam; trazer um de volta tem receita em `src/docs/agent-guide.md` §5.
+>
 > **E actualizar as citacoes do NUMERO de workflows.** O Guard 12e compara qualquer `"N
 > workflows"`/`"N comandos"` escrito em prosa com os que existem em disco. Podar parte dos workflows
 > sem mexer na prosa deixa o `README.md` a citar um total que ja nao existe — e o CI

@@ -10,16 +10,12 @@
 > **Evidencia em `src/docs/scripts-guide-why.md`** (nao carregado): de onde veio cada decisao
 > e o que custou. Aqui ficam as instrucoes.
 
-> **Os hooks vivem em `.agent/rules/hooks-guide.md`.** Sao dois catalogos independentes,
-> consultados em momentos diferentes — um ao mexer num verificador, outro ao mexer num hook —
-> e juntos cresciam para lá do orcamento a cada peca nova. Ver a nota no fim.
-
 ## Os verificadores e as suas suites
 
 > **A suite de cada peca deriva do nome**: um `check-*` tem o seu `tests/test-*`, e um modulo de
 > `guards/` tem o seu `tests/tests-*`. E uma regra, nao um inventario.
 >
-> **Onde vive o que** (arvore no `README.md`): a raiz tem os **13 pontos de entrada** — o que se
+> **Onde vive o que** (arvore no `README.md`): a raiz tem os **pontos de entrada** — o que se
 > invoca — e **`tests/`** tudo o que os testa, com os construtores de fixture em
 > `tests/harness/`. `test-*` e entry point, `tests-*` e modulo descoberto (porque: `scripts-guide-why.md` § "Racional que saiu do `scripts-guide.md` no #106").
 
@@ -33,6 +29,7 @@
 - **O que SAIU do template** (`lib/upgrade-mecanico.mjs`): o upgrade copia e **nunca apaga**, logo um ficheiro renomeado ficava no consumidor ao lado do novo. O motor lista os que **estavam na tag**, **ja nao estao no template** e **ainda existem no consumidor** — as tres juntas impedem propor apagar trabalho do projeto. **Lista, nao apaga.**
 - **Detector de codigo morto** (`check-codigo-morto.mjs`): imports que ninguem usa. Conta ocorrencias sobre **codigo**, nao texto — um nome so num comentario ou numa string nao e uso, e `${nome}` numa template string **e**. Sem dependencias. Limites: `scripts-guide-why.md` § "O que o detector de codigo morto nao ve".
 - **Textos publicos** (`check-textos-publicos.mjs`, #375): os textos do GitHub contra a lista de nomes FORA do repo. A mao; `2` = nao mediu.
+- **Quem cita um workflow** (`check-referencias-workflow.mjs`, #529): a mao, antes de apagar um (`<w>`) ou depois de podar (`--em-falta`); as receitas no `agent-guide.md` §5. `2` = nao leu.
 - **Minutos de CI** (`minutos-ci.mjs`): run a run, a quota, os limites e a espera; as flags no "Uso" dele (*why*). Falha alto.
 - **Vista do backlog** (`backlog-board.mjs`, #446): HTML local, so de leitura (*why*).
 - **Guard 20 — citacoes de ficheiro** (`guards/citacoes.mjs`): um ficheiro citado numa rule ou workflow **existe** e e **um so**. Estreito de proposito: citar sem a pasta **nao** e defeito — o porque esta no cabecalho.

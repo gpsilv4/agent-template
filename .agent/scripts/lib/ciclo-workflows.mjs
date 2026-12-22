@@ -26,7 +26,7 @@ export const workflowDoWrapper = (caminho) => /^\.(?:claude\/commands\/([\w-]+)\
 
 /** Uma LINHA DE TABELA que cita o workflow `w`: pelo caminho (CLAUDE, GEMINI) ou por `/<w>` (o guia). So as que comecam
  *  por `|`: a prosa que o cita (o paragrafo "Como sao invocados" do guia cita o `/plan`) nao e uma linha a tirar. */
-const citaNaTabela = (l, w) => l.trimStart().startsWith("|") && (l.includes(`workflows/${w}.md`) || l.includes(`\`/${w}\``));
+export const citaNaTabela = (l, w) => l.trimStart().startsWith("|") && (l.includes(`workflows/${w}.md`) || l.includes(`\`/${w}\``));
 
 /** Poda workflows como a §2.6 manda: o ficheiro, os dois wrappers, as linhas das tabelas, e as citacoes do NUMERO
  *  (o Guard 12e reprova se ficarem). Devolve quantos ficam. */

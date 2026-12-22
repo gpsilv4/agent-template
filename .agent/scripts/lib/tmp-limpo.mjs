@@ -164,6 +164,10 @@ export const PREFIXOS_DE_TESTE = [
   "hook-fifo-",
   // Os hooks falsos do hook com PRAZO (#650: `tests-hook-com-prazo.mjs`).
   "hook-com-prazo-",
+  // Do `tests-referencias-workflow.mjs` (#529): o projeto falso que o `check-referencias-workflow` le,
+  // e do `tests-prompt-fase0.mjs` dos hooks (#529): a raiz com e sem `grill.md`.
+  "refs-wf-",
+  "hook-fase0-",
   // O projeto com `.claude/agents/` do `guard-subagent-bash` (S-01 do #195).
   "hook-ambito-",
   // As configs da leitura dos branches protegidos (#257).
