@@ -10,6 +10,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO } from "../../lib/marca.mjs";
 import { leOuNull } from "../../lib/ficheiros.mjs";
+import { gitIsolado } from "./git-isolado.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
 const ler = (p) => leOuNull(join(ROOT, p));
@@ -36,7 +37,7 @@ const versaoDo1 = (texto) => texto.split("\n").find((l) => /^V=\$\(.*\.agent\/\.
 export const le1 = (linha, nome, cwd) => spawnSync("bash", ["-c", `${linha}\nprintf '%s' "$${nome}"`], { cwd, encoding: "utf8" }).stdout;
 
 export function git(cwd, ...args) {
-  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, encoding: "utf8", env: gitIsolado() });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout.trim();
 }
@@ -85,7 +86,7 @@ export function corre4({ bloco = blocoDo4(UPGRADE), marca = MARCA_ANTIGA, estado
     escreve(proj, { ".agent/.template-version": marca, ".agent/TEMPLATE_VERSION": "v0.62.0\n", ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, "x\n"])) });
     if ((bloco ?? "").split("\n").filter((l) => l === TPL_LINHA).length !== 1) return { erro: `a linha \`${TPL_LINHA}\` nao aparece exatamente uma vez no §4` };
     let r;
-    for (let i = 0; i < vezes; i++) r = spawnSync("bash", ["-c", bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)], { cwd: proj, encoding: "utf8" });
+    for (let i = 0; i < vezes; i++) r = spawnSync("bash", ["-c", bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)], { cwd: proj, encoding: "utf8", env: gitIsolado() });
     const nova = readFileSync(join(proj, ".agent/.template-version"), "utf8");
     const [ext, v] = [extracaoDo1(UPGRADE), versaoDo1(UPGRADE)];
     return { r, marca: nova, sha, tpl, tv: leOuNull(join(proj, ".agent/TEMPLATE_VERSION")), lido: ext && le1(ext, "SHA", proj), versao: v && le1(v, "V", proj) };

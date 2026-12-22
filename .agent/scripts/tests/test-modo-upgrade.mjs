@@ -120,6 +120,19 @@ function problemasDo4(opts = {}) {
 }
 caso("§4: o `grava-marca` reescreve a marca antiga pela ordem canonica, mantem `modo:`/`fronteira:`, e o §1 le o SHA novo", () => problemasDo4());
 caso("§4: corrido duas vezes da o mesmo (le a marca que escreveu)", () => problemasDo4({ vezes: 2 }));
+// Um `GIT_DIR` herdado (de um hook, de um simulador) apontava o `git` das fixtures e o do §4 para outro repo (#611, #723).
+// O `GIT_DIR` vai so no ambiente de um processo filho, que corre o §4 pelo harness: esta suite nao lhe toca.
+caso("§4: um `GIT_DIR` herdado nao chega as fixtures nem ao §4 corrido", () => {
+  const fora = mkdtempSync(join(tmpdir(), "modo-upgrade-test-"));
+  try {
+    const harness = join(import.meta.dirname, "harness/modo-upgrade-fixtura.mjs");
+    const filho = `import { corre4 } from ${JSON.stringify(harness)}; const x = corre4(); process.stdout.write(x.r?.status === 0 ? x.marca : String(x.erro ?? x.r?.stderr));`;
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", filho], { encoding: "utf8", env: { ...process.env, GIT_DIR: join(fora, "nao-e-este-repo") } });
+    return espera(r.status === 0 && /^commit: [0-9a-f]{40}$/m.test(r.stdout), `saiu ${r.status}: ${r.stdout || r.stderr}`);
+  } finally {
+    rmSync(fora, { recursive: true, force: true });
+  }
+});
 caso("§4: sem o essencial `upgrade` avisa e grava na mesma (#529; controlo: com os cinco, calado)", () => [corre4({ ws: WORKFLOWS_MINIMO.slice(0, -1) }), corre4()].flatMap((x, i) => espera(x.r?.status === 0 && /AVISO grava-marca: faltam essenciais: `upgrade` —/.test(x.r.stdout) === (i === 0) && /^processo: /m.test(x.marca), `${i ? "controlo, com os cinco" : "sem o upgrade"}: ${x.erro ?? x.r.stdout}`)));
 caso("§4: um `origin` em ssh grava-se `https://…/<repo>.git`", () => problemasDo4({ origin: "git@github.com:dono/tpl" }));
 caso("§4: o token de um clone privado (`https://x:token@…`) nao vai para a marca", () => problemasDo4({ origin: "https://x-access-token:segredo@github.com/dono/tpl.git" }));
