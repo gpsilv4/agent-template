@@ -10,6 +10,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { WORKFLOWS_DO_TEMPLATE, WORKFLOWS_MINIMO } from "../../lib/marca.mjs";
 import { leOuNull } from "../../lib/ficheiros.mjs";
+import { ehDerivado } from "../../lib/derivado.mjs";
 import { gitIsolado } from "./git-isolado.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
@@ -38,6 +39,14 @@ export function blocoParcial(texto) {
   if (i < 0) return null;
   return [...texto.slice(i).matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.split("\n").includes(TPL_LINHA)) ?? null;
 }
+/** O §4 parcial que o `corre4` corre. No template, o do doc, ou nada (os casos reprovam). Num DERIVADO sem ele (o doc
+ *  traduzido, ou de antes do #723), o do `upgrade.md` com a flag, dito numa NOTE: o que se prova ai e o `grava-marca`. */
+const PARCIAL_4 = (() => {
+  const doDoc = blocoParcial(PARCIAL);
+  if (doDoc !== null || !ehDerivado(ler)) return doDoc;
+  console.log("  NOTE  sem o §4 parcial do `src/docs/upgrade-parcial.md` (§6): o §4 parcial corre o do `upgrade.md` com `--fronteira=por-aplicar`");
+  return blocoDo4(UPGRADE)?.replace(/ --projeto=\.$/m, " --projeto=. --fronteira=por-aplicar") ?? null;
+})();
 /** Uma marca de um projeto parcial: o `modo: parcial` sozinho na linha (um `modo:` mal escrito vai pelo `upgrade.md`, e
  *  e o `grava-marca` que o recusa). */
 export const ehParcial = (marca) => /^modo: *parcial[ \t\r]*$/m.test(marca);
@@ -97,7 +106,7 @@ export function corre4({ bloco: dado, fronteira = "por-aplicar", marca = MARCA_A
     const sha = git(tpl, "rev-parse", "v9.9.9^{commit}");
     const proj = join(raiz, "proj");
     escreve(proj, { ".agent/.template-version": marca, ".agent/TEMPLATE_VERSION": "v0.62.0\n", ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, "x\n"])) });
-    const bloco = dado !== undefined ? dado : ehParcial(marca) ? blocoParcial(PARCIAL)?.replace("--fronteira=por-aplicar", `--fronteira=${fronteira}`) : blocoDo4(UPGRADE);
+    const bloco = dado !== undefined ? dado : ehParcial(marca) ? PARCIAL_4?.replace("--fronteira=por-aplicar", `--fronteira=${fronteira}`) : blocoDo4(UPGRADE);
     if ((bloco ?? "").split("\n").filter((l) => l === TPL_LINHA).length !== 1) return { erro: `a linha \`${TPL_LINHA}\` nao aparece exatamente uma vez no §4` };
     let r;
     for (let i = 0; i < vezes; i++) r = spawnSync("bash", ["-c", bloco.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)], { cwd: proj, encoding: "utf8", env: gitIsolado() });

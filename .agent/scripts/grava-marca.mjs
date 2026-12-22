@@ -113,7 +113,8 @@ function fronteiraNova(v, tag) {
   const [valor, de] = v.fronteira !== undefined ? [v.fronteira, "fronteira"] : [v.versao, "versao"];
   if (valor === undefined) fatal("`--fronteira=por-aplicar` sem `fronteira:` nem `versao:` na marca — nao sei onde a fronteira ficou: escreve-la a mao (`fronteira: vX.Y.Z`)");
   if (!TAG_DE_RELEASE.test(valor)) fatal(`\`--fronteira=por-aplicar\` com \`versao: ${valor}\`, que nao e \`vX.Y.Z\` — escrever a \`fronteira:\` a mao`);
-  if (!anterior(valor, tag)) fatal(`\`fronteira: ${valor}\` nao e anterior a tag nova \`${tag}\` — uma fronteira ja la esta aplicada: \`--fronteira=aplicada\``);
+  // Uma pre-release conta como a tag (`anterior`): de uma `-rc` para a final, o `por-aplicar` sem `fronteira:` recusa-se.
+  if (!anterior(valor, tag)) fatal(`\`${de}: ${valor}\` nao e anterior a tag nova \`${tag}\` — se a fronteira ja esta em \`${tag}\`: \`--fronteira=aplicada\`; senao, escrever a \`fronteira:\` a mao, com a versao (anterior) onde ficou`);
   console.log(`  OK    fronteira: ${valor} (da \`${de}:\` de antes) — o proximo §1 parcial lista a fronteira desde ai`);
   return valor;
 }

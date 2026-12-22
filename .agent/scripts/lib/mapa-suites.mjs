@@ -74,8 +74,9 @@ export const SUITES = [
   // `listaDoDoc` do fecho e tambem o do `tests-fronteira-parcial` (#723, no `test-guards`): os caminhos do §1 parcial.
   { re: /^\.agent\/scripts\/lib\/modo-upgrade\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-ci-exemplo.mjs"), S("test-minutos-ci.mjs")], only: "modo-upgrade" },
   { re: /^\.agent\/scripts\/tests\/harness\/fecho-parcial\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-guards.mjs")] },
-  // As fixtures do §4 (#723, sairam da suite para lhe dar espaco).
-  { re: /^\.agent\/scripts\/tests\/harness\/modo-upgrade-fixtura\.mjs$/, verifica: [S("test-modo-upgrade.mjs")] },
+  // As fixtures do §4 (#723, sairam da suite para lhe dar espaco); o `git` e o `escreve` delas servem tambem o
+  // `tests-fronteira-parcial` (no `test-guards`).
+  { re: /^\.agent\/scripts\/tests\/harness\/modo-upgrade-fixtura\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-guards.mjs")] },
   // A marca (#722): o escritor e corrido pelo `test-modo-upgrade` (o §4, o bootstrap) e pelo `simulate-derived` (o
   // `--processo`); a lib e lida pelo escritor e pelo Guard 25.
   { re: /^\.agent\/scripts\/grava-marca\.mjs$/, verifica: [S("test-modo-upgrade.mjs"), S("test-simulate-derived.mjs")], only: "grava-marca" },
@@ -97,7 +98,7 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/tests\/harness\/(?:casos-salto-cache|casos-dependabot-exemplo|casos-modo-completo)\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
   // O `gitIsolado` (#611) e das fixtures git de todas as suites que o importam (#707), e das do `repo-descartavel`, que
   // o usa: o `test-guards` (nomes proibidos, portao do CI), o `test-test-surface` e o `test-simulate-upgrade`.
-  { re: /^\.agent\/scripts\/tests\/harness\/git-isolado\.mjs$/, verifica: [S("test-ci-exemplo.mjs"), S("test-adotar-template.mjs"), S("test-release-da-tag.mjs"), S("test-textos-publicos.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-simulate-upgrade.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/harness\/git-isolado\.mjs$/, verifica: [S("test-ci-exemplo.mjs"), S("test-adotar-template.mjs"), S("test-release-da-tag.mjs"), S("test-textos-publicos.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-simulate-upgrade.mjs"), S("test-modo-upgrade.mjs")] },
   { re: /^\.agent\/scripts\/tests\/harness\/expressoes-ci\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
   // O `comModoCompleto` (#487: saiu do harness para o simulador o poder importar) serve o exemplo, o caso de ponta a ponta
   // da 2b (#477), o derivado privado do `simulate-derived` (#487) e o Guard 22 (#534, os marcadores desde o #545): os

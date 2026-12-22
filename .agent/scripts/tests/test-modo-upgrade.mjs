@@ -13,7 +13,8 @@
  *      leem (`harness/fecho-parcial.mjs`), e o tokenizer nao toma um comentario ou uma regex por um caminho.
  * Os casos do simulador (o que o `simulate-upgrade --projeto` diz em cada modo) estao no `tests-medida-2b-modo.mjs`.
  *
- * Num derivado, as partes 3 e 4 SKIP (com ou sem o doc); no template sao exigidas (`TP15`).
+ * Num derivado, as partes 3 e 4 SKIP (com ou sem o doc); no template sao exigidas (`TP15`). Num derivado sem o §6 do
+ * `upgrade-parcial.md`, o §4 parcial da parte 2 e o do `upgrade.md` com a flag, e uma NOTE di-lo (o harness).
  *
  *   node .agent/scripts/tests/test-modo-upgrade.mjs
  */
@@ -147,6 +148,14 @@ const numaPasta = (fn) => {
 };
 /** O que o §1 le de uma marca escrita a mao. */
 const le1Marca = (texto, linha = extracaoDo1(UPGRADE) ?? "") => numaPasta((raiz) => (escreve(raiz, { ".agent/.template-version": texto }), le1(linha, "SHA", raiz)));
+// O `throw` do `git()` das fixtures: sem ele, um `rev-parse` falhado dava um SHA vazio, e o caso seguia sobre nada.
+caso("fixtura: um `git` que falha lanca o erro, e nao devolve vazio", () => numaPasta((raiz) => {
+  try {
+    return [`devolveu ${JSON.stringify(git(raiz, "rev-parse", "--verify", "nao-existe-esta-ref"))}`];
+  } catch (e) {
+    return /^git rev-parse --verify nao-existe-esta-ref: /.test(e instanceof Error ? e.message : "") ? [] : [`outro erro: ${e}`];
+  }
+}));
 const UNS = "1".repeat(40);
 caso("§1: numa marca de antes do #722, le o `commit:` e nao a palavra hex do caminho", () => {
   const antigo = le1Marca(MARCA_ANTIGA, "SHA=$(grep -oE '\\b[0-9a-f]{7,40}\\b' .agent/.template-version | head -1)");
@@ -271,11 +280,11 @@ for (const m of MUTACOES_4) {
     return ps.some((p) => p.includes(m.espera)) ? [] : [`esperava "${m.espera}"; deu: ${ps.join(" | ") || "nenhum"}`];
   });
 }
-// Cada condicao de recusa da flag, tirada uma a uma: o caso dela deixa de recusar com a sua mensagem.
+// Cada condicao tirada, uma a uma: prova a recusa PROPRIA (tres, sem ela, saem 1 por outra: a do valor, a do `vX.Y.Z`, um crash).
 for (const [nome, opts, padrao, de] of RECUSAS_FRONTEIRA) {
-  caso(`controlo §4 parcial: sem a recusa de ${nome}`, () => {
+  caso(`controlo §4 parcial: sem a condicao de ${nome}, a recusa propria desaparece`, () => {
     if (!GRAVA.includes(de)) return ["a mutacao nao se aplicou (o `grava-marca.mjs` mudou?)"];
-    return recusa({ ...opts, grava: GRAVA.replace(de, "if (false) fatal(") }, padrao).length ? [] : ["a recusa continuou com a mutacao"];
+    return recusa({ ...opts, grava: GRAVA.replace(de, "if (false) fatal(") }, padrao).length ? [] : ["a recusa propria continuou com a mutacao"];
   });
 }
 caso("controlo §4 parcial: sem a escrita da fronteira, o `aplicada` deixa-a como estava (o defeito de antes do #723)", () => {

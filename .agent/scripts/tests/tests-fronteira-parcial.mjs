@@ -8,9 +8,10 @@
  *
  * Prova: o que mudou na fronteira entre a `v1` e a `v2` aparece (o defeito era nao aparecer); o que saiu de uma pasta
  * da lista aparece com `D`; uma entrada NOMEADA que saiu da lista ve-se no diff do doc, e nao no `--name-status`; um
- * ficheiro do metodo nao aparece; uma `fronteira:` que o template nao tem para com a mensagem, sem nenhum diff; e os
- * caminhos do bloco sao a lista do §2. Controlos: sem a `fronteira:` na marca, ou com o bloco a partir do `$SHA`, a
- * mudanca da `v1` para a `v2` some; sem a guarda do `$B`, um diff corre; um caminho a menos no bloco reprova.
+ * ficheiro do metodo nao aparece; uma `fronteira:` que o template nao tem, ou mal escrita, e o template fora de uma
+ * tag, param com a mensagem, sem nenhum diff; e os caminhos do bloco sao a lista do §2. Controlos: sem a `fronteira:`
+ * na marca, ou com o bloco a partir do `$SHA`, a mudanca da `v1` para a `v2` some; sem cada guarda (e com o `sed` de
+ * antes), o bloco segue CALADO; um caminho a menos no bloco reprova.
  *
  * Num derivado salta, visivel e contado: o `src/docs/` pode estar traduzido, ou nao ter o doc.
  *
@@ -19,11 +20,13 @@
 import { join } from "path";
 import { pathToFileURL } from "url";
 import { spawnSync } from "child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { registarResultado, ROOT } from "./harness/test-harness.mjs";
 import { listaDoDoc } from "./harness/fecho-parcial.mjs";
 import { gitIsolado } from "./harness/git-isolado.mjs";
+// O `git` (isolado, com identidade, e que lanca) e o `escreve` das fixtures do §4: os mesmos, e nao uma copia.
+import { git, escreve } from "./harness/modo-upgrade-fixtura.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 
@@ -54,29 +57,17 @@ export function caminhosDoBloco(bloco) {
   return linha ? linha.split(" -- ")[1].trim().split(/\s+/) : null;
 }
 
-function git(cwd, ...args) {
-  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, encoding: "utf8", env: gitIsolado() });
-  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-  return r.stdout.trim();
-}
-const escreve = (raiz, ficheiros) => {
-  for (const [f, c] of Object.entries(ficheiros)) {
-    if (c === null) rmSync(join(raiz, f));
-    else {
-      mkdirSync(join(raiz, f, ".."), { recursive: true });
-      writeFileSync(join(raiz, f), c);
-    }
-  }
-};
 const LIB_SAIDA = ".agent/scripts/lib/antiga.mjs";
 
-/** O template v1 < v2 < v3 e o projeto parcial; corre o §1 e o bloco nele, com a marca `marca(shaV2)`. */
-function corre({ do1, bloco, doc, marca }) {
+/** O template v1 < v2 < v3 e o projeto parcial; corre o §1 e o bloco nele, com a marca `marca(shaV2)`. `depois`: o
+ *  `HEAD` do template num commit a seguir a `v3.0.0` (fora de uma tag: o `$T` do §1 fica vazio). */
+function corre({ do1, bloco, doc, marca, depois = false }) {
   const raiz = realpathSync(mkdtempSync(join(tmpdir(), "fronteira-parcial-test-")));
   try {
     const tpl = join(raiz, "tpl");
-    const tag = (v, ficheiros) => {
+    const tag = (v, ficheiros, apaga = []) => {
       escreve(tpl, ficheiros);
+      for (const f of apaga) rmSync(join(tpl, f));
       git(tpl, "add", "-A");
       git(tpl, "commit", "-q", "-m", v);
       git(tpl, "tag", "-a", v, "-m", v);
@@ -87,8 +78,9 @@ function corre({ do1, bloco, doc, marca }) {
     const docV1 = doc.replace("<!-- fecho:inicio -->\n", `<!-- fecho:inicio -->\n- \`${LIB_SAIDA}\`\n`);
     tag("v1.0.0", { ".claude/hooks/a.mjs": "a1\n", ".claude/hooks/velho.mjs": "v\n", [LIB_SAIDA]: "x\n", ".agent/workflows/plan.md": "p1\n", "src/docs/upgrade-parcial.md": docV1 });
     tag("v2.0.0", { ".claude/hooks/a.mjs": "a2\n", ".agent/workflows/plan.md": "p2\n" });
-    tag("v3.0.0", { ".claude/hooks/velho.mjs": null, [LIB_SAIDA]: null, "src/docs/upgrade-parcial.md": doc });
+    tag("v3.0.0", { "src/docs/upgrade-parcial.md": doc }, [".claude/hooks/velho.mjs", LIB_SAIDA]);
     git(tpl, "switch", "-q", "--detach", "v3.0.0");
+    if (depois) git(tpl, "commit", "-q", "--allow-empty", "-m", "depois");
     const proj = join(raiz, "proj");
     escreve(proj, { ".agent/.template-version": marca(git(tpl, "rev-parse", "v2.0.0^{commit}")) });
     const script = `${do1.replace(TPL_LINHA, `TPL=${JSON.stringify(tpl)}`)}\n${bloco}`;
@@ -102,11 +94,11 @@ const linhasNS = (out) => out.split("\n").filter((l) => /^[A-Z]\t/.test(l));
 
 export function registar() {
   const ler = (rel) => leOuNull(join(ROOT, rel));
-  const CASOS = 9;
+  const CASOS = 13;
   if (ehDerivado(ler)) {
     console.log(`  SKIP  fronteira parcial: ${CASOS} casos — a prova corre no template: num derivado o \`src/docs/\` pode estar traduzido, ou sem o doc`);
-    // Um modulo que nao regista nada reprova no registo de suites: o salto afirma-se.
-    registarResultado("fronteira parcial: num derivado salta com SKIP visivel, e nenhum caso corre", ehDerivado(ler) ? [] : ["nao e derivado"]);
+    // Um modulo que nao regista nada reprova no registo de suites. Nao afirma nada: so diz que o salto aconteceu.
+    registarResultado("fronteira parcial: num derivado salta com SKIP visivel, e nenhum caso corre", []);
     return;
   }
   let corridos = 0;
@@ -155,27 +147,33 @@ export function registar() {
     const ns = linhasNS(r.stdout);
     return r.status === 0 && !ns.includes("M\t.claude/hooks/a.mjs") && ns.includes("D\t.claude/hooks/velho.mjs") ? [] : [`saiu ${r.status}: ${JSON.stringify(ns)} ${r.stderr}`];
   });
-  caso("uma `fronteira:` que o template nao tem para com a mensagem, e nenhum diff corre", () => {
-    if (pronto().length) return pronto();
-    const r = corre({ ...base, marca: (sha) => MARCA(sha).replace("fronteira: v1.0.0", "fronteira: v0.9.9") });
-    return [
-      ...(r.status !== 0 && r.stderr.includes("fronteira v0.9.9 nao existe no template") ? [] : [`saiu ${r.status}: ${r.stderr}`]),
-      ...(r.stdout.trim() === "" ? [] : [`correu um diff: ${r.stdout}`]),
-    ];
-  });
-  // Os dois controlos do BLOCO, cada um tira-lhe uma coisa: a leitura da `fronteira:` e a guarda do `$B`.
+  // As tres paragens: cada uma sai != 0 com a sua mensagem, e nenhum diff corre. Sem a guarda, o defeito e o SILENCIO:
+  // um diff vazio (o `HEAD` do clone esta na tag), ou desde o `commit:`, ou contra um `HEAD` que nao e uma release.
+  const comFronteira = (f) => (sha) => MARCA(sha).replace("fronteira: v1.0.0", `fronteira: ${f}`);
+  const PARAGENS = [
+    ["uma `fronteira:` que o template nao tem", { marca: comFronteira("v0.9.9") }, "sem base no template: fronteira v0.9.9,", ['"${B:?sem base no template: fronteira $F, commit $SHA}"', '"$B"'], (r) => r.status === 0 && r.stdout.trim() === ""],
+    ["uma `fronteira:` mal escrita (sem o `v`)", { marca: comFronteira("0.61.0") }, "sem base no template: fronteira 0.61.0,", ["s/^fronteira: *\\([^[:space:]]*\\)", "s/^fronteira: *\\(v[^[:space:]]*\\)"], (r) => r.status === 0 && !linhasNS(r.stdout).includes("M\t.claude/hooks/a.mjs")],
+    ["o template fora de uma tag (o `$T` vazio)", { depois: true }, "sem tag v*", ['"${T:?sem tag v*}"', '"$T"'], (r) => r.status === 0 && linhasNS(r.stdout).length > 0],
+  ];
+  for (const [nome, opts, msg, [de, para], semGuarda] of PARAGENS) {
+    caso(`${nome} para com a mensagem, e nenhum diff corre`, () => {
+      if (pronto().length) return pronto();
+      const r = corre({ ...base, ...opts });
+      return [...(r.status !== 0 && r.stderr.includes(msg) ? [] : [`saiu ${r.status}: ${r.stderr}`]), ...(r.stdout.trim() === "" ? [] : [`correu um diff: ${r.stdout}`])];
+    });
+    caso(`controlo: sem a guarda, ${nome} segue calado`, () => {
+      if (pronto().length) return pronto();
+      const sem = bloco.replaceAll(de, para);
+      if (sem === bloco) return ["a mutacao nao se aplicou (o bloco mudou?)"];
+      const r = corre({ ...base, ...opts, bloco: sem });
+      return semGuarda(r) ? [] : [`devia seguir calado: ${r.status} ${JSON.stringify(linhasNS(r.stdout))} ${r.stderr}`];
+    });
+  }
   caso("controlo: o bloco a partir do `$SHA` (o §1 de antes do #723) perde a mudanca da `v1` para a `v2`", () => {
     if (pronto().length) return pronto();
     if (!bloco.includes('"${F:-$SHA}^{commit}"')) return ["a mutacao nao se aplicou (o bloco mudou?)"];
     const ns = linhasNS(corre({ ...base, bloco: bloco.replace('"${F:-$SHA}^{commit}"', '"$SHA^{commit}"') }).stdout);
     return ns.includes("M\t.claude/hooks/a.mjs") ? ["a mudanca apareceu sem a `fronteira:`"] : [];
-  });
-  caso("controlo: sem a guarda do `$B`, uma `fronteira:` que nao existe corre um diff", () => {
-    if (pronto().length) return pronto();
-    const sem = bloco.replaceAll('"${B:?fronteira $F nao existe no template}"', '"$B"');
-    if (sem === bloco) return ["a mutacao nao se aplicou (o bloco mudou?)"];
-    const r = corre({ ...base, bloco: sem, marca: (sha) => MARCA(sha).replace("fronteira: v1.0.0", "fronteira: v0.9.9") });
-    return r.stdout.trim() !== "" || !r.stderr.includes("nao existe no template") ? [] : [`a guarda continuou: ${r.status} ${r.stderr}`];
   });
   /** Os problemas de os caminhos do bloco nao serem a lista do §2. */
   const problemasDosCaminhos = (caminhos, lista) => {
