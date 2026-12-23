@@ -12,7 +12,7 @@
  *   data: AAAA-MM-DD
  *   processo: minimo|completo|a-medida   o eixo do PROCESSO, calculado dos workflows (`processoDe`), nunca a mao
  *   modo: parcial|completo            o eixo da MAQUINARIA (`lib/modo-upgrade.mjs`)
- *   fronteira: vX.Y.Z                 so com `modo: parcial` (#723)
+ *   fronteira: vX.Y.Z                 so com `modo: parcial`; o §4 parcial grava-a ou tira-a (`--fronteira=`, #723)
  *
  * Sem comentarios: o porque de um modo vai para o `decisions.md`. Os dois eixos tem nomes distintos de proposito: um
  * "completo" que queria dizer duas coisas ja fez ler "modo parcial" como "processo minimo" (#530).
@@ -26,6 +26,16 @@ export const CHAVES = ["commit", "versao", "template", "data", "processo", "modo
 /** Os valores de cada eixo. */
 export const PROCESSOS = ["minimo", "completo", "a-medida"];
 export const MODOS = ["parcial", "completo"];
+
+// As tags que o `/upgrade` aceita (`vX.Y.Z[-pre]`): uma pre-release conta como a tag (o Guard 25 e o `grava-marca`).
+const NUMEROS = /^v(\d+)\.(\d+)\.(\d+)/;
+
+/** `a` < `b`, as duas em `vX.Y.Z[-pre]`: a `fronteira:` tem de ser anterior a tag (o Guard 25 e o §4 parcial, #723). */
+export const anterior = (a, b) => {
+  const [x, y] = [NUMEROS.exec(a).slice(1, 4).map(Number), NUMEROS.exec(b).slice(1, 4).map(Number)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+};
 
 /** Os workflows do processo minimo (o `BOOTSTRAP.md` §2.6 poda os outros). Sao ESSENCIAIS: nao se podam, e um
  *  `/upgrade` repoe os que faltarem (`voltaSempre`, #529). */

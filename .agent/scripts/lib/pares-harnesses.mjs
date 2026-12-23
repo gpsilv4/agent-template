@@ -60,6 +60,13 @@ export const PARES_DOS_HARNESSES = [
     sinal: /(?<![\w.$])throw new Error\(/,
     neutro: "(() => {})(",
   },
+  // As fixtures do §4 do `/upgrade` (#723, sairam do `test-modo-upgrade`): o `git` que para num comando falhado. Calado,
+  // um `rev-parse` falhado dava um SHA vazio, e os casos do §4 comparavam a marca com nada.
+  { alvo: ".agent/scripts/tests/harness/modo-upgrade-fixtura.mjs", suite: ".agent/scripts/tests/test-modo-upgrade.mjs", sinal: /(?<![\w.$])throw new Error\(/, neutro: "(() => {})(" },
+  // O `git` das fixtures e o `bash` do §4 com o ambiente inteiro de quem corre: o `GIT_DIR` herdado volta (#611).
+  { alvo: ".agent/scripts/tests/harness/modo-upgrade-fixtura.mjs", suite: ".agent/scripts/tests/test-modo-upgrade.mjs", sinal: /(?<=env: )gitIsolado\(\)(?= \}\))/, neutro: "process.env" },
+  // A escolha do §4 pela marca (#723): sem ela, uma marca parcial corria o §4 do `upgrade.md`, sem a flag.
+  { alvo: ".agent/scripts/tests/harness/modo-upgrade-fixtura.mjs", suite: ".agent/scripts/tests/test-modo-upgrade.mjs", sinal: /(?<=: )ehParcial\(marca\)(?= \?)/, neutro: "false" },
   // O ambiente isolado do `git` das fixtures (#611): sem o filtro, um `GIT_DIR` herdado aponta a fixture para outro
   // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },

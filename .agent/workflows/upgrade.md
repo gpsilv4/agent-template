@@ -22,7 +22,7 @@ cat .agent/.template-version 2>/dev/null || echo "SEM MARCA"
 > **`$TPL` e um clone limpo numa TAG, por projeto** (#490, #589; o resto recusa) fora do `TMPDIR`: `git clone -q --branch <tag> <url> ~/.cache/agent-template/<tag>-<projeto>` (tag e `<projeto>`: `upgrade-why`). Num sandbox: no `TMPDIR`, a 2b com `--fronteira-em`.
 
 Isto decide o modo. **Sem a maquinaria** (`modo: parcial` na marca; sem `modo:` nem o job `guard-tests`, propoe-se): o
-**modo parcial**, variante do Modo A — `src/docs/upgrade-parcial.md`. No Modo B, esta pergunta vem primeiro.
+**modo parcial**, variante do Modo A — `src/docs/upgrade-parcial.md` (o §1 e o §4 parciais: §3 e §6 dele). No Modo B, esta pergunta vem primeiro.
 
 ### Modo A — com marca (`.agent/.template-version` existe)
 
@@ -138,12 +138,12 @@ Windows, confirmar num clone com CRLF.
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
-# Do clone limpo numa tag: commit, versao, template, data, processo; o modo e a fronteira ficam. Para numa marca
-# com um comentario ou uma chave que nao conhece (o porque vai para o `decisions.md`). Apaga o TEMPLATE_VERSION.
+# Do clone limpo numa tag: commit, versao, template, data, processo; o modo fica (parcial: upgrade-parcial.md §6).
+# Para numa marca com um comentario ou uma chave que nao conhece (o porque vai para o `decisions.md`). Apaga o TEMPLATE_VERSION.
 node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=.
 ```
 
-Sem isto, o proximo `/upgrade` cai no Modo B. So com a fronteira aplicada: senao o proximo ja nao lista o que dela saiu.
+Sem isto, o proximo `/upgrade` cai no Modo B. Num parcial, a flag diz onde a fronteira ficou.
 
 **E confirmar as definicoes de seguranca do GitHub**: ler com `gh api`, propor ligar o que falta e esperar o sim — `src/docs/github-security.md`.
 

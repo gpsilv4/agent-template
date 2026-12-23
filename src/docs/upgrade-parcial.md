@@ -27,9 +27,10 @@ Um job **comentado** conta como ausente. A regra vive em `.agent/scripts/lib/mod
 
 Com a resposta, escrever a linha na marca (`modo: parcial` ou `modo: completo`, sozinha na linha, #508). O porque da
 escolha vai para o `.agent/context/decisions.md`, e nao para a marca: a marca nao tem comentarios, e o §4 do
-`upgrade.md` (o `grava-marca.mjs`) recusa regrava-la com um (#722). Nos upgrades seguintes o §4 mantem o `modo:` e o
-`fronteira:`, e reescreve o resto no formato de `.agent/scripts/lib/marca.mjs`. Num projeto parcial o Guard 25 nao
-corre: **limpar a marca ANTES de copiar** (comentarios e chaves que o formato nao tem), senao so o §4 o diz, no fim.
+`upgrade.md` (o `grava-marca.mjs`) recusa regrava-la com um (#722). Nos upgrades seguintes o §4 (o deste doc, §6)
+mantem o `modo:`, decide o `fronteira:` com a flag, e reescreve o resto no formato de `.agent/scripts/lib/marca.mjs`.
+Num projeto parcial o Guard 25 nao corre: **limpar a marca ANTES de copiar** (comentarios e chaves que o formato nao
+tem), senao so o §4 o diz, no fim.
 
 O `simulate-upgrade --projeto` nao mede um projeto parcial. Antes de o dizer, recusa um template sujo ou fora de uma
 tag (#490), e uma marca que o template nao tem ou num commit que a tag nao contem (#509). Depois, lista o `deny`/`ask` do `settings.json` do template que o
@@ -94,6 +95,36 @@ workflows novos do template sao copiados, e os de `WORKFLOWS_MINIMO` voltam semp
 
 ## 3. A ordem da fronteira
 
+Primeiro, **o que mudou na fronteira desde onde ficou** (#723), com o `$TPL`, o `$SHA` e o `$T` do §1 do `upgrade.md`.
+A marca diz de onde: a `fronteira:` que o §4 parcial (§6) deixou por aplicar, ou, sem ela, o `commit:`. O diff do §1
+parte do `commit:`, e o que mudou na fronteira antes dele nunca la aparecia.
+
+```bash
+F=$(sed -n 's/^fronteira: *\([^[:space:]]*\).*/\1/p' .agent/.template-version | head -1)
+B=$(git -C "$TPL" rev-parse -q --verify "${F:-$SHA}^{commit}")
+# Os caminhos do §2, que a suite test-guards compara com a lista. Um D e o que saiu de dentro de uma pasta dela.
+git -C "$TPL" diff --name-status "${B:?sem base no template: fronteira $F, commit $SHA}".."${T:?sem tag v*}" -- \
+  .claude/hooks/ .claude/agents/ .githooks/ CONTRIBUTING.md .claude/settings.json \
+  .agent/scripts/lib/prefixo-commit.mjs .agent/scripts/lib/nomes-proibidos.mjs .agent/scripts/lib/agentes.mjs \
+  .agent/scripts/lib/mapa-suites.mjs .agent/scripts/check-backlog.mjs .agent/scripts/lib/backlog-calculo.mjs \
+  .agent/scripts/lib/backlog-itens.mjs .agent/scripts/lib/backlog-regras.mjs \
+  .agent/scripts/lib/backlog-corrige.mjs .agent/scripts/minutos-ci.mjs .agent/scripts/lib/minutos-calculo.mjs \
+  .agent/scripts/lib/minutos-por-pr.mjs .agent/scripts/lib/modo-upgrade.mjs .agent/scripts/lib/repo-origin.mjs \
+  .agent/scripts/lib/limites-ci.mjs .agent/scripts/lib/jobs-workflow.mjs .agent/scripts/lib/regex-literal.mjs \
+  .agent/scripts/lib/espera-ci.mjs .agent/scripts/lib/registo.mjs .agent/scripts/lib/varredura-paralela.mjs \
+  .agent/scripts/lib/varredura-corrida.mjs .agent/scripts/lib/varredura-fatia.mjs \
+  .agent/scripts/lib/ordem-por-alvo.mjs .agent/scripts/lib/donos-medidos.mjs .agent/scripts/lib/tmp-limpo.mjs \
+  .agent/scripts/lib/causa-rebentou.mjs .agent/scripts/tests/harness/relatorio.mjs \
+  .agent/scripts/tests/harness/hook-com-prazo.mjs
+# A lista do §2 como mudou: uma entrada que SAIU da fronteira sai tambem da lista, e so aqui se ve.
+git -C "$TPL" diff "${B:?sem base no template: fronteira $F, commit $SHA}".."${T:?sem tag v*}" -- src/docs/upgrade-parcial.md
+```
+
+O `CONTRIBUTING.md` entra por qualquer mudanca, e so a tabela `### Types` interessa. As guardas do `$B` e do `$T` vivem
+dentro do argumento, como a do `$T` no §1: uma `fronteira:` que o template nao tem, ou mal escrita, para o comando com
+a mensagem, e nao com um diff vazio que parecia dizer "nada mudou". Os comentarios dos blocos nao tem crases: num `zsh`
+sem `setopt interactivecomments`, uma linha `#` e um comando.
+
 Cada passo e **aprovado um a um pelo utilizador**, por `Edit`/`Write` (nunca `cp` nem redireccionamento do `$TPL`:
 `git show ... > f` e um `cp` com outro nome, e com o clone apagado deixou seis hooks VAZIOS, #589), como no `upgrade.md` §2.
 A ordem importa: um hook ja esta ligado no `settings.json` de um derivado, e um hook novo escrito antes da lib de que
@@ -120,8 +151,8 @@ libs vem antes de quem as importa, e os testes (que nao estao ligados) no fim.
    `simulate-upgrade --projeto` listou. Um hook copiado e nao ligado nunca dispara, e o `test-hooks` nao o ve: a lista
    dos hooks por ligar e a unica rede. Ela so diz o que **falta** ligar: um hook que o template passou a ligar noutro
    sitio, ou deixou de ligar, nao se compara aqui. Para isso, ver o diff da chave `hooks` do `settings.json` do template
-   entre a marca e a tag (`git -C "$TPL" diff <marca>..<tag> -- .claude/settings.json`): um hook apagado e ainda ligado
-   faz o Claude Code falhar a cada evento.
+   desde a fronteira (`git -C "$TPL" diff "${B:?}".."${T:?}" -- .claude/settings.json`, o `$B` do bloco acima): um hook
+   apagado e ainda ligado faz o Claude Code falhar a cada evento.
 
 Depois, as tres verificacoes que o simulador nao faz aqui:
 
@@ -167,3 +198,13 @@ O metodo, a faturacao da conta e as quatro regras estao no `src/docs/upgrade-der
   aprovacao, o Dependabot so de dev, publicar um texto, os minutos).
 - **Um PR antigo ou empilhado** durante o upgrade: a ordem (a base primeiro, depois o merge do `main`, depois o push) e
   o `check-backlog --corrigir` estao no `.agent/rules/backlog-method.md`.
+- **O §4 do `upgrade.md` num projeto parcial** e o bloco abaixo, e nao o de la (#723): o `grava-marca` recusa um
+  projeto parcial sem a flag, que diz onde a fronteira ficou. `por-aplicar` (a fronteira por copiar, ou copiada so em
+  parte) mantem o `fronteira:`, ou, sem ele, grava a `versao:` de antes; `aplicada` (copiada inteira) tira a linha. O
+  §1 parcial do upgrade seguinte (§3) lista a fronteira desde esse ponto.
+
+```bash
+TPL=<caminho-para-um-CLONE-LOCAL-do-template>
+# fronteira ja aplicada: --fronteira=aplicada
+node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=. --fronteira=por-aplicar
+```
