@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-24.04
     needs: detect
     if: needs.detect.outputs.has_pkg == 'true'
+    # POR MEDIR (#675). No template o job nao corre (sem `package.json`). Num derivado: /e2e-tests §2
+    # (se existir; sem ele, medir na 1.a corrida manual e escrever a medicao aqui).
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -107,6 +109,8 @@ jobs:
     runs-on: ubuntu-24.04
     needs: detect
     if: needs.detect.outputs.has_pkg == 'true'
+    # POR MEDIR (#675). No template o job nao corre (sem `package.json`). Num derivado: /e2e-tests §2
+    # (se existir; sem ele, medir na 1.a corrida manual e escrever a medicao aqui).
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

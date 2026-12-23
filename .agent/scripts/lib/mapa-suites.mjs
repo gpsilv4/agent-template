@@ -328,8 +328,8 @@ export const SUITES = [
   // decide "template ou derivado" pela mesma regra do resto da maquinaria.
   // ...e o `harness/test-surface-harness.mjs` e o `tests-surface-blocos.mjs` (#308), pela mesma razao; no `test-guards`,
   // tambem o `tests-estrutura-workflow.mjs` (#382). E o `test-backlog-corrige` (#431), que le o backlog real do template, e o `test-ci-exemplo` (#429).
-  { re: /^\.agent\/scripts\/lib\/ficheiros\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-simulate-upgrade.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs")] },
-  { re: /^\.agent\/scripts\/lib\/derivado\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs")] },
+  { re: /^\.agent\/scripts\/lib\/ficheiros\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-simulate-upgrade.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-exemplo-playwright.mjs")] },
+  { re: /^\.agent\/scripts\/lib\/derivado\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-exemplo-playwright.mjs")] },
   { re: /^\.agent\/scripts\/simulate-derived\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // O `patch.mjs` e importado tambem por dois modulos do `test-guards` (#271).
   { re: /^\.agent\/scripts\/lib\/patch\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
@@ -363,7 +363,9 @@ export const SUITES = [
   // As linhas que decidem o fluxo e citam um workflow podavel estao presas pelo `tests-docs-essenciais` (no
   // `test-guards`, #529), e as receitas do agent-guide §5 tambem; o `tests-trazer-de-volta` le os pontos de entrada, os
   // workflows que traz de volta (`grill`, `audit`, `e2e-tests`) e os wrappers. ANTES das regras genericas abaixo.
-  { re: /^(?:\.agent\/rules\/(?:process-rules|ticket-method)\.md|\.agent\/workflows\/(?:setup|grill|audit|e2e-tests)\.md|src\/docs\/agent-guide\.md|(?:CLAUDE|GEMINI|AGENTS)\.md)$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
+  // O `e2e-tests.md` tem regra sua: e tambem o ponteiro que o `test-exemplo-playwright` le (#675), e so ele o pede.
+  { re: /^\.agent\/workflows\/e2e-tests\.md$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs"), S("test-exemplo-playwright.mjs")] },
+  { re: /^(?:\.agent\/rules\/(?:process-rules|ticket-method)\.md|\.agent\/workflows\/(?:setup|grill|audit)\.md|src\/docs\/agent-guide\.md|(?:CLAUDE|GEMINI|AGENTS)\.md)$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   { re: /^(?:\.claude\/commands\/[^/]+\.md|\.gemini\/commands\/[^/]+\.toml)$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/(rules|workflows)\//, verifica: [S("check-doc-versions.mjs")] },
   // Qualquer `.md` na RAIZ de `.agent/` — hoje nenhum: o `BOOTSTRAP.md` tem regra propria acima (#529), e e lido por
@@ -377,6 +379,8 @@ export const SUITES = [
   // (citacoes de anti-padroes que tem de resolver). Mexer aqui podia partir qualquer um deles e
   // nao gerava obrigacao nenhuma — o `--diff` apontou-o com `sem regra no mapa` ao ver o
   // `upgrade-why.md` a ser tocado.
+  // O config de referencia do E2E (#675) e EXECUTADO pela sua suite — antes da regra generica abaixo.
+  { re: /^src\/docs\/exemplos\/playwright-config\.md$/, verifica: [S("test-exemplo-playwright.mjs"), S("check-doc-versions.mjs")] },
   { re: /^src\/docs\/.+\.md$/, verifica: [S("check-doc-versions.mjs")] },
   // O backlog verifica-se pelos DOIS: o `check-backlog.mjs` recalcula os contadores, e o
   // Guard 21 (dentro do `check-doc-versions.mjs`) exige que no template ele esteja por estrear.
