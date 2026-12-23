@@ -284,6 +284,7 @@ jobs:
             node .agent/scripts/tests/test-adotar-template.mjs \
             node .agent/scripts/tests/test-release-da-tag.mjs \
             node .agent/scripts/tests/test-tmp-limpo.mjs \
+            node .agent/scripts/tests/test-check-machine.mjs \
             node .agent/scripts/tests/test-derivado-maduro.mjs
       # A autoridade que o agente nao alcanca (TP4): se a superficie de teste encolher face a
       # base do PR, isto reprova. So em `pull_request` — e onde a base esta definida sem

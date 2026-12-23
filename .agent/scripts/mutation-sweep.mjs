@@ -86,6 +86,7 @@
 
 import { readFileSync, rmSync, readdirSync, writeFileSync } from "fs";
 import { limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
+import { avisaSeOcupada } from "./lib/maquina.mjs";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
 
@@ -316,6 +317,7 @@ function donosDoDisco() {
  *  o que cada numero significa fica aqui, que e onde vive o exit code. */
 async function mede() {
   if (listarSo || medir.length === 0) return;
+  avisaSeOcupada("mutation-sweep"); // so avisa (#698): esperar pela vez e a trava do #648
   const t0 = Date.now();
   totalDaArvore = totalDeSitios(medir);
   const { baselinesVermelhas, ordemDependente, resultados, msBaselines } = await medeCobertura({ medir: shard?.n ? particao(medir, shard) : medir, copias, pisoMs, donos: donosDoDisco() });

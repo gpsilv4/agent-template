@@ -405,6 +405,12 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/backlog-vista.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )jsonSeguro\(/, neutro: "((x) => JSON.stringify(x))(" },
   // Quem cita um workflow (#529): cada recusa sai por `fatal(` (exit 2: um "0 referencias" sem ter lido nada nao e um zero).
   { alvo: ".agent/scripts/check-referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
+  // A maquina livre (#698): um uso errado sai 2 por `fatal(` — sem ele, um `--port abc` verificava e dizia "livre".
+  { alvo: ".agent/scripts/check-machine.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
+  // Cada razao (a carga, um processo, uma porta) e um `razoes.push(`: tirada uma, a maquina ocupada dizia-se livre.
+  { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])razoes\.push\(/, neutro: "(() => {})(" },
+  // Uma shell que so MENCIONA o comando: contada, duas sessoes em ciclo esperavam uma pela outra para sempre.
+  { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])soMenciona\(/, neutro: "(() => false)(" },
   // A lib nao recusa, CLASSIFICA: sem a janela do "se existir", nada e ISENTA e o caso ISENTA cai.
   { alvo: ".agent/scripts/lib/referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )isentaPerto\(/, neutro: "(() => false)(" },
   // As regras do backlog que nao sao contagens (#445 PR 2): desligada uma, a Ordem, o "Depende de" ou um riscado passavam.
