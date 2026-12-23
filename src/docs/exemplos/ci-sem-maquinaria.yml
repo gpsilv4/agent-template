@@ -424,6 +424,7 @@ jobs:
   #           node .agent/scripts/tests/test-adotar-template.mjs \
   #           node .agent/scripts/tests/test-release-da-tag.mjs \
   #           node .agent/scripts/tests/test-tmp-limpo.mjs \
+  #           node .agent/scripts/tests/test-check-machine.mjs \
   #           node .agent/scripts/tests/test-derivado-maduro.mjs
   #     - name: Doc guards
   #       if: ${{ !cancelled() }}

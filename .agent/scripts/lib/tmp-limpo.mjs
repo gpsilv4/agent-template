@@ -125,6 +125,8 @@ export const PREFIXOS_DE_TESTE = [
   "nomes-proibidos-test-",
   // Do `test-backlog-board-cli.mjs` (#446): o CLI da vista e o `--vigiar`, num repo git descartavel.
   "board-test-",
+  // Do `test-check-machine.mjs` (#698): o `ps` falso, a copia mutada e o projeto do `npm test`.
+  "check-machine-test-",
   // Do `test-textos-publicos.mjs` (#375): a lista, e o repo onde ela nao pode estar.
   "textos-publicos-test-",
   // Do `tests-textos-publicos.mjs` dos hooks (#375b) e dos `tests-textos-publicos-*.mjs` (#580, #565): o cwd do payload,

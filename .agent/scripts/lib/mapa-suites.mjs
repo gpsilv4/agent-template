@@ -235,6 +235,8 @@ export const SUITES = [
   // apaga a copia de uma corrida VIVA. Regra propria, antes da generica de `lib/`, porque a
   // suite dela e a unica que exercita o contra-caso (o processo vivo que nao se toca).
   { re: /^\.agent\/scripts\/(lib\/tmp-limpo|tests\/test-tmp-limpo)\.mjs$/, verifica: [S("test-tmp-limpo.mjs")] },
+  // A maquina livre (#698): o `check-machine` e a lib que os simuladores e a varredura chamam para avisar.
+  { re: /^\.agent\/scripts\/(check-machine|lib\/maquina|tests\/test-check-machine)\.mjs$/, verifica: [S("test-check-machine.mjs")] },
   { re: /^\.agent\/scripts\/check-bundle-sizes\.mjs$/, verifica: [S("test-bundle-sizes.mjs")] },
   // Os casos da prosa contra a atribuicao sairam do `test-commit-msg` para o harness (#400): a suite importa-os.
   { re: /^\.agent\/scripts\/tests\/harness\/casos-commit-msg-prosa\.mjs$/, verifica: [S("test-commit-msg.mjs")] },

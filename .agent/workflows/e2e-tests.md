@@ -36,6 +36,12 @@ risco.
 
 - `npm install`
 - `npx playwright install chromium` (adaptar ao `{{TEST_FRAMEWORK}}`)
+- **A maquina esta livre?** Se o projeto tiver o `.agent/scripts/check-machine.mjs` (um parcial pode nao o
+  ter), encadea-lo no proprio script do E2E: `"test:e2e": "node .agent/scripts/check-machine.mjs [--port <n>]
+  && playwright test"`. Nao no `pretest`: o `npm run test:e2e` nunca o corre, e o Yarn 2+ e o `ignore-scripts`
+  saltam os `pre*`. Sai diferente de 0 com a carga alta, um E2E, build ou suite de outro projeto a correr, ou a
+  porta ocupada, e diz qual. **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria
+  corrido. Ocupada: esperar, nao parar o de outro. Com `CI` sai 0; so macOS e Linux (#698).
 
 ## 3. Correr
 

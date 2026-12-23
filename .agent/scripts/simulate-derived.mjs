@@ -53,6 +53,7 @@ import { comandosDoCI, correNaBateria } from "./lib/medida-upgrade.mjs";
 import { comModoCompleto } from "./lib/exemplo-ci.mjs";
 import { comHistoria, queConfigurou, comFicheirosGrandes, comoUmDerivadoReal, comOptOuts } from "./lib/derivado-maduro.mjs";
 import { comDocsDoProduto, comPrivacidade } from "./lib/derivado-docs.mjs";
+import { avisaSeOcupada } from "./lib/maquina.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -161,6 +162,7 @@ delete process.env.SIMULATE_PRIVACIDADE;
 if (comSkips) selecionados.push([".agent/scripts/mutation-sweep.mjs", "--skips"]);
 
 console.log("\n=== Simulacao de projeto derivado ===\n");
+avisaSeOcupada("simulate-derived"); // so avisa (#698): esperar pela vez e a trava do #648
 
 // --- 1. copiar -----------------------------------------------------------------
 // A copia so se limpa a saida no caso NORMAL: um `SIGKILL` nao se apanha, e foi assim que

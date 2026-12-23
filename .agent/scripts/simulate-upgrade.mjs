@@ -65,6 +65,7 @@ import { ehDerivado } from "./lib/derivado.mjs";
 import { criaTmp, limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
 import { comandosDoCI, correBateria, correNaBateria, adapta2bGuard17, medeImpactoAqui } from "./lib/medida-upgrade.mjs";
 import { montaProjetoDeOntem } from "./lib/projeto-de-ontem.mjs";
+import { avisaSeOcupada } from "./lib/maquina.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -159,6 +160,7 @@ if (argProjeto) {
 }
 
 console.log("\n=== Simulacao de /upgrade (template de ontem -> hoje) ===\n");
+avisaSeOcupada("simulate-upgrade"); // so avisa (#698): esperar pela vez e a trava do #648
 
 // --- 0. sou o template, ou ja sou um derivado? -----------------------------------
 // Este script vai ser COPIADO para todos os projetos derivados (e o `/upgrade` que o leva la).
