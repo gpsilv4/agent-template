@@ -56,6 +56,10 @@
  *     `--skips` 10,1; a espera do PR 25,5 min (n=5, `minutos-ci --espera`; antes das tres fatias, 31,9)
  *   OS DONOS MEDIDOS (#553) — so o `test-hooks` (`--only=hooks`, 365 sitios), portatil a 6 workers, n=2, 4 dez:
  *     CPU 43 469 -> 23 940 s (-44,9%), parede 119-131 -> 68-74 min; o veredicto do branch 365/365 nas duas
+ *   HOJE (#798, 24 dez) — o job de cada fatia, publico (4/4): 32-53 min (4 PRs de 22-23 dez); o portatil
+ *     PARTILHADO com outras sessoes, do lancamento ao fim (os transcritos de 24 nov-23 dez): `--diff` mediana 54 min
+ *     (p25-p75 25-71, n=47), `--only` 15 min (n=39). O 4m50s acima e de 239 sitios, com a maquina livre. Por isso,
+ *     localmente, o `--only` a trabalhar e o `--diff` so quando o CI nao varre (`process-rules.md`).
  *
  * A maioria dos derivados e privada: quem planear o CI pelo numero do template planeia com
  * metade da margem. Detalhe e origem de cada medicao em `src/docs/scripts-guide-why.md`.

@@ -436,6 +436,46 @@ E no CI nao ha troca a fazer entre a completa e a `--diff`: a varredura corre **
 afirma exactamente o mesmo, logo o unico custo e tempo de maquina — que e o custo que um portao
 deve pagar.
 
+**Desde o #798, a excecao saiu da tabela.** Um PR que mexe no `mutation-sweep.mjs` ou no `lib/mapa-suites.mjs`
+toca na maquinaria, e o CI corre a completa nele. A completa nao passa pelo filtro, logo nao ha a circularidade
+acima. Correr a completa tambem localmente so repetia o CI.
+
+## O que corre localmente antes do push, e o que fica para o CI (#798)
+
+**A regra antiga** mandava correr, depois do commit e antes do push, quatro verificadores (os tres simuladores e o
+`check-test-surface`), "~7 min juntos", e a varredura `--diff`. Tinha duas razoes, as duas reais:
+- numa sessao com **cinco** reprovacoes de CI, foram os verificadores que as apanharam todas, e nenhuma foi apanhada
+  pela varredura;
+- o `simulate-derived` entrou depois de a sua ausencia deixar passar um PR vermelho: a bateria local estava verde, e
+  o CI reprovou num defeito que so aparece num derivado.
+
+**Medido a 24 dez**, nos transcritos das sessoes deste repo (24 nov - 23 dez, 51 PRs de codigo), do lancamento de
+cada corrida ao seu fim, num portatil de 10 nucleos partilhado com as sessoes de outros projetos:
+
+| Corrida local | Vezes | Mediana | p25-p75 | Total |
+|---|---|---|---|---|
+| a cadeia dos quatro, num so comando | 58 | 42 min | 37-44 | ~50 h |
+| `mutation-sweep --diff` | 47 | 54 min | 25-71 | ~55 h |
+| `mutation-sweep --only=<alvo>` | 39 | 15 min | 3-43 | ~21 h |
+
+- **Os "~7 min" eram de uma maquina livre.** Com a maquina partilhada, a mediana foi seis vezes isso.
+- **O CI ja corria o mesmo a seguir.** Em quatro PRs de 22-23 dez: os tres simuladores em todos os PRs, em jobs
+  paralelos (privado 5-8 min, `upgrade` 10-15, bootstrap 16-22), o `check-test-surface`, e a varredura completa em
+  tres fatias (32-53 min) sempre que o diff toca na maquinaria (`lib/plano-ci.mjs`).
+- **O custo caia nos outros.** Um derivado mediu a carga a 64 com a varredura e o `simulate-upgrade` do template a
+  correr, e o seu E2E ficou a espera (#648, #799).
+
+**O que mudou:** localmente, so o que o CI nao corre.
+- **O `check-test-surface`:** ~1 s; fica.
+- **O `--diff`:** so quando o CI nao varre, ou seja, num PR so de dados que uma suite le (um exemplo, um doc lido por
+  um teste). O `--diff` apanha-o pela segunda via (a suite que le o ficheiro), e o `plano-ci` nao, porque so olha
+  para os prefixos da maquinaria. A condicao e a do proprio CI, citada e nao copiada.
+- **Os simuladores:** no CI; localmente so para reproduzir o que ele reprovou.
+
+**O que se perde, dito:** uma reprovacao de um simulador aparece no CI, e custa uma ronda (~55 min de espera, nenhum
+CPU local), onde antes custava 42 min de maquina **em todos** os PRs. O veredicto e o mesmo: o CI corre tudo, e o
+merge exige-o verde. Quantas reprovacoes a cadeia local apanhou antes do CI nestes 30 dias nao foi medido.
+
 ## `REBENTOU`: vermelho deixou de ser o mesmo que coberto (#114)
 
 O motor decidia cobertura a partir de um **exit code**, e nao sabia distinguir *"um teste apanhou
