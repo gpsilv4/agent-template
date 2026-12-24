@@ -111,6 +111,18 @@ test("o `ci-sem-maquinaria.yml` leva ao `test-guards` (#545)", () => {
   return ["test-ci-exemplo.mjs", "test-simulate-upgrade.mjs", "test-guards.mjs"].filter((s) => !verifica.some((v) => v.endsWith(s))).map((s) => `falta ${s}`);
 });
 
+// O `test-exemplo-playwright` LE o exemplo e o ponteiro do `e2e-tests.md` (#675): o `test-import` nao o ve. Controlo: sem as
+// duas regras deles, caem nas genericas (so `check-doc-versions`) e a suite deixa de ser obrigatoria.
+const LIDOS_675 = [".agent/workflows/e2e-tests.md", "src/docs/exemplos/playwright-config.md"];
+const semExemplo675 = (regra) => LIDOS_675.filter((f) => !(regra(f)?.verifica ?? []).some((v) => v.endsWith("test-exemplo-playwright.mjs")));
+test("o exemplo do `playwright.config` e o `e2e-tests.md` levam a suite que os executa (#675)", () =>
+  semExemplo675(regraDe).map((f) => `${f} nao leva ao test-exemplo-playwright`));
+test("controlo: sem as regras do #675, os dois deixam de levar a suite", () => {
+  const sem = SUITES.filter((r) => !/e2e-tests|playwright-config/.test(r.re.source));
+  const falta = semExemplo675((f) => sem.find((r) => r.re.test(f)) ?? null);
+  return falta.length === LIDOS_675.length ? [] : [`sem as regras, so ${falta.length} de ${LIDOS_675.length} cairam: ${JSON.stringify(falta)}`];
+});
+
 // O `exemplo-ci` serve o exemplo, a 2b (#477), o derivado privado (#487) e o Guard 22 (#534): mexer-lhe corre os quatro (#545).
 test("o `lib/exemplo-ci.mjs` leva as quatro suites que o leem (#534, #545)", () => {
   const verifica = regraDe(".agent/scripts/lib/exemplo-ci.mjs")?.verifica ?? [];
@@ -127,7 +139,8 @@ const semGuards529 = (regra) => LIDOS_529.filter((f) => !(regra(f)?.verifica ?? 
 test("os textos presos e os lidos pela prova do \"trazer de volta\" levam ao `test-guards` (#529)", () =>
   semGuards529(regraDe).map((f) => `${f} nao leva ao test-guards`));
 test("controlo: sem as regras do #529, os textos deixam de levar ao `test-guards`", () => {
-  const sem = SUITES.filter((r) => !/referencias-workflow|agent-guide|commands/.test(r.re.source));
+  // `e2e-tests`: a regra propria dele (#675) tambem e do #529 — sem ela, cai na generica de workflows.
+  const sem = SUITES.filter((r) => !/referencias-workflow|agent-guide|commands|e2e-tests/.test(r.re.source));
   const falta = semGuards529((f) => sem.find((r) => r.re.test(f)) ?? null);
   return falta.length === LIDOS_529.length - 1 ? [] : [`sem as regras, so ${falta.length} de ${LIDOS_529.length - 1} cairam: ${JSON.stringify(falta)}`];
 });

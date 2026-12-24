@@ -37,21 +37,30 @@ risco.
 - `npm install`
 - `npx playwright install chromium` (adaptar ao `{{TEST_FRAMEWORK}}`)
 - **A maquina esta livre?** Se o projeto tiver o `.agent/scripts/check-machine.mjs` (um parcial pode nao o
-  ter), encadea-lo no proprio script do E2E: `"test:e2e": "node .agent/scripts/check-machine.mjs [--port <n>]
-  && playwright test"`. Nao no `pretest`: o `npm run test:e2e` nunca o corre, e o Yarn 2+ e o `ignore-scripts`
-  saltam os `pre*`. Sai diferente de 0 com a carga alta, um E2E, build ou suite de outro projeto a correr, ou a
-  porta ocupada, e diz qual. **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria
-  corrido. Ocupada: esperar, nao parar o de outro. Com `CI` sai 0; so macOS e Linux (#698).
+  ter), encadea-lo no proprio script do E2E: `"test:e2e": "node .agent/scripts/check-machine.mjs
+  [--port ${E2E_PORT:-<n>}] && playwright test"` (`<n>` a porta do config, §6; o `E2E_PORT` da shell ganha-lhe).
+  Nao no `pretest`: o `npm run test:e2e` nunca o corre, e o Yarn 2+ e o `ignore-scripts` saltam os `pre*`.
+  Sai diferente de 0 com a carga alta, um E2E, build ou suite de outro projeto a correr, ou a porta ocupada, e
+  diz qual. **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria corrido. Ocupada:
+  esperar, nao parar o de outro. Com `CI` sai 0; so macOS e Linux (#698).
+- **Os tectos do `e2e.yml`** (`timeout-minutes` dos jobs `e2e` e `security`) vem por medir: na 1.a corrida manual,
+  um job de cada vez, o tecto passa a ser a medicao mais uma folga declarada, escrita ao lado com a data e o numero
+  de testes. Acima de ~30 min: mais workers no CI (medidos) ou `--shard`. Nunca um numero sem medicao (#675).
 
 ## 3. Correr
 
 - `npm run test:e2e` — headless. Arranca o servidor sozinho **se** o `playwright.config` do
-  projeto tiver `webServer` (o template nao traz nenhum). **E este o comando cujo exit code decide.**
+  projeto tiver `webServer` (o do exemplo, §6, traz). **E este o comando cujo exit code decide.**
+- **Workers**: `E2E_WORKERS` (1-8) se definido; senao 1 no CI e `max(1, min(4, floor(nucleos/4)))` em local (o
+  config do exemplo, §6). Subir so com a medicao escrita ao lado (tempo e falhas por numero de workers).
+- **O alvo**: `PLAYWRIGHT_BASE_URL` e `E2E_PORT` leem-se da shell ANTES de qualquer `.env`, e o config diz no
+  arranque contra que alvo corre.
 - `npm run test:e2e:ui` — modo interativo, para investigar.
 - `npm run test:e2e:headed` — browser visivel.
 - Contra uma preview: `PLAYWRIGHT_BASE_URL=<url> npm run test:e2e` — **so** muda o alvo se o
   `playwright.config` ler a variavel em `use.baseURL` (e os timeouts, se os ligar a ela). Sem
-  isso corre contra outro alvo e sai verde: confirmar antes de confiar.
+  isso corre contra outro alvo e sai verde: confirmar antes de confiar. O config do exemplo ja a
+  le, e sem `webServer`.
 
 > **Nunca filtrar o sumario** (`| tail`, `| grep`). A linha que interessa costuma ser a que se
 > corta, e um resumo filtrado ja escondeu falhas neste repo (ver `/review` §9).
@@ -91,8 +100,16 @@ baixar.
 
 - **Nao gastar quota** de APIs pagas nem depender de servicos externos vivos. Arrancar com as
   keys pagas **em branco** e afirmar o **caminho degradado** (ex: 503) em vez da chamada real.
-- Isolar do dev do dia-a-dia: porta dedicada, `reuseExistingServer: false` e, se o framework
-  permitir, build dir separado (ex: `.next-test`).
+- **Isolar o E2E** do dev do dia-a-dia e dos outros projetos da maquina (#675). O config de referencia e o bloco de
+  `src/docs/exemplos/playwright-config.md` (copiar para `playwright.config.ts`; nunca por cima de um que exista):
+  - **Porta**: uma so deste projeto, numa constante do config, nunca a 3000 (a do `npm run dev`); `E2E_PORT` na shell
+    sobrepoe-se. A mesma no `baseURL`, no `url` do `webServer`, no comando que o arranca e no `--port` do
+    `check-machine` (que nao le o `E2E_PORT`: a receita do §2 passa-lho com `${E2E_PORT:-<n>}`).
+  - **`reuseExistingServer: false`, tambem em local**: um servidor reaproveitado pode ser o de outro projeto, ou o
+    teu `npm run dev` com as keys reais. Mudar o config pede o trailer `Test-Surface:`, aprovado pelo utilizador.
+  - Se o framework permitir, build dir separado (ex: `.next-test`).
+
+  Os workers e o alvo estao no §3.
 
 ## 7. Output
 

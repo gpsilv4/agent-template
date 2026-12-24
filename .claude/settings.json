@@ -142,6 +142,7 @@
       "Bash(node .agent/scripts/tests/test-simulate-upgrade.mjs)",
       "Bash(node .agent/scripts/tests/test-tmp-limpo.mjs)",
       "Bash(node .agent/scripts/tests/test-check-machine.mjs)",
+      "Bash(node .agent/scripts/tests/test-exemplo-playwright.mjs)",
       "Bash(node .agent/scripts/check-machine.mjs:*)",
       "Bash(node .agent/scripts/tests/test-adotar-template.mjs)",
       "Bash(node .agent/scripts/lib/suites-em-paralelo.mjs:*)"
