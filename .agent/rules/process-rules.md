@@ -124,21 +124,18 @@ e os exemplos vivem no `CONTRIBUTING.md`: este entra no contexto a cada sessao, 
 - **NUNCA** atribuir o trabalho a uma IA na mensagem de commit (`Co-Authored-By`, "Generated with", emoji de robo); co-autor humano passa. **Verificado** pelo hook `.githooks/commit-msg` — ligar com `git config core.hooksPath .githooks`.
 - **NUNCA** por por iniciativa propria um `Test-Surface:` que aceite uma config de runner (`vitest`/`playwright`/`pytest`...; #638): propoe-se, cita-se a linha exata no pedido de commit COM o diff acumulado (`git diff <base> -- <config>`), e so se escreve com a aprovacao desse trailer (o `TP4` congela a config; e a pessoa que confirma que a selecao nao estreitou).
 - Apos merge de PRs, **perguntar ao utilizador** se deve eliminar o branch ou mante-lo.
-- **Depois do commit e antes do `push`, correr os QUATRO que apanham de facto** (a ordem importa: o
-  simulador do upgrade mede o delta entre a ULTIMA TAG e o `HEAD`, logo sem commits nao ha nada a
-  medir e ele salta):
-  `node .agent/scripts/simulate-upgrade.mjs` (~3 min),
-  `node .agent/scripts/simulate-derived.mjs` (~2 min),
-  `SIMULATE_PRIVADO=1 node .agent/scripts/simulate-derived.mjs` (~2 min) e
-  `node .agent/scripts/check-test-surface.mjs` (~1s; sem argumento e a base do branch, como no CI — com `HEAD` media nada).
-  Medem coisas diferentes, e e por isso que sao quatro: um contra a **ultima tag** (onde aparece o
-  que so um consumidor ve), dois contra um projeto **bootstrapado de raiz** (com o `ci.yml` do template, e o de um
-  derivado PRIVADO, o pacote de um job, como o CI os corre, #487), o quarto compara a
-  **superficie contra a base do branch**. Numa sessao com **cinco** reprovacoes de CI, foram estes
-  que as apanharam todas — nenhuma foi apanhada pela varredura de mutacao.
-  O `simulate-derived` entrou depois de a sua ausencia deixar passar um PR vermelho: a bateria
-  local estava verde e o CI reprovou num defeito que so aparece num derivado. Custam ~7 min
-  juntos; cada reprovacao de CI custa ~25.
+- **Depois do commit e antes do `push`, localmente so o que o CI deste repo NAO corre** (#798):
+  - sempre `node .agent/scripts/check-test-surface.mjs` (~1 s; sem argumento e a base do branch, como no CI — com
+    `HEAD` media nada);
+  - a varredura `--diff` so se o CI nao varrer: o `mutation-sweep.mjs --diff --list` lista alvos **e** o diff nao
+    toca nos prefixos do `.agent/scripts/lib/plano-ci.mjs` (um PR so de dados que uma suite le). Senao o CI corre a
+    completa, que afirma mais;
+  - os tres simuladores (`simulate-upgrade`, `simulate-derived`, `SIMULATE_PRIVADO=1 simulate-derived`): no template
+    o CI corre-os em todos os PRs, e localmente so para reproduzir o que ele reprovou. Um projeto cujo CI nao os
+    corra corre-os aqui, depois do commit (o do upgrade mede da ultima tag ao `HEAD`).
+  O veredicto e o mesmo (o merge exige o CI verde); muda quando se sabe. Medido a 24 dez (30 dias, esta maquina
+  partilhada): a cadeia dos tres com mediana de 42 min e o `--diff` de 54, a repetir o CI. Uma reprovacao de um
+  simulador custa agora uma ronda de CI (~55 min de espera, nenhum CPU local). O porque: `src/docs/scripts-guide-why.md`.
 - **CI Gate**: Antes de mergear para main, confirmar que **todos os CI checks passaram** (TypeScript, lint, build, tests, audit). Nunca mergear com checks vermelhos.
 - **PRs**: Usar o template de PR (`.github/pull_request_template.md`) que impoe checklist alinhada com o workflow `/review`.
 - **Tags**: Apos cada release/sprint (nunca por PR: num privado cada tag e um job cobrado, #347) concluido e mergeado para main, no `main` sincronizado (`git pull --ff-only origin main` — depois de um squash o local esta atras), criar tag anotada: `git tag -a vX.Y.Z -F <ficheiro-fora-do-repo>` (1.a linha = titulo; nunca `-m "..."`, `TP10`) + `git push origin vX.Y.Z`. O GitHub Release cria-se sozinho (`release.yml`).

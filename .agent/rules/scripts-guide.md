@@ -41,12 +41,12 @@
 - **Suites de testes negativos** (a lista e o job `guard-tests` do `ci.yml`): uma por verificador — quebram o que ele promete verificar e afirmam que avisa e sai `!= 0`. Correm **sempre** no job `guard-tests` do CI e uma suite vermelha **reprova o job**. Correr apos qualquer alteracao a um `check-*.mjs`.
 - **Backlog Checker** (`check-backlog.mjs`): os contadores e a barra sao dados derivados, recalculados das tabelas dos dois ficheiros (`--corrigir` reescreve-os, #431); IDs duplicados; e o formato (#445: a `Ordem`, o "Depende de", os riscados). **Ficheiro ausente reprova**. No CI, no `guard-tests`.
 - **Test Surface Checker** (`check-test-surface.mjs`): responde a "a superficie de teste foi enfraquecida desde a baseline?" — testes apagados, `skip`/`only` acrescentados, ou a **configuracao do runner** estreitada (que remove falhas sem tocar num teste). Compara **contagens** entre as duas versoes, nao linhas do diff. Sai `!= 0` tambem quando **nao consegue medir**. Ver `TP4`.
-## Correr a varredura: `--diff` localmente, completa no CI
+## Correr a varredura: `--only` a trabalhar, completa no CI
 
 | Onde | O que correr | Porque |
 |---|---|---|
-| **Local, a trabalhar** | `node .agent/scripts/mutation-sweep.mjs --diff` | So os alvos que este branch tocou. Minutos em vez de dezenas deles |
-| **Local, excepcao** | a completa, sem flags | **So** ao mexer no `mutation-sweep.mjs` ou no `lib/mapa-suites.mjs` (porque: `scripts-guide-why.md` § "Porque a varredura completa e a excepcao local, e nao o habito") |
+| **Local, a trabalhar** | `node .agent/scripts/mutation-sweep.mjs --only=<alvo>` | So o alvo em que se mexe. Minutos |
+| **Local, antes do push** | o `--diff`, **so** se o CI nao varrer (o `--diff --list` com alvos e o diff fora do `lib/plano-ci.mjs`) | Um PR so de dados que uma suite le; o resto o CI corre (#798, `process-rules.md`) |
 | **CI** | a completa (3 shards) e a `--skips` | O CI e o **portao** |
 
 A varredura corre em ate **8 processos**, nos nucleos livres (#652; num PC um a menos; `SWEEP_WORKERS`), cada um com a **sua
