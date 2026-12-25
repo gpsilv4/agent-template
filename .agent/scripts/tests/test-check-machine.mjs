@@ -10,7 +10,9 @@
  * A maquina de quem corre isto tem outra carga e outros processos (outras suites em paralelo, o E2E de outro projeto).
  * Por isso cada caso que precisa de uma maquina LIVRE poe um `ps` FALSO a frente no `PATH` e um `MACHINE_MAX_LOAD`
  * alto: o codigo de producao nao ganha nenhuma porta de teste. Os casos que precisam de uma maquina OCUPADA usam o
- * que e verdade em qualquer maquina (`MACHINE_MAX_LOAD=0`; um processo lancado aqui; uma porta aberta aqui).
+ * que e verdade em qualquer maquina (`MACHINE_MAX_LOAD=0` com `MACHINE_MIN_FREE_CORES=1000`, que nenhuma maquina tem
+ * livres; um processo lancado aqui; uma porta aberta aqui). A carga SO do sistema e `MACHINE_MAX_LOAD=0` com
+ * `MACHINE_MIN_FREE_CORES=0`: qualquer maquina tem 0 ou mais livres (#799).
  *
  * Os CONTROLOS correm uma copia com UM sitio tirado, e o caso dele tem de mudar de resultado.
  *
@@ -20,7 +22,7 @@ import { spawn, spawnSync } from "child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { SAIDA, ancestrais, cargaMax, lePs, pesados, veredicto } from "../lib/maquina.mjs";
+import { AMOSTRA_MS, SAIDA, ancestrais, cargaMax, lePs, minLivres, pesados, veredicto } from "../lib/maquina.mjs";
 
 const SCRIPTS = join(import.meta.dirname, "..");
 const CLI = join(SCRIPTS, "check-machine.mjs");
@@ -68,12 +70,14 @@ function psFalso(raiz, linhas, saida = 0) {
 }
 
 /** O ambiente de quem corre isto, sem o `CI` (no CI esta definido, e o script saia logo 0) e com o que o caso der. */
-function ambiente({ bin, max, ci } = {}) {
+function ambiente({ bin, max, min, ci } = {}) {
   const env = { ...process.env };
   delete env.CI;
   delete env.MACHINE_MAX_LOAD;
+  delete env.MACHINE_MIN_FREE_CORES;
   if (bin !== undefined) env.PATH = `${bin}:${process.env.PATH}`;
   if (max !== undefined) env.MACHINE_MAX_LOAD = String(max);
+  if (min !== undefined) env.MACHINE_MIN_FREE_CORES = String(min);
   if (ci !== undefined) env.CI = ci === true ? "1" : ci;
   return env;
 }
@@ -93,15 +97,27 @@ async function servidor() {
   return { porta, fecha };
 }
 
-const corre = (args, env, cli = CLI) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env, timeout: 30000 });
+const corre = (args, env, cli = CLI) => {
+  const t0 = Date.now();
+  return { ...spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env, timeout: 30000 }), ms: Date.now() - t0 };
+};
+/**
+ * MEDIU os nucleos? A amostra espera sempre `AMOSTRA_MS` (`Atomics.wait`), logo quem mede nunca acaba antes. So o limite
+ * de baixo: uma maquina lenta nunca reprova o codigo certo. Sem isto, um "livres = todos" (nunca medir) passava, porque os
+ * extremos da suite (0 e 1000) dao o mesmo resultado com ou sem a medicao.
+ */
+const mediu = (r) => r.ms >= AMOSTRA_MS;
 const LIVRE = 1e6;
+/** O minimo de nucleos livres que nenhuma maquina tem: com `MACHINE_MAX_LOAD=0`, a maquina OCUPADA em qualquer uma. */
+const OCUPADO = 1000;
 
-/** Uma copia do script e da lib com `de` trocado por `para` na lib (um sitio de cada vez). */
+/** Uma copia do script e da lib com `de` trocado por `para` na lib (um sitio de cada vez), e o que a lib importa. */
 function copiaMutada(raiz, de, para) {
   const lib = readFileSync(LIB, "utf8");
   if (lib.split(de).length !== 2) throw new Error(`sitio nao unico na lib: ${de}`);
   mkdirSync(join(raiz, "copia/lib"), { recursive: true });
   cpSync(CLI, join(raiz, "copia/check-machine.mjs"));
+  for (const f of ["suites-em-paralelo.mjs", "eh-main.mjs"]) cpSync(join(SCRIPTS, "lib", f), join(raiz, "copia/lib", f));
   writeFileSync(join(raiz, "copia/lib/maquina.mjs"), lib.replace(de, para));
   return join(raiz, "copia/check-machine.mjs");
 }
@@ -137,13 +153,39 @@ await caso("lib: o `vitest` e so o binario — nao um `vitest.config.ts` num edi
   return espera(a.map((x) => x.pid).join() === "33" && a[0].vigia, `contou: ${a.map((x) => `${x.pid} ${x.tipo} vigia=${x.vigia}`)}`);
 });
 await caso("lib: com varias razoes sai o codigo mais baixo, todas ditas; o comando do processo nunca", () => {
-  const v = veredicto({ carga: 9, max: 5, achados: [{ pid: 1, tipo: "vitest", vigia: false, pasta: "/p", args: `vitest ${SEGREDO}` }], ocupadas: [3100] });
-  const livre = veredicto({ carga: 1, max: 5, achados: [], ocupadas: [] });
+  const v = veredicto({ carga: 9, max: 5, livres: 1, min: 5, nucleos: 10, achados: [{ pid: 1, tipo: "vitest", vigia: false, pasta: "/p", args: `vitest ${SEGREDO}` }], ocupadas: [3100] });
+  const livre = veredicto({ carga: 1, max: 5, livres: 1, min: 5, nucleos: 10, achados: [], ocupadas: [] });
   return [
     ...espera(v.codigo === SAIDA.carga && v.razoes.map((r) => r.codigo).join() === "3,4,5", JSON.stringify(v)),
     ...espera(!JSON.stringify(v).includes(SEGREDO), "o comando (com o token) foi para o texto"),
-    ...espera(livre.codigo === SAIDA.livre && livre.razoes.length === 0, JSON.stringify(livre)),
+    ...espera(livre.codigo === SAIDA.livre && livre.razoes.length === 0 && livre.notas.length === 0, JSON.stringify(livre)),
   ];
+});
+// Os numeros medidos (#799): o derivado a 24 dez (carga 44, 72% de 10 livres), e esta maquina a 25 dez (6,33 com 9 livres).
+await caso("lib: a carga so conta com o CPU ocupado — os numeros medidos, e a fronteira do minimo", () => {
+  const v = (carga, livres, achados = []) => veredicto({ carga, max: 5, livres, min: 5, nucleos: 10, achados, ocupadas: [] });
+  const pesado = [{ pid: 7, tipo: "playwright test", vigia: false, pasta: "/p" }];
+  const casos = [
+    ["carga 44, 7 livres, nenhum pesado", v(44, 7), SAIDA.livre, 1],
+    ["carga 44, 1 livre", v(44, 1), SAIDA.carga, 0],
+    ["carga 2, um pesado", v(2, 10, pesado), SAIDA.processo, 0],
+    ["carga 6,33, 9 livres (hoje)", v(6.33, 9), SAIDA.livre, 1],
+    ["5 livres com o minimo 5", v(44, 5), SAIDA.livre, 1],
+    ["4 livres com o minimo 5", v(44, 4), SAIDA.carga, 0],
+    ["carga 44, 7 livres e um pesado: sai 4, e a nota diz-se na mesma", v(44, 7, pesado), SAIDA.processo, 1],
+  ];
+  const problemas = casos.flatMap(([nome, r, codigo, notas]) => espera(r.codigo === codigo && r.notas.length === notas, `${nome}: ${JSON.stringify(r)}`));
+  const nota = v(44, 7).notas[0] ?? "";
+  const razao = v(44, 1).razoes[0]?.texto ?? "";
+  return [
+    ...problemas,
+    ...espera(/carga de 1 min 44\.00 >= 5 .*mas 7 de 10 nucleos livres \(>= 5\): e carga do sistema/.test(nota), `a nota: ${nota}`),
+    ...espera(/carga de 1 min 44\.00 >= 5 .*e so 1 de 10 nucleos livres \(< 5, MACHINE_MIN_FREE_CORES\)/.test(razao), `a razao: ${razao}`),
+  ];
+});
+await caso("lib: `MACHINE_MIN_FREE_CORES` vazio e metade dos nucleos; um numero >= 0 vale; o resto e erro (`null`)", () => {
+  const r = [undefined, "", "0", "2.5", "x", "-1"].map((x) => minLivres(x, 10));
+  return espera(JSON.stringify(r) === "[5,5,0,2.5,null,null]", JSON.stringify(r));
 });
 await caso("lib: `MACHINE_MAX_LOAD` vazio e o defeito; um numero >= 0 vale; o resto e erro (`null`)", () => {
   const r = [undefined, "", "3.5", "0", "x", "-1"].map(cargaMax);
@@ -152,14 +194,16 @@ await caso("lib: `MACHINE_MAX_LOAD` vazio e o defeito; um numero >= 0 vale; o re
 
 // --- O script ---
 
-await caso("a carga acima do limite sai 3; o controlo, com o limite alto, sai 0 (a maquina livre)", () =>
+await caso("a carga acima do limite com o CPU ocupado sai 3; so do sistema sai 0 com a NOTE; o limite alto sai 0 sem ela", () =>
   numaPasta((raiz) => {
     const bin = psFalso(raiz, []);
-    const [cheia, livre] = [corre([], ambiente({ bin, max: 0 })), corre([], ambiente({ bin, max: LIVRE }))];
+    const [cheia, sistema, livre] = [corre([], ambiente({ bin, max: 0, min: OCUPADO })), corre([], ambiente({ bin, max: 0, min: 0 })), corre([], ambiente({ bin, max: LIVRE }))];
     return [
-      ...espera(cheia.status === SAIDA.carga && /\[3\] carga de 1 min/.test(cheia.stdout), `carga: ${cheia.status} ${cheia.stdout}${cheia.stderr}`),
-      ...espera(livre.status === SAIDA.livre && /OK {4}a maquina esta livre/.test(livre.stdout), `livre: ${livre.status} ${livre.stdout}${livre.stderr}`),
-      ...espera(/REGISTO .*carga .*\(max 0\).*memoria livre/.test(cheia.stdout), `sem a linha de registo: ${cheia.stdout}`),
+      ...espera(cheia.status === SAIDA.carga && /\[3\] carga de 1 min .*e so \d+ de \d+ nucleos livres \(< 1000/.test(cheia.stdout), `carga: ${cheia.status} ${cheia.stdout}${cheia.stderr}`),
+      ...espera(sistema.status === SAIDA.livre && /NOTE {2}carga de 1 min .*nucleos livres \(>= 0\): e carga do sistema/.test(sistema.stdout) && /OK {4}a maquina esta livre/.test(sistema.stdout), `sistema: ${sistema.status} ${sistema.stdout}${sistema.stderr}`),
+      ...espera(livre.status === SAIDA.livre && /OK {4}a maquina esta livre/.test(livre.stdout) && !/NOTE/.test(livre.stdout), `livre: ${livre.status} ${livre.stdout}${livre.stderr}`),
+      ...espera(/REGISTO .*carga .*\(max 0\).*memoria livre .* \d+\/\d+ nucleos livres \(min 1000\) · 0 processo/.test(cheia.stdout), `sem a linha de registo: ${cheia.stdout}`),
+      ...espera([cheia, sistema, livre].every(mediu), `nao mediu os nucleos (a amostra e de ${AMOSTRA_MS} ms): ${[cheia, sistema, livre].map((r) => r.ms)} ms`),
     ];
   }));
 
@@ -215,8 +259,8 @@ await caso("uma porta ocupada sai 5 (com `--port` repetido, so ela e dita); o co
 await caso("com `CI` definido sai 0 com uma nota, mesmo com a carga acima do limite; `CI=false` e `CI=0` verificam", () =>
   numaPasta((raiz) => {
     const bin = psFalso(raiz, []);
-    const r = corre([], ambiente({ bin, max: 0, ci: true }));
-    const naoCI = ["false", "0"].map((ci) => corre([], ambiente({ bin, max: 0, ci })).status);
+    const r = corre([], ambiente({ bin, max: 0, min: OCUPADO, ci: true }));
+    const naoCI = ["false", "0"].map((ci) => corre([], ambiente({ bin, max: 0, min: OCUPADO, ci })).status);
     return [
       ...espera(r.status === SAIDA.livre && /NOTE {2}check-machine: `CI` definido/.test(r.stdout), `${r.status} ${r.stdout}`),
       ...espera(naoCI.every((s) => s === SAIDA.carga), `CI=false/0 saltaram a verificacao: ${naoCI}`),
@@ -232,6 +276,7 @@ await caso("um uso errado sai 2 sem verificar nada, cada um pela sua mensagem; `
       [["--port"], {}, /--port \(sem valor\) nao e uma porta/],
       [["--port=70000"], {}, /--port 70000 nao e uma porta/],
       [[], { max: "muito" }, /MACHINE_MAX_LOAD=muito nao e um numero/],
+      [[], { min: "muito" }, /MACHINE_MIN_FREE_CORES=muito nao e um numero/],
       [[], { bin: psFalso(join(raiz, "x"), [], 1) }, /o `ps` nao correu/],
     ];
     const problemas = usos.flatMap(([args, env, msg]) => {
@@ -239,7 +284,7 @@ await caso("um uso errado sai 2 sem verificar nada, cada um pela sua mensagem; `
       return espera(r.status === SAIDA.uso && msg.test(r.stderr), `${args.join(" ") || JSON.stringify(env)}: ${r.status} ${r.stderr}`);
     });
     const ajuda = corre(["--help"], ambiente({ bin, max: 0 }));
-    return [...problemas, ...espera(ajuda.status === SAIDA.livre && /^uso: /.test(ajuda.stdout) && /3 carga · 4 processo pesado · 5 porta ocupada/.test(ajuda.stdout), `--help: ${ajuda.status} ${ajuda.stdout}`)];
+    return [...problemas, ...espera(ajuda.status === SAIDA.livre && /^uso: /.test(ajuda.stdout) && /3 carga com o CPU ocupado · 4 processo pesado · 5 porta ocupada/.test(ajuda.stdout), `--help: ${ajuda.status} ${ajuda.stdout}`)];
   }));
 
 await caso("`npm run test:e2e` com o check encadeado: a maquina ocupada sai antes do build; o controlo, livre, faz o build", () =>
@@ -251,7 +296,7 @@ await caso("`npm run test:e2e` com o check encadeado: a maquina ocupada sai ante
     writeFileSync(join(proj, "package.json"), JSON.stringify({ name: "p", private: true, scripts: { "test:e2e": `node ${JSON.stringify(CLI)} && node -e ${JSON.stringify(build)}` } }));
     const npm = (max) => {
       rmSync(join(proj, "build.txt"), { force: true });
-      const r = spawnSync("npm", ["run", "test:e2e", "--silent"], { cwd: proj, encoding: "utf8", env: ambiente({ bin, max }), timeout: 60000 });
+      const r = spawnSync("npm", ["run", "test:e2e", "--silent"], { cwd: proj, encoding: "utf8", env: ambiente({ bin, max, min: OCUPADO }), timeout: 60000 });
       return { status: r.status, build: existsSync(join(proj, "build.txt")), saida: `${r.stdout}${r.stderr}` };
     };
     const [ocupada, livre] = [npm(0), npm(LIVRE)];
@@ -261,38 +306,48 @@ await caso("`npm run test:e2e` com o check encadeado: a maquina ocupada sai ante
     ];
   }));
 
-await caso("`avisaSeOcupada()` avisa e quem o chama segue com o seu codigo; livre ou com `CI`, calado", () =>
+await caso("`avisaSeOcupada()` avisa e quem o chama segue com o seu codigo; livre, com `CI` ou so com a carga do sistema, calado", () =>
   numaPasta((raiz) => {
     const bin = psFalso(raiz, []);
     const comPesado = psFalso(join(raiz, "p"), [`4194303 1 node /x/.bin/playwright test ${SEGREDO}`]);
     const filho = `import { avisaSeOcupada } from ${JSON.stringify(LIB)}; avisaSeOcupada("teste"); console.log("SEGUIU");`;
-    const r = (env) => spawnSync(process.execPath, ["--input-type=module", "-e", filho], { encoding: "utf8", env, timeout: 30000 });
-    const [cheia, livre, ci] = [r(ambiente({ bin: comPesado, max: 0 })), r(ambiente({ bin, max: LIVRE })), r(ambiente({ bin, max: 0, ci: true }))];
+    const r = (env) => {
+      const t0 = Date.now();
+      return { ...spawnSync(process.execPath, ["--input-type=module", "-e", filho], { encoding: "utf8", env, timeout: 30000 }), ms: Date.now() - t0 };
+    };
+    const [cheia, livre, ci, sistema] = [r(ambiente({ bin: comPesado, max: 0 })), r(ambiente({ bin, max: LIVRE })), r(ambiente({ bin, max: 0, min: OCUPADO, ci: true })), r(ambiente({ bin, max: 0, min: 0 }))];
+    const cpu = r(ambiente({ bin, max: 0, min: OCUPADO }));
     return [
       ...espera(cheia.status === 0 && /AVISO teste: a maquina nao esta livre/.test(cheia.stdout) && /SEGUIU/.test(cheia.stdout), `cheia: ${cheia.status} ${cheia.stdout}${cheia.stderr}`),
       // O aviso nao procura a pasta: diz o PID e nada sobre a pasta (nem "desconhecida"), e nunca o comando.
       ...espera(/playwright test — PID 4194303\n/.test(cheia.stdout) && !/pasta|token-falso/.test(cheia.stdout), `o aviso: ${cheia.stdout}`),
       ...espera(livre.status === 0 && !/AVISO/.test(livre.stdout), `livre: ${livre.stdout}`),
       ...espera(ci.status === 0 && !/AVISO/.test(ci.stdout), `CI: ${ci.stdout}`),
+      // A carga so do sistema (#799): calado, como livre — o aviso e so para uma razao.
+      ...espera(sistema.status === 0 && !/AVISO/.test(sistema.stdout) && /SEGUIU/.test(sistema.stdout), `so o sistema: ${sistema.stdout}`),
+      // E com o CPU ocupado, sem nenhum pesado, avisa pela carga: o aviso mede os nucleos, nao os supoe livres.
+      ...espera(cpu.status === 0 && /AVISO teste: a maquina nao esta livre/.test(cpu.stdout) && /carga de 1 min .*e so \d+ de \d+ nucleos livres/.test(cpu.stdout) && mediu(cpu), `CPU ocupado: ${cpu.ms} ms ${cpu.stdout}`),
     ];
   }));
 
 // --- Controlos: um sitio tirado, e o caso dele muda de resultado ---
 
 const CONTROLOS = [
-  ["sem a recusa da carga, a carga acima do limite sai 0", "if (carga >= max) razoes.push(", "if (false) razoes.push(", { max: 0 }, [], SAIDA.livre],
+  ["sem a recusa da carga, a carga acima do limite com o CPU ocupado sai 0", "if (cpuOcupado(livres, min)) razoes.push(", "if (false) razoes.push(", { max: 0, min: OCUPADO }, [], SAIDA.livre],
+  // O controlo pedido no #799: sem a condicao dos nucleos, a carga so do sistema volta a parar um E2E.
+  ["sem a condicao dos nucleos, a carga so do sistema sai 3", "if (cpuOcupado(livres, min))", "if (true)", { max: 0, min: 0 }, [], SAIDA.carga],
   ["sem a exclusao do proprio, o `check-machine` acusa-se a si mesmo", "excluir.has(p.pid) || soMenciona", "soMenciona", { max: LIVRE }, ["$PPID 1 node .agent/scripts/tests/test-x.mjs"], SAIDA.processo],
   ["sem o `soMenciona`, uma shell que so menciona o comando conta", "excluir.has(p.pid) || soMenciona(p.args)", "excluir.has(p.pid)", { max: LIVRE }, ["4194303 1 /bin/zsh -c npx playwright test"], SAIDA.processo],
   ["sem a recusa da porta, uma porta ocupada sai 0", "for (const p of ocupadas) razoes.push(", "for (const p of []) razoes.push(", { max: LIVRE, porta: true }, [], SAIDA.livre],
 ];
-for (const [nome, de, para, { max, porta }, linhas, esperado] of CONTROLOS) {
+for (const [nome, de, para, { max, min, porta }, linhas, esperado] of CONTROLOS) {
   await caso(`controlo: ${nome}`, () =>
     numaPasta(async (raiz) => {
       const cli = copiaMutada(raiz, de, para);
       const bin = psFalso(raiz, linhas);
       const srv = porta ? await servidor() : null;
       try {
-        const r = corre(srv ? ["--port", String(srv.porta)] : [], ambiente({ bin, max }), cli);
+        const r = corre(srv ? ["--port", String(srv.porta)] : [], ambiente({ bin, max, min }), cli);
         return espera(r.status === esperado, `o mutante saiu ${r.status} (esperado ${esperado}): ${r.stdout}${r.stderr}`);
       } finally {
         await srv?.fecha();

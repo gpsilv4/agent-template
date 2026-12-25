@@ -8,6 +8,11 @@
  * O LIMITE NAO E UMA TRAVA: duas sessoes que verificam no mesmo instante arrancam as duas. Reduz a sobreposicao;
  * impedi-la e o #648.
  *
+ * A CARGA SO CONTA COM O CPU OCUPADO (#799): no macOS a carga de 1 min conta os fios do Spotlight a indexar, e um
+ * derivado mediu 44 com 72% do CPU livre e nenhum processo pesado. O codigo 3 exige as duas — a carga `>= MACHINE_MAX_LOAD`
+ * E menos de `MACHINE_MIN_FREE_CORES` nucleos livres (metade, por defeito), medidos pelo `nucleosLivres()` da varredura
+ * (#652). Carga alta com o CPU livre e uma NOTA, nao uma razao. Os dois limites sao a saida manual.
+ *
  * Os PROCESSOS PESADOS vem do comando de cada um (`ps -A -ww -o pid= -o ppid= -o args=`, igual em macOS e em Linux;
  * o `-ww` para o comando nunca sair cortado), e NUNCA contam o proprio processo nem os que o lancaram: sem isso um
  * simulador, ou um `npm run test:e2e` que o encadeia, acusava-se a si mesmo. So macOS e Linux: em Windows nao ha `ps`.
@@ -15,10 +20,13 @@
 import { execFileSync } from "child_process";
 import { readlinkSync } from "fs";
 import { connect } from "net";
-import { freemem, loadavg, totalmem } from "os";
+import { availableParallelism, freemem, loadavg, totalmem } from "os";
+import { nucleosLivres } from "./suites-em-paralelo.mjs";
 
 /** O limite da carga de 1 min, PROVISORIO: as linhas de registo das proximas corridas dizem se 5 serve. */
 export const CARGA_MAX_DEFEITO = 5;
+/** A amostra dos nucleos livres (#799): um segundo, para uma corrida parada num instante nao passar por livre. */
+export const AMOSTRA_MS = 1000;
 /** Um codigo por razao; com mais de uma, sai o mais baixo (e imprimem-se todas). */
 export const SAIDA = { livre: 0, uso: 2, carga: 3, processo: 4, porta: 5 };
 
@@ -83,14 +91,33 @@ export function cargaMax(valor) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** As razoes por que a maquina nao esta livre, cada uma com o seu codigo, e o codigo de saida. */
-export function veredicto({ carga, max, achados, ocupadas }) {
+/** `MACHINE_MIN_FREE_CORES`: um numero >= 0, ou metade dos `nucleos`; `null` num valor que nao e numero (um erro de uso). */
+export function minLivres(valor, nucleos = availableParallelism()) {
+  if (valor === undefined || valor === "") return nucleos / 2;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** O CPU esta ocupado? Menos nucleos livres do que o minimo. Sem isto, a carga do Spotlight parava um E2E horas (#799). */
+export const cpuOcupado = (livres, min) => livres < min;
+
+/**
+ * As razoes por que a maquina nao esta livre, cada uma com o seu codigo, o codigo de saida, e as notas (o que nao
+ * reprova mas se diz: a carga alta com o CPU livre).
+ */
+export function veredicto({ carga, max, livres, min, nucleos, achados, ocupadas }) {
   const razoes = [];
-  if (carga >= max) razoes.push({ codigo: SAIDA.carga, texto: `carga de 1 min ${carga.toFixed(2)} >= ${max} (MACHINE_MAX_LOAD)` });
+  const notas = [];
+  const textoCarga = `carga de 1 min ${carga.toFixed(2)} >= ${max} (MACHINE_MAX_LOAD)`;
+  const textoLivres = `${livres} de ${nucleos} nucleos livres`;
+  if (carga >= max) {
+    if (cpuOcupado(livres, min)) razoes.push({ codigo: SAIDA.carga, texto: `${textoCarga}, e so ${textoLivres} (< ${min}, MACHINE_MIN_FREE_CORES)` });
+    else notas.push(`${textoCarga}, mas ${textoLivres} (>= ${min}): e carga do sistema (ex.: o Spotlight a indexar), nao conta`);
+  }
   // Sem o comando: o de um processo alheio pode levar um token (`--access-token ...`), e isto vai para logs.
   for (const a of achados) razoes.push({ codigo: SAIDA.processo, texto: `${a.tipo}${a.vigia ? " em modo vigia (para fechar, nao para esperar)" : ""} — PID ${a.pid}${a.pasta === undefined ? "" : `, pasta ${a.pasta ?? "desconhecida"}`}` });
   for (const p of ocupadas) razoes.push({ codigo: SAIDA.porta, texto: `porta ${p} ocupada` });
-  return { razoes, codigo: razoes.length ? Math.min(...razoes.map((r) => r.codigo)) : SAIDA.livre };
+  return { razoes, notas, codigo: razoes.length ? Math.min(...razoes.map((r) => r.codigo)) : SAIDA.livre };
 }
 
 /** A lista de processos da maquina, ou `null` se o `ps` nao correu. */
@@ -129,11 +156,11 @@ export function portaOcupada(porta, prazo = 1000) {
   return Promise.all([tenta("127.0.0.1"), tenta("::1")]).then(([v4, v6]) => v4 || v6);
 }
 
-/** A linha de registo: a hora, a carga 1/5/15, a memoria livre e quantos pesados — para medir o limite. */
-export function linhaDeRegisto({ max, achados }) {
+/** A linha de registo: a hora, a carga 1/5/15, a memoria livre, os nucleos livres e quantos pesados — para medir os limites. */
+export function linhaDeRegisto({ max, livres, min, nucleos, achados }) {
   const [c1, c5, c15] = loadavg().map((c) => c.toFixed(2));
   const gb = (b) => (b / 2 ** 30).toFixed(1);
-  return `${new Date().toISOString()} · carga ${c1}/${c5}/${c15} (max ${max}) · memoria livre ${gb(freemem())}/${gb(totalmem())} GB · ${achados.length} processo(s) pesado(s)`;
+  return `${new Date().toISOString()} · carga ${c1}/${c5}/${c15} (max ${max}) · memoria livre ${gb(freemem())}/${gb(totalmem())} GB · ${livres}/${nucleos} nucleos livres (min ${min}) · ${achados.length} processo(s) pesado(s)`;
 }
 
 /**
@@ -144,9 +171,14 @@ export function linhaDeRegisto({ max, achados }) {
 export function avisaSeOcupada(quem) {
   if (emCI(process.env)) return;
   const max = cargaMax(process.env.MACHINE_MAX_LOAD) ?? CARGA_MAX_DEFEITO;
+  const nucleos = availableParallelism();
+  const min = minLivres(process.env.MACHINE_MIN_FREE_CORES, nucleos) ?? nucleos / 2;
   const procs = processosDaMaquina() ?? [];
   const achados = pesados(procs, ancestrais(procs, process.pid));
-  const { razoes } = veredicto({ carga: loadavg()[0], max, achados, ocupadas: [] });
+  // A amostra so com a carga acima do limite: abaixo dele o CPU nao decide nada, e quem chama nao espera um segundo.
+  const carga = loadavg()[0];
+  const livres = carga >= max ? nucleosLivres({ amostraMs: AMOSTRA_MS, nucleos }) : nucleos;
+  const { razoes } = veredicto({ carga, max, livres, min, nucleos, achados, ocupadas: [] });
   if (razoes.length === 0) return;
   console.log(`  AVISO ${quem}: a maquina nao esta livre (segue na mesma; \`node .agent/scripts/check-machine.mjs\` diz onde):`);
   for (const r of razoes) console.log(`          ${r.texto}`);

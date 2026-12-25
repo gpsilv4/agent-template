@@ -40,8 +40,8 @@ risco.
   ter), encadea-lo no proprio script do E2E: `"test:e2e": "node .agent/scripts/check-machine.mjs
   [--port ${E2E_PORT:-<n>}] && playwright test"` (`<n>` a porta do config, §6; o `E2E_PORT` da shell ganha-lhe).
   Nao no `pretest`: o `npm run test:e2e` nunca o corre, e o Yarn 2+ e o `ignore-scripts` saltam os `pre*`.
-  Sai diferente de 0 com a carga alta, um E2E, build ou suite de outro projeto a correr, ou a porta ocupada, e
-  diz qual. **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria corrido. Ocupada:
+  Sai diferente de 0 com a carga alta e o CPU ocupado, um E2E, build ou suite de outro projeto a correr, ou a porta
+  ocupada, e diz qual; a carga so do sistema (o Spotlight) da NOTE (#799). **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria corrido. Ocupada:
   esperar, nao parar o de outro. Com `CI` sai 0; so macOS e Linux (#698).
 - **Os tectos do `e2e.yml`** (`timeout-minutes` dos jobs `e2e` e `security`) vem por medir: na 1.a corrida manual,
   um job de cada vez, o tecto passa a ser a medicao mais uma folga declarada, escrita ao lado com a data e o numero

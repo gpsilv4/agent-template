@@ -11,11 +11,13 @@
  * (`.agent/workflows/e2e-tests.md`). So macOS e Linux: em Windows nao ha `ps`, e sai 2.
  *
  * Sai 0 com a maquina livre; senao, um codigo por razao (com mais de uma, o mais baixo, e imprime todas):
- *   3  a carga de 1 min >= `MACHINE_MAX_LOAD` (5 por defeito, PROVISORIO — a linha de registo serve para o medir)
+ *   3  a carga de 1 min >= `MACHINE_MAX_LOAD` (5 por defeito, PROVISORIO — a linha de registo serve para o medir) E menos
+ *      de `MACHINE_MIN_FREE_CORES` nucleos livres (metade, por defeito; uma amostra de 1 s). Carga alta com o CPU livre e
+ *      do sistema (o Spotlight a indexar): sai 0 com uma `NOTE` (#799)
  *   4  um processo pesado de qualquer projeto (`lib/maquina.mjs`: `PESADOS`), com o PID e a pasta
  *   5  uma porta ocupada
- *   2  um uso errado (um argumento desconhecido, uma porta que nao e numero, um `MACHINE_MAX_LOAD` que nao e numero,
- *      ou o `ps` que nao correu)
+ *   2  um uso errado (um argumento desconhecido, uma porta que nao e numero, um `MACHINE_MAX_LOAD` ou um
+ *      `MACHINE_MIN_FREE_CORES` que nao e numero, ou o `ps` que nao correu)
  * `--help` mostra o uso e estes codigos, e sai 0.
  *
  * So de leitura: NUNCA para um processo de ninguem; so diz porque nao arrancar. Com `CI` definido (e nao `false`/`0`)
@@ -23,10 +25,13 @@
  *
  * Nao e uma trava: duas sessoes que verificam no mesmo instante arrancam as duas. Isso e o #648.
  */
-import { loadavg } from "os";
-import { SAIDA, ancestrais, cargaMax, emCI, linhaDeRegisto, pastaDe, pesados, portaOcupada, processosDaMaquina, veredicto } from "./lib/maquina.mjs";
+import { availableParallelism, loadavg } from "os";
+import { AMOSTRA_MS, SAIDA, ancestrais, cargaMax, emCI, linhaDeRegisto, minLivres, pastaDe, pesados, portaOcupada, processosDaMaquina, veredicto } from "./lib/maquina.mjs";
+import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
 
-const USO = "uso: node .agent/scripts/check-machine.mjs [--port <n>]... (MACHINE_MAX_LOAD: a carga de 1 min maxima, 5 por defeito)";
+const USO =
+  "uso: node .agent/scripts/check-machine.mjs [--port <n>]... (MACHINE_MAX_LOAD: a carga de 1 min maxima, 5 por defeito; " +
+  "MACHINE_MIN_FREE_CORES: os nucleos livres minimos, metade por defeito — a carga so conta com menos do que eles)";
 
 function fatal(msg) {
   console.error(`  ERRO  ${msg} — ${USO}`);
@@ -35,7 +40,7 @@ function fatal(msg) {
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
-  console.log(`${USO}\n  sai 0 livre (ou com CI) · 3 carga · 4 processo pesado · 5 porta ocupada · 2 uso errado; com varias razoes, o mais baixo`);
+  console.log(`${USO}\n  sai 0 livre (ou com CI) · 3 carga com o CPU ocupado · 4 processo pesado · 5 porta ocupada · 2 uso errado; com varias razoes, o mais baixo`);
   process.exit(SAIDA.livre);
 }
 const portas = [];
@@ -54,15 +59,21 @@ if (emCI(process.env)) {
 
 const max = cargaMax(process.env.MACHINE_MAX_LOAD);
 if (max === null) fatal(`MACHINE_MAX_LOAD=${process.env.MACHINE_MAX_LOAD} nao e um numero >= 0`);
+const nucleos = availableParallelism();
+const min = minLivres(process.env.MACHINE_MIN_FREE_CORES, nucleos);
+if (min === null) fatal(`MACHINE_MIN_FREE_CORES=${process.env.MACHINE_MIN_FREE_CORES} nao e um numero >= 0`);
 const procs = processosDaMaquina();
 if (procs === null) fatal("o `ps` nao correu — sem a lista de processos, nao sei se a maquina esta livre");
 
 const achados = pesados(procs, ancestrais(procs, process.pid)).map((a) => ({ ...a, pasta: pastaDe(a.pid) }));
 const ocupadas = [];
 for (const p of portas) if (await portaOcupada(p)) ocupadas.push(p);
-const { razoes, codigo } = veredicto({ carga: loadavg()[0], max, achados, ocupadas });
+// Sempre medidos (1 s), e nao so com a carga alta: a linha de registo serve para medir os dois limites.
+const livres = nucleosLivres({ amostraMs: AMOSTRA_MS, nucleos });
+const { razoes, notas, codigo } = veredicto({ carga: loadavg()[0], max, livres, min, nucleos, achados, ocupadas });
 
-console.log(`  REGISTO  ${linhaDeRegisto({ max, achados })}`);
+console.log(`  REGISTO  ${linhaDeRegisto({ max, livres, min, nucleos, achados })}`);
+for (const n of notas) console.log(`  NOTE  ${n}`);
 if (codigo === SAIDA.livre) {
   console.log(`  OK    a maquina esta livre${portas.length ? ` (portas livres: ${portas.join(", ")})` : ""}`);
 } else {
