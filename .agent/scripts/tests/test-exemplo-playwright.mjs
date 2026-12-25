@@ -24,6 +24,7 @@ import { spawnSync } from "child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { blocosTs } from "../lib/blocos-md.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 
@@ -59,9 +60,6 @@ function caso(nome, fn) {
 }
 const espera = (cond, msg) => (cond ? [] : [msg]);
 const vezes = (texto, sitio) => texto.split(sitio).length - 1;
-
-/** Os blocos ```ts``` de um `.md` (um checkout com CRLF tambem: `core.autocrlf`). */
-export const blocosTs = (md) => [...md.replace(/\r\n/g, "\n").matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((m) => m[1]);
 
 /** Uma copia do ambiente sem as `chaves`. */
 export function limpa(env, chaves = CHAVES) {
@@ -288,7 +286,7 @@ function correSuite(ficheiros) {
     mkdirSync(join(scripts, "lib"), { recursive: true });
     // A suite e ESTE ficheiro (o que corre agora, e nao o caminho fixo): a copia prova o codigo que esta a ser julgado.
     writeFileSync(join(scripts, "tests", "test-exemplo-playwright.mjs"), leOuNull(import.meta.filename) ?? "");
-    for (const f of ["lib/derivado.mjs", "lib/ficheiros.mjs"]) writeFileSync(join(scripts, f), lerRaiz(`.agent/scripts/${f}`) ?? "");
+    for (const f of ["lib/blocos-md.mjs", "lib/derivado.mjs", "lib/ficheiros.mjs"]) writeFileSync(join(scripts, f), lerRaiz(`.agent/scripts/${f}`) ?? "");
     for (const [p, conteudo] of Object.entries(ficheiros)) {
       mkdirSync(join(dir, p, ".."), { recursive: true });
       writeFileSync(join(dir, p), conteudo);

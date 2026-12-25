@@ -284,6 +284,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── env-example.mjs     <- Guard 23: a .env.example/.sample/.template carries no real secret (#595)
     │   ├── sdks-analytics.mjs  <- Guard 24: an analytics SDK in package.json — only a NOTE (#495)
     │   ├── marca.mjs           <- Guard 25: the .template-version marker in its one format (#722), and no essential workflow missing (#529)
+    │   ├── e2e-config.mjs      <- Guard 26: reuseExistingServer on locally in a root playwright*.config.* (WARN); port 3000 and what it cannot read are NOTEs (#675)
     │   └── ligacao-proprios.mjs <- The project's own guards (config/guards-do-projeto.mjs), and a module
     │                              in guards/ that nothing calls (#176, #539)
     │
@@ -364,6 +365,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── tmp-limpo.mjs      <- tmpdir copies don't outlive their owner (swept at startup)
     │   ├── surface-patterns.mjs   <- Pattern tables: what can't drop, what can't appear
     │   ├── patch.mjs           <- Text patching with THREE outcomes: applied / already-set / no-target
+    │   ├── blocos-md.mjs       <- The ```ts``` blocks of a .md (the E2E config example, #675)
     │   ├── derivado.mjs        <- "Is this repo the template, or a project derived from it?"
     │   ├── eh-main.mjs         <- "Is this module what node is running?" — real paths, safe behind a symlink (#373)
     │   └── ficheiros.mjs       <- Reads that tell "missing" apart from "unreadable"

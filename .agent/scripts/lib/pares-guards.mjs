@@ -118,6 +118,14 @@ export const PARES_DOS_GUARDS = [
   { alvo: ".agent/scripts/guards/budgets.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /bytes: bytes \+ extra/, neutro: "bytes: bytes" },
   { alvo: ".agent/scripts/guards/budgets.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /medida\(c\)/, neutro: "({ bytes: Buffer.byteLength(c), porque: \"\" })" },
   {
+    // Guard 26 (o reuse do servidor e a porta 3000 nos configs do Playwright, #675a-2): `warn(` e o reuse ligado; `note(`
+    // e a porta 3000 e tudo o que o guard nao sabe ler. ANTES do Guard 24, que continua o ultimo do bloco (`tests-pares`).
+    alvo: ".agent/scripts/guards/e2e-config.mjs",
+    suite: ".agent/scripts/tests/test-guards.mjs",
+    sinal: /(?<![\w.$])(warn|note)\(/,
+    neutro: "(() => {})(",
+  },
+  {
     // Guard 24 (um SDK de analytics, #495): so emite NOTE — o sinal e o `note(`, e nao o `warn(` dos outros. Com o
     // `warn(`, a varredura completa nao encontrava nenhum sitio e dava SINAL ERRADO (a 2.a leitura do plan-auditor).
     alvo: ".agent/scripts/guards/sdks-analytics.mjs",

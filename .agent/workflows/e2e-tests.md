@@ -107,6 +107,8 @@ baixar.
     `check-machine` (que nao le o `E2E_PORT`: a receita do §2 passa-lho com `${E2E_PORT:-<n>}`).
   - **`reuseExistingServer: false`, tambem em local**: um servidor reaproveitado pode ser o de outro projeto, ou o
     teu `npm run dev` com as keys reais. Mudar o config pede o trailer `Test-Surface:`, aprovado pelo utilizador.
+    O Guard 26 da WARN com ele ligado; da NOTE com a porta 3000 e com um config que nao sabe ler, e a NOTE diz o
+    que escrever.
   - Se o framework permitir, build dir separado (ex: `.next-test`).
 
   Os workers e o alvo estao no §3.
