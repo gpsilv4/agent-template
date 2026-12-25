@@ -408,6 +408,13 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/backlog-vista.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )jsonSeguro\(/, neutro: "((x) => JSON.stringify(x))(" },
   // Quem cita um workflow (#529): cada recusa sai por `fatal(` (exit 2: um "0 referencias" sem ter lido nada nao e um zero).
   { alvo: ".agent/scripts/check-referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
+  // O config do E2E (#745): cada uso errado sai 2 por `fatal(` (um "0 sugestoes" sem ter lido nada nao e um zero); e o
+  // OK so sai com tudo lido (`tudoLido(`) — neutralizado, um `NAO LI` deixava sair o OK, lido como "esta conforme".
+  { alvo: ".agent/scripts/check-e2e-config.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
+  { alvo: ".agent/scripts/check-e2e-config.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )tudoLido\(/, neutro: "(() => true)(" },
+  // A leitura (#745, saida do Guard 26): cada evento (`evento(`) e cada ponto por ler (`nota(`). Tirado um, o guard
+  // ou o script calava um reuse ligado, uma porta, uns workers — ou dava OK sem ter lido.
+  { alvo: ".agent/scripts/lib/e2e-config-ler.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )(evento|nota)\(/, neutro: "(() => {})(" },
   // A maquina livre (#698): um uso errado sai 2 por `fatal(` — sem ele, um `--port abc` verificava e dizia "livre".
   { alvo: ".agent/scripts/check-machine.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
   // Cada razao (a carga, um processo, uma porta) e um `razoes.push(`: tirada uma, a maquina ocupada dizia-se livre.

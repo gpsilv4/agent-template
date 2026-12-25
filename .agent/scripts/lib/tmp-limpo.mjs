@@ -171,6 +171,8 @@ export const PREFIXOS_DE_TESTE = [
   // e do `tests-prompt-fase0.mjs` dos hooks (#529): a raiz com e sem `grill.md`.
   "refs-wf-",
   "hook-fase0-",
+  // Do `tests-check-e2e-config.mjs` (#745): o projeto falso com o config do Playwright que o script le.
+  "e2e-cfg-",
   // O projeto com `.claude/agents/` do `guard-subagent-bash` (S-01 do #195).
   "hook-ambito-",
   // As configs da leitura dos branches protegidos (#257).

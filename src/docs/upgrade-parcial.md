@@ -163,6 +163,9 @@ node .agent/scripts/check-backlog.mjs
 git log -20 --no-merges --format='%B%x00' | while IFS= read -r -d '' m; do printf '%s' "$m" > "${TMPDIR:-/tmp}/m"; node .githooks/commit-msg "${TMPDIR:-/tmp}/m" </dev/null || echo "  ^ esta"; done
 ```
 
+E o config do E2E, que nunca reprova (so sugere, #745): `node "$TPL/.agent/scripts/check-e2e-config.mjs" --projeto=.`,
+como no `upgrade.md` §3. As sugestoes por aplicar vao para o relatorio.
+
 ## 4. O CI
 
 O exemplo de um job esta em `src/docs/exemplos/ci-sem-maquinaria.yml`, e o seu par em
