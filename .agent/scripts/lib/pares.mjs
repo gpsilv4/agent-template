@@ -414,6 +414,8 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])razoes\.push\(/, neutro: "(() => {})(" },
   // Uma shell que so MENCIONA o comando: contada, duas sessoes em ciclo esperavam uma pela outra para sempre.
   { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])soMenciona\(/, neutro: "(() => false)(" },
+  // A carga so conta com o CPU ocupado (#799): neutralizado, a carga do Spotlight voltava a parar um E2E horas.
+  { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])cpuOcupado\(/, neutro: "(() => true)(" },
   // A lib nao recusa, CLASSIFICA: sem a janela do "se existir", nada e ISENTA e o caso ISENTA cai.
   { alvo: ".agent/scripts/lib/referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )isentaPerto\(/, neutro: "(() => false)(" },
   // As regras do backlog que nao sao contagens (#445 PR 2): desligada uma, a Ordem, o "Depende de" ou um riscado passavam.
