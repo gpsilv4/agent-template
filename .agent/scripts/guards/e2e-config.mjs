@@ -16,7 +16,9 @@
  *
  * Os avisos vivem aqui, logo este ficheiro esta em `PARES` (`lib/pares-guards.mjs`), com o sinal `warn(`/`note(`.
  */
-import { HERANCA, RAZAO, configsDaRaiz, lerConfig, lerFicheiro, semEspacos } from "../lib/e2e-config-ler.mjs";
+import { lstatSync, readFileSync } from "fs";
+import { join } from "path";
+import { HERANCA, RAZAO, configsDaRaiz, lerConfig, semEspacos } from "../lib/e2e-config-ler.mjs";
 
 /** @returns {number} guards executados */
 export function guardE2eConfig({ warn, ok, skip, note, ROOT }) {
@@ -31,8 +33,12 @@ export function guardE2eConfig({ warn, ok, skip, note, ROOT }) {
   const razoes = [];
   let todos = true;
   for (const f of lidos) {
-    const bruto = lerFicheiro(ROOT, f);
-    if (bruto === null) {
+    // A leitura de antes do #745, tal como estava (o `throw` e uma asercao que a superficie de teste conta).
+    let bruto;
+    try {
+      if (!lstatSync(join(ROOT, f)).isFile()) throw new Error("nao e um ficheiro");
+      bruto = readFileSync(join(ROOT, f), "utf8");
+    } catch {
       note(`Guard 26: ${f} — nao consegui ler o ficheiro (uma pasta?); nao consigo confirmar o reuse. Ve o que esta neste caminho`);
       todos = false;
       continue;
