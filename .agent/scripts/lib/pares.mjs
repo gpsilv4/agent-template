@@ -53,6 +53,9 @@ const PARES_DO_TEMPLATE = [
   // forma alargada a passar calada se o caso "nao conta" faltasse. Cada chamada e um sitio: a do agregador, a do
   // merge num privado, a do plano. O neutro devolve a linha como estava (a isencao nao se aplica).
   { alvo: ".agent/scripts/lib/marcas-yaml.mjs", suite: ".agent/scripts/tests/test-test-surface.mjs", sinal: /(?<![\w.$]|function )isenta\(/, neutro: "((l) => l)(" },
+  // Os blocos ```ts``` de um `.md` (#675a-2): neutralizado, o caso do exemplo no `test-exemplo-playwright` reprova. Sem o
+  // lookbehind dos outros pares: aqui o `matchAll` vem sempre depois de um `.`, e o lookbehind dava 0 sitios.
+  { alvo: ".agent/scripts/lib/blocos-md.mjs", suite: ".agent/scripts/tests/test-exemplo-playwright.mjs", sinal: /\.matchAll\(/, neutro: ".split(" },
   // A guarda de entry point partilhada (#373): sem sitio de recusa, ficava isenta — mas e a logica que, errada, CALA
   // as CLIs que decidem um veredicto (`TP2`). Cada `realpathSync(` desligado tem de pintar um caso do `tests-eh-main.mjs`.
   { alvo: ".agent/scripts/lib/eh-main.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$])realpathSync\(/, neutro: "(() => undefined)(" },

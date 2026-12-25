@@ -329,6 +329,8 @@ export const SUITES = [
   // ...e o `harness/test-surface-harness.mjs` e o `tests-surface-blocos.mjs` (#308), pela mesma razao; no `test-guards`,
   // tambem o `tests-estrutura-workflow.mjs` (#382). E o `test-backlog-corrige` (#431), que le o backlog real do template, e o `test-ci-exemplo` (#429).
   { re: /^\.agent\/scripts\/lib\/ficheiros\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-simulate-upgrade.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-exemplo-playwright.mjs")] },
+  // Os blocos ```ts``` de um `.md` (#675a-2): a suite do exemplo do 675a-1 e o caso do exemplo do Guard 26 (`test-guards`).
+  { re: /^\.agent\/scripts\/lib\/blocos-md\.mjs$/, verifica: [S("test-exemplo-playwright.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/derivado\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-exemplo-playwright.mjs")] },
   { re: /^\.agent\/scripts\/simulate-derived\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // O `patch.mjs` e importado tambem por dois modulos do `test-guards` (#271).
@@ -380,7 +382,8 @@ export const SUITES = [
   // nao gerava obrigacao nenhuma — o `--diff` apontou-o com `sem regra no mapa` ao ver o
   // `upgrade-why.md` a ser tocado.
   // O config de referencia do E2E (#675) e EXECUTADO pela sua suite — antes da regra generica abaixo.
-  { re: /^src\/docs\/exemplos\/playwright-config\.md$/, verifica: [S("test-exemplo-playwright.mjs"), S("check-doc-versions.mjs")] },
+  // E o caso 36 do Guard 26 (#675a-2) le o mesmo bloco: o `test-guards` tambem.
+  { re: /^src\/docs\/exemplos\/playwright-config\.md$/, verifica: [S("test-exemplo-playwright.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   { re: /^src\/docs\/.+\.md$/, verifica: [S("check-doc-versions.mjs")] },
   // O backlog verifica-se pelos DOIS: o `check-backlog.mjs` recalcula os contadores, e o
   // Guard 21 (dentro do `check-doc-versions.mjs`) exige que no template ele esteja por estrear.
