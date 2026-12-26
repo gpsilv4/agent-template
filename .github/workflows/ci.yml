@@ -642,12 +642,12 @@ jobs:
   # a dizer que nao mediu); os do derivado leem a base do PR.
   #
   # O derivado PRIVADO (#487): o `ci.yml` do pacote de um job no modo completo, a forma que os derivados privados
-  # reais usam. Medido: 3,1-4,4 min (n=7) -> 8.
+  # reais usam. Medido: 4,9-7,95 min (n=10, 21-26 dez; o maximo a 3 s do corte) -> 14 (#720). Era 3,1-4,4 -> 8.
   simulate-private:
     name: Simulador (derivado privado)
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
-    timeout-minutes: 8
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v7
         with:
