@@ -349,6 +349,9 @@ export const SUITES = [
   // A leitura do config do E2E (#745): o Guard 26 e o `check-e2e-config` leem com ela — as duas suites no `test-guards`.
   // Sem esta regra, a generica de `lib/` levava-a a outra suite.
   { re: /^\.agent\/scripts\/lib\/e2e-config-ler\.mjs$/, verifica: [S("test-guards.mjs")], only: "e2e-config" },
+  // E as tres do 745b (o texto JS, o alvo, o `package.json` e o `e2e.yml`): so o `check-e2e-config` (e, o texto, a de
+  // cima) as usa, e as suites sao o `tests-check-e2e-projeto` e o `tests-check-e2e-config`, no `test-guards`.
+  { re: /^\.agent\/scripts\/lib\/e2e-(?:js-texto|alvo-ler|projeto-ler)\.mjs$/, verifica: [S("test-guards.mjs")], only: "e2e-" },
   { re: /^\.agent\/scripts\/lib\/derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // A ordem por alvo (#156) e lida pelo REGISTO e pelo MOTOR da varredura: as duas suites.
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda

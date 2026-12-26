@@ -32,6 +32,8 @@ export const entryPoint = "test-guards.mjs";
 
 const SCRIPT = join(ROOT, ".agent/scripts/check-e2e-config.mjs");
 const LIB = join(ROOT, ".agent/scripts/lib/e2e-config-ler.mjs");
+/** As libs do 745b: a prova tem de chegar a cada uma, e uma escrita injetada em cada uma poe-na vermelha. */
+const LIBS_745B = ["e2e-alvo-ler", "e2e-projeto-ler", "e2e-js-texto"].map((n) => join(ROOT, `.agent/scripts/lib/${n}.mjs`));
 const EXEMPLO = "src/docs/exemplos/playwright-config.md";
 const espera = (ok, msg) => (ok ? [] : [msg]);
 const F = "playwright.config.ts";
@@ -335,6 +337,7 @@ export function registar() {
   registarResultado("check-e2e-config: o script e a lib so importam leitura (nada que escreva ou corra processos)", [
     ...podeEscrever(SCRIPT, (f) => readFileSync(f, "utf8"), vistos),
     ...espera(vistos.has(LIB), "a prova nao chegou a lib"),
+    ...LIBS_745B.flatMap((l) => espera(vistos.has(l), `a prova nao chegou a ${l}`)),
   ]);
   // O controlo da prova: cada forma de escrever, injetada numa copia do script (ou da lib), poe-na vermelha.
   const src = readFileSync(SCRIPT, "utf8");
@@ -359,4 +362,9 @@ export function registar() {
     ...espera(ler(SCRIPT) !== src || ler(LIB) !== readFileSync(LIB, "utf8"), `${nome}: a injecao nao mudou nada (o import do script mudou?)`),
     ...espera(podeEscrever(SCRIPT, ler).length > 0, `${nome}: passou`),
   ]));
+  // E em cada lib do 745b (a recursao pelos imports e o que as alcanca: um import mudado e a prova deixava de as ver).
+  registarResultado("check-e2e-config: controlo — uma escrita injetada em cada lib do 745b poe a prova vermelha", LIBS_745B.flatMap((l) => {
+    const ler = (f) => (f === l ? `import { writeFileSync } from "fs";\n${readFileSync(f, "utf8")}` : readFileSync(f, "utf8"));
+    return espera(podeEscrever(SCRIPT, ler).length > 0, `${l}: a escrita injetada passou`);
+  }));
 }

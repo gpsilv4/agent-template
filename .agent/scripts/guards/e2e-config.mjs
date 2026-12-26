@@ -49,7 +49,7 @@ export function guardE2eConfig({ warn, ok, skip, note, ROOT }) {
       if (e.tipo === "reuse-ligado") {
         warn(`${onde}reuseExistingServer ligado em local: o E2E pode correr contra outro servidor aberto na mesma porta (de outro projeto, ou o teu npm run dev com as keys reais). Correcao: reuseExistingServer: false (e, se for codigo comentado num /* */, apaga-lo). Mudar o config pede o trailer Test-Surface:, aprovado pelo utilizador (/e2e-tests §6)`);
       } else if (e.tipo === "porta-3000") {
-        note(`${onde}o E2E usa a porta 3000, a do npm run dev: um servidor de desenvolvimento aberto (deste ou de outro projeto) responde no lugar do da suite. Mudar a porta pede tambem as listas fora do repo: redirect URIs do OAuth, URLs de auth do backend, CORS (/e2e-tests §6)`);
+        note(`${onde}o E2E usa a porta 3000, a do npm run dev: um servidor de desenvolvimento aberto (deste ou de outro projeto) responde no lugar do da suite. Mudar a porta pede tambem as listas fora do repo: redirect URIs do OAuth, URLs de auth do backend, CORS (/e2e-tests §6). Se a 3000 e uma decisao do projeto: \`// porta 3000 decidida <AAAA-MM-DD>: <razao>\` na linha (ou sozinho na de cima)`);
       } else if (e.razao === "heranca") {
         note(`${onde}o config vem de outro sitio (\`${semEspacos(e.linha)}\`); nao consigo confirmar o reuse. ${HERANCA}`);
       } else {

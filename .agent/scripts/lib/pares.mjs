@@ -415,6 +415,10 @@ const PARES_DO_TEMPLATE = [
   // A leitura (#745, saida do Guard 26): cada evento (`evento(`) e cada ponto por ler (`nota(`). Tirado um, o guard
   // ou o script calava um reuse ligado, uma porta, uns workers — ou dava OK sem ter lido.
   { alvo: ".agent/scripts/lib/e2e-config-ler.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )(evento|nota)\(/, neutro: "(() => {})(" },
+  // O alvo, o `check-machine` e os tectos (#745, 745b): cada sugestao, `nao-li` e `info` nasce num `evento(`. Tirado
+  // um, o script calava um `.env` antes do alvo, um E2E sem o `check-machine`, um tecto sem medicao — ou dava OK.
+  { alvo: ".agent/scripts/lib/e2e-alvo-ler.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )evento\(/, neutro: "(() => {})(" },
+  { alvo: ".agent/scripts/lib/e2e-projeto-ler.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )evento\(/, neutro: "(() => {})(" },
   // A maquina livre (#698): um uso errado sai 2 por `fatal(` — sem ele, um `--port abc` verificava e dizia "livre".
   { alvo: ".agent/scripts/check-machine.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
   // Cada razao (a carga, um processo, uma porta) e um `razoes.push(`: tirada uma, a maquina ocupada dizia-se livre.

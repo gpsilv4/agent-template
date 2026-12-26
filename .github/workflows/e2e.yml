@@ -46,7 +46,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.has_pkg == 'true'
     # POR MEDIR (#675). No template o job nao corre (sem `package.json`). Num derivado: /e2e-tests §2
-    # (se existir; sem ele, medir na 1.a corrida manual e escrever a medicao aqui).
+    # (se existir; sem ele, medir na 1.a corrida manual). A medicao, numa linha so dela por cima do tecto: `# medido <AAAA-MM-DD>: <n> testes, <m> min, folga <f> min`.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -110,7 +110,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.has_pkg == 'true'
     # POR MEDIR (#675). No template o job nao corre (sem `package.json`). Num derivado: /e2e-tests §2
-    # (se existir; sem ele, medir na 1.a corrida manual e escrever a medicao aqui).
+    # (se existir; sem ele, medir na 1.a corrida manual). A medicao, numa linha so dela por cima do tecto: `# medido <AAAA-MM-DD>: <n> testes, <m> min, folga <f> min`.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

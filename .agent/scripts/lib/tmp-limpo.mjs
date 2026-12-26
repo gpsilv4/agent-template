@@ -173,6 +173,8 @@ export const PREFIXOS_DE_TESTE = [
   "hook-fase0-",
   // Do `tests-check-e2e-config.mjs` (#745): o projeto falso com o config do Playwright que o script le.
   "e2e-cfg-",
+  // Do `tests-check-e2e-projeto.mjs` (#745, 745b): o projeto falso com o config, o `package.json` e o `e2e.yml`.
+  "e2e-prj-",
   // O projeto com `.claude/agents/` do `guard-subagent-bash` (S-01 do #195).
   "hook-ambito-",
   // As configs da leitura dos branches protegidos (#257).

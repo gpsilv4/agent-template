@@ -4,7 +4,9 @@
 > **nunca por cima de um que ja exista** (ai, comparar e trazer so o que falta). Escolher a porta com o utilizador e
 > escreve-la em `PORTA_DO_PROJETO`: sem ela o config rebenta, de proposito. A mesma porta vai no `--port` do
 > `check-machine` (`/e2e-tests` §2), que nao le o `E2E_PORT`: a receita de la passa-lho com `--port ${E2E_PORT:-<n>}`.
-> O porque de cada linha esta no `/e2e-tests` §3 e §6.
+> O porque de cada linha esta no `/e2e-tests` §3 e §6. Um projeto que decidiu ficar na 3000 escreve-o em cada linha
+> que a usa (ou sozinho na de cima), `// porta 3000 decidida <AAAA-MM-DD>: <razao>`, e tira a recusa da 3000 da funcao
+> `porta()` abaixo: o Guard 26 e o `check-e2e-config.mjs` deixam de a sinalizar ali.
 >
 > Mudar o `playwright.config.ts` de um projeto pede o trailer `Test-Surface:`, aprovado pelo utilizador (#638).
 > O `tests/test-exemplo-playwright.mjs` executa este bloco: mudar aqui obriga a correr essa suite.
