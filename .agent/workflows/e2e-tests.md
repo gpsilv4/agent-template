@@ -44,8 +44,10 @@ risco.
   ocupada, e diz qual; a carga so do sistema (o Spotlight) da NOTE (#799). **Nunca no `globalSetup`**: o `webServer` arranca antes dele, e o build ja teria corrido. Ocupada:
   esperar, nao parar o de outro. Com `CI` sai 0; so macOS e Linux (#698).
 - **Os tectos do `e2e.yml`** (`timeout-minutes` dos jobs `e2e` e `security`) vem por medir: na 1.a corrida manual,
-  um job de cada vez, o tecto passa a ser a medicao mais uma folga declarada, escrita ao lado com a data e o numero
-  de testes. Acima de ~30 min: mais workers no CI (medidos) ou `--shard`. Nunca um numero sem medicao (#675).
+  um job de cada vez, o tecto passa a ser a medicao mais uma folga declarada, escrita por cima do `timeout-minutes`
+  (no bloco de comentarios colado a ele) nesta forma: `# medido <AAAA-MM-DD>: <n> testes, <m> min, folga <f> min`, e
+  o tecto pelo menos `m + f`. E a que o `check-e2e-config.mjs` le (#745). Acima de ~30 min: mais workers no CI
+  (medidos) ou `--shard`. Nunca um numero sem medicao (#675).
 
 ## 3. Correr
 
@@ -106,7 +108,10 @@ baixar.
   `src/docs/exemplos/playwright-config.md` (copiar para `playwright.config.ts`; nunca por cima de um que exista):
   - **Porta**: uma so deste projeto, numa constante do config, nunca a 3000 (a do `npm run dev`); `E2E_PORT` na shell
     sobrepoe-se. A mesma no `baseURL`, no `url` do `webServer`, no comando que o arranca e no `--port` do
-    `check-machine` (que nao le o `E2E_PORT`: a receita do §2 passa-lho com `${E2E_PORT:-<n>}`).
+    `check-machine` (que nao le o `E2E_PORT`: a receita do §2 passa-lho com `${E2E_PORT:-<n>}`). Se a 3000 e uma
+    decisao do projeto, fica escrita em cada linha que a usa (ou sozinha na de cima): `// porta 3000 decidida
+    <AAAA-MM-DD>: <razao>` — o Guard 26 e o `check-e2e-config.mjs` deixam de a sinalizar nessa linha (#745). Com o
+    exemplo, tira-se tambem a recusa da 3000 da funcao `porta()`.
   - **`reuseExistingServer: false`, tambem em local**: um servidor reaproveitado pode ser o de outro projeto, ou o
     teu `npm run dev` com as keys reais. Mudar o config pede o trailer `Test-Surface:`, aprovado pelo utilizador.
     O Guard 26 da WARN com ele ligado; da NOTE com a porta 3000 e com um config que nao sabe ler, e a NOTE diz o

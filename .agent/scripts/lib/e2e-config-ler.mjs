@@ -13,7 +13,10 @@
  * - `lerPadroes` — so o script: a porta propria e os `workers` (`/e2e-tests` §3 e §6). Eventos: `sugestao` (regra:
  *   `porta-por-preencher`, `porta-nenhuma`, `porta-3000`, `workers-ausente`, `workers-tecto`, `workers-fixo`) e
  *   `nao-li` (razao: `porta`, `workers`). Um config de CT nao leva a regra da porta (nao arranca a app); a dos
- *   workers sim (corre com os mesmos workers).
+ *   workers sim (corre com os mesmos workers). Devolve tambem as `portas` proprias lidas (`null` com uma por ler),
+ *   que o `check-e2e-config` compara com o `--port` do `check-machine` (`./e2e-projeto-ler.mjs`, 745b).
+ * A 3000 DECIDIDA (D4 do 745b): `// porta 3000 decidida <AAAA-MM-DD>: <razao>` na linha da 3000, ou sozinho na de
+ * cima, cala o `porta-3000` dessa linha nos dois leitores (o guard e o script). Cada linha com a 3000 leva o seu.
  *
  * COMO LE: texto, linha a linha (`[ \t]*`, nunca `\s*` a atravessar linhas), salvo o ternario do exemplo do 675a-1, que
  * se le no texto inteiro. So se ignora uma linha que COMECA por `//`: um `/* reuseExistingServer: true *\/` da WARN
@@ -31,11 +34,11 @@
  * reaproveite um servidor; um `defineConfig` local que sombreia o importado; o `module["exports"] = ...`, que nao conta
  * como escrita; um `@playwright/experimental-ct-*` com outro caracter no nome. E, de proposito, **o alvo**: um
  * `baseURL` local sem `webServer`, ou noutra porta que a do `webServer`, da OK no guard — o alvo vem tambem do `.env`,
- * dos scripts e dos specs (o `dotenv` e do 745b). No script: o `--workers=<n>` dos scripts do `package.json` nao se le
- * (o config pode estar certo e a corrida nao); e uma porta por omissao de um framework (5173, 4173, 4200, 8080) conta
- * como propria, so a 3000 se sugere. Uma porta numa constante (`port: PORT`, `url: BASE_URL`, `${BASE_URL}/x`) e
- * `nao-li`, nao OK; so o `port`, o `url` e o `command` do `webServer` (e o `baseURL`) dizem a porta, nunca um `env:` ou um
- * comentario. Um `...process.env` num `env:` do `webServer` da `nao-li` de heranca: e a leitura do Guard 26, que este
+ * dos scripts e dos specs (o `.env` lido antes do alvo e do `./e2e-alvo-ler.mjs`, so no script). No script: o
+ * `--workers=<n>` dos scripts do `package.json` nao se le (o config pode estar certo e a corrida nao); e uma porta
+ * por omissao de um framework (5173, 4173, 4200, 8080) conta como propria, so a 3000 se sugere. Uma porta numa
+ * constante (`port: PORT`, `url: BASE_URL`, `${BASE_URL}/x`) e `nao-li`, nao OK; so o `port`, o `url` e o `command` do
+ * `webServer` (e o `baseURL`) dizem a porta, nunca um `env:` ou um comentario. Um `...process.env` num `env:` do `webServer` da `nao-li` de heranca: e a leitura do Guard 26, que este
  * ticket nao muda (as mensagens dele ficam iguais). Cada um destes, se
  * aparecer num derivado real, regista-se com o seu caso e entra na lista do `nao-li`. So a raiz.
  *
@@ -43,6 +46,7 @@
  */
 import { lstatSync, readdirSync, readFileSync } from "fs";
 import { join } from "path";
+import { DATA, brutas, comProfundidade, semComentario } from "./e2e-js-texto.mjs";
 
 export const LIDO = /^playwright[\w.-]*\.config\.(ts|mts|cts|js|mjs|cjs)$/;
 const REUSE = /^["']?reuseExistingServer["']?[ \t]*:[ \t]*(\S.*?)[ \t]*(?=,|\}|\/\/|\/\*|$)/;
@@ -76,9 +80,15 @@ const inicio = (linha, i) => (i > 0 && /["']/.test(linha[i - 1]) ? i - 1 : i);
 /** Os indices de cada ocorrencia de `palavra` na linha (como palavra). */
 const ocorrencias = (linha, palavra) => [...linha.matchAll(new RegExp(String.raw`\b${palavra}\b`, "g"))].map((m) => m.index);
 export const semEspacos = (l) => l.replace(/^[ \t]+|[ \t]+$/g, "");
-/** As linhas em bruto (sem BOM, LF) e as lidas (cada linha que comeca por `//` vazia). */
-const brutas = (bruto) => bruto.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
+/** As lidas: cada linha que comeca por `//` vazia (as brutas vem de `./e2e-js-texto.mjs`). */
 const lidas = (b) => b.map((l) => (/^[ \t]*\/\//.test(l) ? "" : l));
+/** A 3000 que o projeto decidiu manter (D4 do 745b): o comentario fechado na propria linha (em qualquer ponto) ou na de
+ *  cima (so numa linha que e SO o comentario: o do fim de `port: 3000, // ...` e dessa linha, nao da seguinte), lido
+ *  EM BRUTO. Cada linha com a 3000 leva o seu — um comentario nao cala as outras. */
+const DECIDIDA = String.raw`\/\/[ \t]*porta 3000 decidida ${DATA}: \S`;
+const NA_LINHA = new RegExp(DECIDIDA);
+const POR_CIMA = new RegExp(String.raw`^[ \t]*${DECIDIDA}`);
+const decidida = (b, i) => NA_LINHA.test(b[i] ?? "") || POR_CIMA.test(b[i - 1] ?? "");
 
 /** O `false` que acaba a linha so conta se a proxima linha nao vazia fecha o objeto. */
 function falseLido(resto, linhas, i) {
@@ -133,7 +143,8 @@ function spreads(texto, linhas) {
 
 /** Le o reuse e a porta 3000 de um config. `{ ok, k, eventos }` — `ok` so com a lista fechada inteira cumprida. */
 export function lerConfig(bruto) {
-  const linhas = lidas(brutas(bruto));
+  const b = brutas(bruto);
+  const linhas = lidas(b);
   const texto = linhas.join("\n");
   const eventos = [];
   const evento = (tipo, l, extra = {}) => eventos.push({ tipo, l, ...extra });
@@ -157,7 +168,7 @@ export function lerConfig(bruto) {
       if (WEBSERVER.test(linha.slice(inicio(linha, j)))) (servidores++, linhasWs.push(i));
       else (nota(i, "forma"), problemas++);
     }
-    if (PORTA_3000.some((re) => re.test(linha))) evento("porta-3000", i);
+    if (PORTA_3000.some((re) => re.test(linha)) && !decidida(b, i)) evento("porta-3000", i);
   });
   for (const { l, linha } of [...heranca(linhas), ...spreads(texto, linhas)]) {
     nota(l, "heranca", linha);
@@ -185,7 +196,7 @@ const CHAMADA_DO_EXEMPLO = "workers(process.env, availableParallelism())";
 /** Os `return` da funcao `workers` do exemplo, e so eles: uma reescrita que devolva 8 deixa de ser a do exemplo. */
 const RETURNS_DO_EXEMPLO = ["return Number(pedido);", "if (emCI(env)) return 1;", "return Math.max(1, Math.min(4, Math.floor(nucleos / 4)));"];
 /** A medicao escrita ao lado (`/e2e-tests` §3): na mesma linha, ou na de cima. */
-const MEDIDO = /\/\/[ \t]*medido \d{4}-\d{2}-\d{2}: (\d+) workers, \d+(?:[.,]\d+)? min, \d+ falhas/;
+const MEDIDO = new RegExp(String.raw`\/\/[ \t]*[Mm]edido ${DATA}: (\d+) workers?, \d+(?:[.,]\d+)? min, \d+ falhas?`);
 /** O tecto em local do `/e2e-tests` §3: fixo, nao a formula desta maquina (que muda com os nucleos). */
 export const TECTO_WORKERS = 4;
 
@@ -218,41 +229,6 @@ function funcaoDoExemplo(linhas) {
   if (fim === -1) return false;
   const returns = linhas.slice(d + 1, fim).map(semEspacos).filter((l) => /\breturn\b/.test(l));
   return returns.length === RETURNS_DO_EXEMPLO.length && returns.every((r, i) => r === RETURNS_DO_EXEMPLO[i]);
-}
-
-/** Cada caracter de `texto` com a profundidade de `{[(` em que esta, sem contar o que esta dentro de uma string
- *  (`'...'`, `"..."`, `` `...` ``) nem de um `//` ate ao fim da linha: um `// 1) build` nao fecha um bloco. */
-function* comProfundidade(texto, fundo = 0) {
-  let aspa = "";
-  for (let k = 0; k < texto.length; k++) {
-    const c = texto[k];
-    if (c === "\n") aspa = ""; // uma string nao atravessa linhas: um apostrofo num comentario nao arrasta o resto
-    else if (aspa) {
-      if (c === "\\") k++;
-      else if (c === aspa) aspa = "";
-    } else if (c === "'" || c === '"' || c === "`") aspa = c;
-    else if (c === "/" && texto[k + 1] === "/") {
-      const nl = texto.indexOf("\n", k);
-      k = (nl === -1 ? texto.length : nl) - 1;
-      continue;
-    } else if ("{[(".includes(c)) fundo++;
-    else if ("}])".includes(c)) fundo--;
-    yield [k, c, fundo, aspa !== ""];
-  }
-}
-
-/** A linha sem o `//` do fim, quando fora de uma string (um `http://` numa string fica). */
-function semComentario(linha) {
-  let aspa = "";
-  for (let k = 0; k < linha.length; k++) {
-    const c = linha[k];
-    if (aspa) {
-      if (c === "\\") k++;
-      else if (c === aspa) aspa = "";
-    } else if (c === "'" || c === '"' || c === "`") aspa = c;
-    else if (c === "/" && linha[k + 1] === "/") return linha.slice(0, k);
-  }
-  return linha;
 }
 
 /** O pedaco de cada linha que esta dentro de um bloco `webServer: {` (ate a chaveta que o fecha): so ai, e no
@@ -299,7 +275,7 @@ function spreadNoTopo(linhas) {
   return false;
 }
 
-/** Le a porta propria e os `workers` (`/e2e-tests` §3 e §6). `{ ct, eventos }`. */
+/** Le a porta propria e os `workers` (`/e2e-tests` §3 e §6). `{ ct, eventos, portas }` (`portas` `null` com uma por ler). */
 export function lerPadroes(f, bruto) {
   const b = brutas(bruto);
   const linhas = lidas(b);
@@ -334,7 +310,7 @@ export function lerPadroes(f, bruto) {
 
   // A porta: so com um servidor local (um `webServer`, ou um `baseURL` literal local), e fora do CT (nao arranca a app).
   const ws = linhas.findIndex((l) => /\bwebServer\b/.test(l));
-  if (ct || (ws === -1 && !linhas.some((l) => BASEURL_LOCAL.test(l)))) return { ct, eventos };
+  if (ct || (ws === -1 && !linhas.some((l) => BASEURL_LOCAL.test(l)))) return { ct, eventos, portas: [] };
   // O atalho do exemplo so com a porta usada como no exemplo (as linhas da `PORTA_LOCAL` e do `ALVO` tal como la estao):
   // so a declaracao, com um `url` por ler ou uma `PORTA_LOCAL = 3000`, dava OK.
   const exemplo = linhas.findIndex((l) => PORTA_DO_EXEMPLO.test(l));
@@ -350,7 +326,8 @@ export function lerPadroes(f, bruto) {
     if (chave === "command") {
       const t = doExemplo ? v.replaceAll("${PORTA_LOCAL}", "1") : v;
       if (!/^["'`]/.test(t) || PORTA_COMANDO_EXPRESSAO.test(t)) return false;
-      for (const m of t.matchAll(PORTA_COMANDO)) portas.push(Number(m[1]));
+      // No exemplo, a porta e a da PORTA_DO_PROJETO (abaixo): o `1` posto no lugar da PORTA_LOCAL nao e uma porta.
+      if (!doExemplo) for (const m of t.matchAll(PORTA_COMANDO)) portas.push(Number(m[1]));
       return true;
     }
     // `url` e `baseURL`: com o atalho, os do exemplo; um literal le-se; `process.env.X` nao diz porta; o resto, nao li.
@@ -368,9 +345,12 @@ export function lerPadroes(f, bruto) {
   if (doExemplo) {
     const n = PORTA_DO_EXEMPLO.exec(linhas[exemplo])[1];
     if (n === "null") evento("sugestao", exemplo, { regra: "porta-por-preencher" });
-    else if (Number(n) === 3000) evento("sugestao", exemplo, { regra: "porta-3000" });
+    else if (Number(n) === 3000 && !decidida(b, exemplo)) evento("sugestao", exemplo, { regra: "porta-3000" });
+    // A porta do exemplo e a do projeto (o `check-machine` compara o `--port` com ela, `./e2e-projeto-ler.mjs`).
+    if (n !== "null") portas.push(Number(n));
   } else if (porLer === 0 && portas.length === 0 && !herda) evento("sugestao", ws, { regra: "porta-nenhuma" });
-  return { ct, eventos };
+  // `portas` so com tudo lido: uma porta por ler podia ser a que falta na comparacao.
+  return { ct, eventos, portas: porLer === 0 ? [...new Set(portas)] : null };
 }
 
 // --- Os ficheiros da raiz --------------------------------------------------------------------------------------------

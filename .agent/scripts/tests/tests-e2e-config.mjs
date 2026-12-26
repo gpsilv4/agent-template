@@ -193,6 +193,24 @@ export function registar() {
     code: 0, includes: [...PORTAS.map((_, i) => em(3 + i) + P3000), OK],
     excludes: LIMPAS.map((_, i) => em(3 + PORTAS.length + i) + P3000),
   });
+  // A 3000 decidida (D4 do 745b): o comentario fechado na linha, ou na de cima, cala a NOTE dessa linha e so dessa.
+  const B3000 = 'use: { baseURL: "http://localhost:3000" },';
+  const DECIDIDA = "// porta 3000 decidida 2026-12-26: os redirect URIs do OAuth";
+  const SEM_NOTE = { code: 0, includes: [OK, UM_WS], excludes: ["NOTE  Guard 26:", "WARN  Guard 26:"] };
+  test("G26 50: a 3000 decidida na propria linha nao da NOTE", so(`${B3000} ${DECIDIDA}`, WS), SEM_NOTE);
+  test("G26 51: a 3000 decidida na linha de cima nao da NOTE", so(DECIDIDA, B3000, WS), SEM_NOTE);
+  test("G26 52: controlo — a decisao mal escrita (data, ou sem razao) da a NOTE", so("// porta 3000 decidida 26-12-2026: o OAuth", B3000, "// porta 3000 decidida 2026-12-26:", 'b: "-p 3000",', WS), {
+    code: 0, includes: [em(4) + P3000, em(6) + P3000, OK], excludes: ["WARN  Guard 26:"],
+  });
+  test("G26 53: controlo — uma decisao nao cala outra linha com a 3000", so(DECIDIDA, B3000, 'b: "-p 3000",', WS), {
+    code: 0, includes: [em(5) + P3000, OK], excludes: [em(4) + P3000, "WARN  Guard 26:"],
+  });
+  test("G26 54: controlo — a decisao no fim de uma linha com a 3000 e dela, e nao cala a de baixo", so(`${B3000} ${DECIDIDA}`, 'b: "-p 3000",', WS), {
+    code: 0, includes: [em(4) + P3000, OK], excludes: [em(3) + P3000, "WARN  Guard 26:"],
+  });
+  test("G26 55: controlo — uma data impossivel (mes 13) da a NOTE", so("// porta 3000 decidida 2026-13-45: o OAuth", B3000, WS), {
+    code: 0, includes: [em(4) + P3000, OK], excludes: ["WARN  Guard 26:"],
+  });
 
   // --- O exemplo do 675a-1 ------------------------------------------------------------------------------------------
   // No template o exemplo e obrigatorio (sem ele, o caso reprova); num derivado e dele, e pode nao o ter.
