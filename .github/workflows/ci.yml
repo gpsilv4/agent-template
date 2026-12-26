@@ -669,12 +669,13 @@ jobs:
   # (`--no-renames`: renomear para fora da maquinaria conta), mas lido por linha: um nome que o git poe entre aspas
   # (com `"`, `\` ou um caracter de controlo) escapa ao prefixo AQUI — limite aceite, porque so desliga a `--skips`
   # sobre o derivado; quem decide a varredura e o plano (#347, C2).
-  # Medido: 10,8-16,4 min com a `--skips` (n=7; ela sozinha 7,6-12,0, e cresce com os sitios), ~4,3 sem -> 26.
+  # Medido: 15,8-25,2 min com a `--skips` (n=7, 22-25 dez; ~5,1 sem), e o PR #806 ficou a 50 s do corte -> 40. Era
+  # 10,8-16,4 -> 26 (e a `--skips` sozinha 7,6-12,0): cresce com os sitios.
   simulate-derived:
     name: Simulador (derivado do bootstrap)
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
-    timeout-minutes: 26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -705,12 +706,13 @@ jobs:
   # Sem filtro por caminho, e de proposito: o que isto apanha e "o template partiu os consumidores", e quase
   # qualquer alteracao pode causa-lo — uma rule, um limiar, um workflow. Restringir o gatilho obrigava a adivinhar
   # quais, que e o mesmo filtro fragil que ja foi recusado para a varredura.
-  # Medido: 6,7-8,9 min (n=7) -> 15.
+  # Medido: 9,7-14,9 min (n=7, 18-25 dez; era 6,7-8,9 -> 15, e o PR #806 foi cortado aos 15) -> 25. Corre o
+  # `test-guards` do derivado duas vezes (FASE 1 e FASE 2): cada suite nova la conta a dobrar.
   simulate-upgrade:
     name: Simulador (upgrade)
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:

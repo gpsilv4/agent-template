@@ -52,7 +52,9 @@ risco.
 - `npm run test:e2e` — headless. Arranca o servidor sozinho **se** o `playwright.config` do
   projeto tiver `webServer` (o do exemplo, §6, traz). **E este o comando cujo exit code decide.**
 - **Workers**: `E2E_WORKERS` (1-8) se definido; senao 1 no CI e `max(1, min(4, floor(nucleos/4)))` em local (o
-  config do exemplo, §6). Subir so com a medicao escrita ao lado (tempo e falhas por numero de workers).
+  config do exemplo, §6). Subir so com a medicao escrita ao lado (tempo e falhas por numero de workers), nesta
+  forma, na linha do `workers` ou na de cima: `// medido <AAAA-MM-DD>: <n> workers, <m> min, <f> falhas`. E a que
+  o `check-e2e-config.mjs` le (#745); um config que herda de outro fica por ler.
 - **O alvo**: `PLAYWRIGHT_BASE_URL` e `E2E_PORT` leem-se da shell ANTES de qualquer `.env`, e o config diz no
   arranque contra que alvo corre.
 - `npm run test:e2e:ui` — modo interativo, para investigar.

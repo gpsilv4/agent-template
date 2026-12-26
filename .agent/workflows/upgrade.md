@@ -45,8 +45,7 @@ Trabalhar **so** sobre esses ficheiros: o que o projeto tem e o template nao mud
 
 ### Modo B — sem marca (nao se sabe o ponto de partida)
 
-**Nao fazer diff contra o template.** Sem baseline, o diff marca tudo como novo, tambem o que o
-projeto ja tem e customizou: a proposta fica inutil ou destrutiva.
+**Nao fazer diff contra o template** (porque: `upgrade-why.md` § "Porque o Modo B nao faz diff").
 
 Em vez disso, **detetar capacidades**: o que o template tem e este projeto nao, e so entao propor:
 
@@ -124,6 +123,7 @@ node .claude/hooks/tests/test-hooks.mjs        # so com a camada Claude
 node .agent/scripts/tests/test-guards.mjs            # e as outras suites test-*
 node .agent/scripts/mutation-sweep.mjs         # custa minutos; e o que interessa
 git add -A && node .agent/scripts/check-test-surface.mjs   # `git add` ANTES: ele le `git ls-files`
+TPL=<o clone do §1>; node "$TPL/.agent/scripts/check-e2e-config.mjs" --projeto=.  # so sugere
 ```
 
 E a 2b outra vez: a colocacao dos jobs so se ve depois de mexer no `ci.yml`.
@@ -151,4 +151,4 @@ Sem isto, o proximo `/upgrade` cai no Modo B. Num parcial, a flag diz onde a fro
 
 O relatorio diz o que foi trazido **por categoria**, o que foi deliberadamente ignorado e
 porque, os conflitos que exigiram integracao a mao, e o resultado dos verificadores da secao
-3 — incluindo qualquer `SEM SUITE` que tenha aparecido, que e um ticket e nao um detalhe —, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.
+3 — incluindo qualquer `SEM SUITE` que tenha aparecido, que e um ticket e nao um detalhe —, as sugestoes do `check-e2e-config` por aplicar, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.

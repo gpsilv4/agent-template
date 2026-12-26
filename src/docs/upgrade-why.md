@@ -169,6 +169,12 @@ nao existe" e fazia no codigo "nao sobrescrever" — o ficheiro escrito no passo
 no disco. A diferenca entre as duas so aparece quando alguem tenta medir uma **remocao**, e foi
 exactamente ai que apareceu.
 
+## Porque o Modo B nao faz diff
+
+Sem baseline, o diff contra o template marca tudo como novo, tambem o que o projeto ja tem e customizou: a proposta
+fica inutil ou destrutiva. Por isso o Modo B deteta capacidades (o que o template tem e o projeto nao) e decide o resto
+por categoria. Saiu do `upgrade.md` no #745, para caber a linha do `check-e2e-config` no §3 sem passar o orcamento.
+
 ## Porque as mudancas que REPROVAM se anunciam antes de aplicar
 
 A leitura natural de um gate que fica vermelho a seguir a um upgrade e "o upgrade partiu o meu

@@ -229,7 +229,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
 │   ├── market-scan.md          <- /market-scan — Market/competitor analysis + feature ideation
 │   ├── backlog-review.md       <- /backlog-review — Review the existing backlog against the code
 │   └── upgrade.md              <- /upgrade — Pull template improvements into a derived project
-└── scripts/                    <- 16 entry points at the root: what you INVOKE
+└── scripts/                    <- 17 entry points at the root: what you INVOKE
     ├── check-doc-versions.mjs  <- Doc guards: entry point + doc-parity guards
     ├── grava-marca.mjs         <- Writes .agent/.template-version in its one format: /upgrade §4, bootstrap (#722)
     ├── check-backlog.mjs       <- Backlog counters/progress, duplicate IDs and the format rules; --corrigir (#431, #445)
@@ -240,6 +240,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     ├── check-textos-publicos.mjs <- Issues, PRs, comments, releases vs. your forbidden-names list (by hand, #375)
     ├── check-referencias-workflow.mjs <- Who cites a workflow, before you delete it; --em-falta: the ones missing (by hand, #529)
     ├── check-machine.mjs       <- Is the machine free for a heavy run? Load, heavy processes of any project, --port (read-only, #698)
+    ├── check-e2e-config.mjs    <- A project's Playwright config vs. the /e2e-tests rules: suggests, never writes (/upgrade §3, #745)
     ├── adotar-template.mjs     <- Brings the template into an EXISTING project: copies only what
     │                              is missing, writes .agent/adocao.json (copied + collisions)
     ├── mutation-sweep.mjs      <- Proves the suites assert: disables each warning, demands red
@@ -304,6 +305,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── ciclo-workflows.mjs <- A workflow's way out: the §2.6 pruning, and what /upgrade has a project remove (#367)
     │   ├── referencias-workflow.mjs <- Each line citing a workflow: TABELA, ISENTA ("if present") or DECIDIR (#529)
     │   ├── maquina.mjs         <- The machine check's logic, and the warning the simulators and the sweep print (#698)
+    │   ├── e2e-config-ler.mjs  <- Reads a root Playwright config into events: Guard 26 and check-e2e-config format them (#745)
     │   ├── derivado-docs.mjs   <- The bootstrap's docs steps the derived simulation replays (docs/README.md, docs/legal/)
     │   ├── pares.mjs           <- The mutation sweep's target/suite table (data, not logic)
     │   ├── pares-hooks.mjs     <- ...its entries for .claude/hooks/, joined in the same place
@@ -575,6 +577,7 @@ The app steps (TypeScript to Security Audit) are steps of ONE job, `Code Quality
 | Backlog | `node .agent/scripts/check-backlog.mjs [--corrigir]` — validates counters/progress bar, detects duplicate IDs and closed items left in the active file, and checks the format (each block's `Ordem`, "Depende de", struck-out rows, Pendentes sem Sprint, the Historico by column name) (#445); `--corrigir` rewrites only the derived counters, and nothing when another warning is present (#431) — **runs on every PR and push** (†) in the `guard-tests` job, always without `--corrigir` |
 | Backlog board | `node .agent/scripts/backlog-board.mjs [--vigiar]` — writes `.agent/backlog-board.html`, a local read-only view (blocks, cards, filters, the closed items); refuses when that file or its `.tmp` is not in `.gitignore` (#446), and `--vigiar` checks it again before each write (#477); exits 1 when the backlog cannot be read or is empty, or the board cannot be written, with the reason on stderr (#477). **Not run in CI**: you run it by hand |
 | Workflow references | `node .agent/scripts/check-referencias-workflow.mjs <w>... \| --em-falta [--projeto=<root>]` — **by hand**, before deleting a workflow: each line that cites it, as `TABELA` (pruning removes it), `ISENTA` (already says "if present") or `DECIDIR` (prose that sends the agent there: settle it first). `--em-falta` lists the template's workflows the project lacks; bringing one back is the recipe in `src/docs/agent-guide.md` §5. Exit `2` = it read nothing, never a false "0 references" (#529) |
+| E2E config | `node "$TPL/.agent/scripts/check-e2e-config.mjs" --projeto=<root>` — **by hand**, in `/upgrade` §3: each line of the project's root `playwright*.config.*` that does not follow `/e2e-tests` §3 and §6 (reuse on, port 3000 or no own port, `workers` absent, fixed or above the cap without the written measurement) as `SUGESTAO`, and what it cannot read as `NAO LI`; `OK` only with everything read. Never writes; exit 0, or 2 on misuse (#745) |
 | Sweep plan | the `Plano da varredura` step: runs the BASE commit's `lib/plano-ci.mjs` on the PR's diff and writes `aplica=true\|false` for the `sweep` job's `if:` — first step of the `guard-tests` job, PR only (#347) |
 | Commit messages | `.githooks/commit-msg` over every commit message in the range, and over the PR title in a PR (Conventional Commits prefix, no AI attribution) — **runs on every PR and push** (†) in the `guard-tests` job |
 | Test surface | `node .agent/scripts/check-test-surface.mjs` against the PR's base — fails if the test surface shrank or a weakening mark appeared (no way out, but for a workflow's `if:`: fix the code, not the test); a change to a workflow's trigger or machinery steps, a new step before the suites that is not read-only (#362), or a step that skips on a literal `case` variable (#353) passes only with a `Test-Surface:` trailer in the PR's last commit that touches it (in a workflow, the trailer also covers an added `if:` — not `continue-on-error`, `|| true` or an `if: false`, which have no way out — and an `if:` in a new workflow that runs no tests does not count, #491) — PR only, in the `guard-tests` job |

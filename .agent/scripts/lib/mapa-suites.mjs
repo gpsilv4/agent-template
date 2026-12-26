@@ -33,6 +33,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/check-doc-versions\.mjs$/, verifica: [S("test-guards.mjs")], only: "check-doc" },
   // Quem cita um workflow (#529): a mao, sem gate; a suite e o `tests-referencias-workflow`, descoberto pelo `test-guards`.
   { re: /^\.agent\/scripts\/check-referencias-workflow\.mjs$/, verifica: [S("test-guards.mjs")] },
+  // O config do E2E (#745): a pedido, no `/upgrade` §3; a suite e o `tests-check-e2e-config`, descoberto pelo `test-guards`.
+  { re: /^\.agent\/scripts\/check-e2e-config\.mjs$/, verifica: [S("test-guards.mjs")] },
   // O `check-backlog`, o `minutos-ci`, os hooks e o `.githooks/` vem no modo parcial (#429): mexer num pode acrescentar
   // uma dependencia que a lista do `upgrade-parcial.md` nao tem, e e o `test-modo-upgrade` que calcula o fecho.
   { re: /^\.agent\/scripts\/check-backlog\.mjs$/, verifica: [S("test-backlog.mjs"), S("test-backlog-corrige.mjs"), S("test-backlog-regras.mjs"), S("test-modo-upgrade.mjs")], only: "backlog" },
@@ -344,6 +346,9 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/ciclo-workflows\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   // A classificacao do script E das linhas do fluxo presas no `tests-docs-essenciais` (#529): ambos no `test-guards`.
   { re: /^\.agent\/scripts\/lib\/referencias-workflow\.mjs$/, verifica: [S("test-guards.mjs")] },
+  // A leitura do config do E2E (#745): o Guard 26 e o `check-e2e-config` leem com ela — as duas suites no `test-guards`.
+  // Sem esta regra, a generica de `lib/` levava-a a outra suite.
+  { re: /^\.agent\/scripts\/lib\/e2e-config-ler\.mjs$/, verifica: [S("test-guards.mjs")], only: "e2e-config" },
   { re: /^\.agent\/scripts\/lib\/derivado-docs\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
   // A ordem por alvo (#156) e lida pelo REGISTO e pelo MOTOR da varredura: as duas suites.
   // A descoberta por disco: as suites que a usam correm se ela mudar (#271) — um defeito aqui muda
