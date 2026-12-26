@@ -31,6 +31,7 @@
  * Os eventos nascem aqui, logo este ficheiro esta em `PARES` (`lib/pares.mjs`), com o sinal `evento(`.
  */
 import { brutas, semComentarios } from "./e2e-js-texto.mjs";
+import { literalEmRegex } from "./regex-literal.mjs";
 
 const ALVOS = ["PLAYWRIGHT_BASE_URL", "E2E_PORT"];
 const LEITURA = /\bprocess\.env(?:\??\.([A-Za-z_]\w*)|(?:\?\.)?\[[ \t]*["']([A-Za-z_]\w*)["'][ \t]*\])/g;
@@ -52,8 +53,7 @@ const FIM_DESESTRUTURA = /^[^{]*\}(?:[ \t]*:[^=]+)?[ \t]*=[ \t]*process\.env\b/;
 const IDENTIFICADOR = /^[A-Za-z_$][\w$]*$/;
 /** Os nomes do `dotenv` que nao carregam nada (o `parse` le uma string). */
 const INOFENSIVOS = new Set(["parse"]);
-const escapa = (nome) => nome.replace(/\$/g, "\\$");
-const chamada = (nome) => new RegExp(String.raw`(?<![\w$.])${escapa(nome)}\(`);
+const chamada = (nome) => new RegExp(String.raw`(?<![\w$.])${literalEmRegex(nome)}\(`);
 
 // --- A origem do `baseURL` -----------------------------------------------------------------------------------------
 // `baseURL: BASE` segue-se pelas declaracoes de uma linha (`const BASE = ...`), ate ao ambiente: cada variavel lida no
@@ -84,7 +84,7 @@ function origem(linhas, valor) {
     const n = fila.shift();
     if (vistos.has(n)) continue;
     vistos.add(n);
-    const declara = new RegExp(String.raw`^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+${escapa(n)}(?![\w$])[^=]*=(?!=)(.*)$`);
+    const declara = new RegExp(String.raw`^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+${literalEmRegex(n)}(?![\w$])[^=]*=(?!=)(.*)$`);
     const d = linhas.map((l) => declara.exec(l)?.[1]).find((x) => x !== undefined);
     if (d !== undefined) {
       // Em varias linhas (vazia, ou a acabar num `(`, `{`, `[`, operador ou virgula): o resto nao se segue.
@@ -93,7 +93,7 @@ function origem(linhas, valor) {
       fila.push(...nomesEm(d));
       continue;
     }
-    const f = linhas.findIndex((l) => new RegExp(String.raw`^[ \t]*(?:export[ \t]+)?(?:async[ \t]+)?function[ \t]+${escapa(n)}(?![\w$])`).test(l));
+    const f = linhas.findIndex((l) => new RegExp(String.raw`^[ \t]*(?:export[ \t]+)?(?:async[ \t]+)?function[ \t]+${literalEmRegex(n)}(?![\w$])`).test(l));
     if (f !== -1) {
       const fim = linhas.findIndex((l, i) => i > f && /^\}/.test(l));
       if (linhas.slice(f, fim === -1 ? linhas.length : fim + 1).some((l) => /\bprocess\.env\b/.test(l))) duvida = true;
@@ -128,8 +128,8 @@ export function lerAlvo(bruto) {
     for (const re of NOME_DO_MODULO) {
       const m = re.exec(l);
       if (m) {
-        chamadas.push(new RegExp(String.raw`(?<![\w$.])${escapa(m[1])}\.config\(`));
-        return void modulos.push(new RegExp(String.raw`(?<![\w$.])${escapa(m[1])}\.([A-Za-z_$][\w$]*)[ \t]*\(`, "g"));
+        chamadas.push(new RegExp(String.raw`(?<![\w$.])${literalEmRegex(m[1])}\.config\(`));
+        return void modulos.push(new RegExp(String.raw`(?<![\w$.])${literalEmRegex(m[1])}\.([A-Za-z_$][\w$]*)[ \t]*\(`, "g"));
       }
     }
     const n = NOMEADOS.exec(l);
