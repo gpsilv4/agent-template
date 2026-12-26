@@ -669,12 +669,13 @@ jobs:
   # (`--no-renames`: renomear para fora da maquinaria conta), mas lido por linha: um nome que o git poe entre aspas
   # (com `"`, `\` ou um caracter de controlo) escapa ao prefixo AQUI — limite aceite, porque so desliga a `--skips`
   # sobre o derivado; quem decide a varredura e o plano (#347, C2).
-  # Medido: 10,8-16,4 min com a `--skips` (n=7; ela sozinha 7,6-12,0, e cresce com os sitios), ~4,3 sem -> 26.
+  # Medido: 15,8-25,2 min com a `--skips` (n=7, 22-25 dez; ~5,1 sem), e o PR #806 ficou a 50 s do corte -> 40. Era
+  # 10,8-16,4 -> 26 (e a `--skips` sozinha 7,6-12,0): cresce com os sitios.
   simulate-derived:
     name: Simulador (derivado do bootstrap)
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
-    timeout-minutes: 26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
