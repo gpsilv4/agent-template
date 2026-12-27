@@ -127,8 +127,8 @@ menos (medido: com 6 processos a ocupar CPU, 2 e 2). Os livres medem-se pela dif
 ocioso contra o total) ao longo de ~0,5 s — igual em macOS e Linux, sem lancar processos. NAO o `loadavg`:
 e uma media de 1 minuto, e quem arranca a seguir a uma corrida pesada herdava a carga dela. NAO o `freemem`: no
 macOS conta so as paginas livres (0,17 GB com 43% livre, medido), e dava 1 worker quase sempre. O CI e um
-valor explicito (`--workers`, `SWEEP_WORKERS`, `--max`) nao medem. A trava entre projetos (so um trabalho
-pesado de cada vez na maquina) e o #648.
+valor explicito (`--workers`, `SWEEP_WORKERS`, `--max`) nao medem. Os nucleos livres dividem a maquina; nao impedem
+dois trabalhos pesados ao mesmo tempo — isso e a trava entre projetos, abaixo (#648).
 
 ### O runner inteiro, e o que cada recurso muda (#308)
 
@@ -475,6 +475,81 @@ cada corrida ao seu fim, num portatil de 10 nucleos partilhado com as sessoes de
 **O que se perde, dito:** uma reprovacao de um simulador aparece no CI, e custa uma ronda (~55 min de espera, nenhum
 CPU local), onde antes custava 42 min de maquina **em todos** os PRs. O veredicto e o mesmo: o CI corre tudo, e o
 merge exige-o verde. Quantas reprovacoes a cadeia local apanhou antes do CI nestes 30 dias nao foi medido.
+
+## A trava entre projetos: um trabalho pesado de cada vez (#648)
+
+**O problema.** Duas verificacoes pesadas de projetos diferentes na mesma maquina (uma varredura deste repo e o E2E
+de um derivado, ou duas varreduras) disputavam o CPU: os prazos das suites rebentavam sem defeito no codigo, o
+`gravar-donos` recusou duas vezes com a carga entre 30 e 229, e um derivado mediu a carga a 64 com o E2E a espera. O
+`check-machine` (#698, #799) so recusa; quem quer esperar escrevia o seu proprio ciclo.
+
+**O que e.** A `lib/trava.mjs`, tomada pela varredura, pelo `gravar-donos`, pelos dois simuladores e pela bateria,
+depois das recusas por argumento e ANTES de limpar, copiar, medir os nucleos ou ler o codigo. Espera por duas coisas:
+(a) o ficheiro `~/.cache/agent-template/trava/pesada` livre, e (b) nenhum pesado EXTERNO a correr — os que nunca a
+tomam (`playwright test`, `next build`, `vitest run`: `PESADOS` com `externo`). Segura (a) enquanto espera por (b). So
+(b), pelo `ps`, dava espera eterna entre quem espera (um processo em espera continua a chamar-se `mutation-sweep`); so
+(a) nao via o E2E dos derivados. O `check-machine` le-a: o dono vivo conta como processo pesado.
+
+**As decisoes, e o porque de cada uma:**
+- **Um ficheiro por `link` de um temporario na mesma pasta**, com o JSON inteiro: aparece completo ou nao aparece. Um
+  `mkdir` deixava uma janela com a pasta vazia, se o processo morresse antes de escrever o PID.
+- **O dono e `{pid, arranque}`**, e a hora le-se do `ps` com `LC_ALL=C TZ=UTC0`: o `lstart` muda com o fuso e a lingua
+  (medido a 27 dez, +9 h em Toquio, "dom 27 dez" em pt_PT). Morto so por `ESRCH` ou por uma hora LIDA e diferente em
+  mais de 5 s (o PID reutilizado; no Linux o `lstart` sai do `btime`, que o NTP ou uma suspensao mexem um segundo); na
+  duvida (o `ps` sem resposta, a hora `?`), VIVO — quebrar a trava de um vivo e o erro que nao se desfaz. A quebra passa
+  por uma `.quebra` exclusiva, apagada pelo inode, e rele: dois a ver o mesmo morto, o segundo nao apaga a trava nova
+  do primeiro. A propria trava tambem se apaga pelo inode relido, e so com a `.quebra` ainda minha: um processo
+  suspenso la dentro mais de 60 s (Ctrl-Z, um `ps` pendurado) ve-a dada por abandonada e recua. Um ficheiro ilegivel (outra versao, lixo) quebra-se ao fim de 10 min (provisorio); um
+  que nem se le, ou que nao e um ficheiro (uma pasta no lugar, sem permissao, um symlink), nunca se quebraria, e
+  diz-se e segue sem trava; o mesmo para uma pasta no lugar da `.quebra` ou do temporario. Um symlink pendente era o pior caso: o `link` dava `EEXIST`, a leitura `ENOENT`, e o ciclo
+  voltava a tentar para sempre, a 100% de CPU e calado. Pela mesma razao tudo o que esta na pasta se le por `lstat`
+  (uma `.quebra` que e um symlink tambem envelhece), e o temporario sai antes de se escrever com `wx` (num
+  `AGENT_TEMPLATE_TRAVA_DIR` partilhado, escrever por cima de um symlink reescrevia o ficheiro para onde aponta).
+- **O caminho e os dois campos sao um contrato entre versoes:** dois derivados em versoes diferentes partilham a mesma
+  trava. Mudar qualquer um e uma migracao escrita; o resto do JSON (`tipo`, `pasta`, `desde`) so se mostra, e sem
+  caracteres de controlo: qualquer projeto da maquina o escreve, e um escape de terminal nao chega cru ao ecra.
+- **Reentrante:** um filho de quem tem a vez nao espera — o marcador `AGENT_TEMPLATE_TRAVA=<pid>:<arranque>` de um dono
+  vivo, ou o dono VIVO e um ancestral (o PID de uma trava orfa reutilizado por uma shell nao conta; com a hora `?`,
+  que nao distingue, so o marcador). **Fixture:** um ancestral `node` a correr uma suite do template (`tests/test-*.mjs`)
+  nao e trabalho pesado; uma variavel em cada sitio que lanca fixtures era esquecida pelo proximo, e so falhava com a
+  maquina ocupada. **No CI**, calado: a maquina e do job.
+- **Assincrona, com `--sem-esperar` (sai 4) e um limite** (`AGENT_TEMPLATE_TRAVA_MAX_MIN`, sai 6): uma espera sincrona
+  engolia o Ctrl-C. Durante a espera, um Ctrl-C sai 130 e liberta.
+- **O vigia e a carga so AVISAM** depois de tomar: um `vitest` em vigia ou um `playwright --ui` estao abertos o dia
+  todo, e a carga do Spotlight (#799) nao e trabalho de ninguem. O `playwright test-server` (o servidor das extensoes
+  de editor) nem conta: esperar por ele era para sempre.
+- **Nunca mata ninguem**, e uma trava que nao se pode usar (sem `ps`, sem `~/.cache` gravavel) diz-se e segue: um
+  mecanismo avariado nunca bloqueia trabalho legitimo.
+- **Sem `import()` dinamico**: um ciclo por `import()` a partir da bateria (main com top-level await) fica por resolver
+  e o Node sai 13 sem correr nada (reproduzido). Por isso o `nucleosLivres` e injetado por quem chama.
+
+**Alternativas rejeitadas:** uma fila com bilhetes (uma trava dentro da trava, para 2-3 sessoes); largar (a) enquanto
+se espera por (b) (deixava outra sessao passar a frente, e o `check-machine` ja ve quem espera); um socket (o Guard 19
+proibe portas); mover o `nucleosLivres` para uma lib folha (5 imports, contra um argumento).
+
+**O que fica, dito:**
+- Um Ctrl-C nas janelas sem handler deixa a trava para a regra do dono morto (o proximo quebra-a): na varredura e no
+  `gravar-donos` so entre a vez e a primeira suite (as copias e a amostra dos nucleos; depois o `ligaLimpeza` da
+  `varredura-corrida.mjs` sai por `process.exit` e o `exit` liberta); na bateria, entre a vez e os handlers dela.
+- Na varredura, a descoberta e a selecao do `--diff` leem a `lib/` e o git ANTES da espera: um commit feito durante a
+  espera nao entra nessa corrida (o CI corre a completa). Mover ~90 linhas num ficheiro a 475 nao compensava.
+- Num derivado, o SKIP do `simulate-upgrade` deixou de limpar os orfaos `upgrade-*`: a limpeza e trabalho de disco, e
+  vem depois da vez.
+- **A janela que fica:** entre o `lstat` e o `unlink` da `.quebra` e da trava (microssegundos; o `rename` sobre um
+  nome nao e condicional em Node). E uma trava gravada com a hora `?` (o `ps -o lstart` a falhar ao tomar) cujo PID
+  um processo longo reutiliza prende quem espera ate ao limite (`AGENT_TEMPLATE_TRAVA_MAX_MIN`) ou a um apagar a mao.
+- **A transicao:** um derivado ainda numa versao anterior a trava corre a varredura e os simuladores sem a tomar. A
+  versao com a trava nao espera por eles (o (b) so conta os externos: um processo do template a espera chama-se igual a
+  um que corre), mas DIZ-os numa linha `AVISO` ao tomar a vez. Distinguir quem espera de quem corre pedia um ficheiro por
+  processo em espera; com todos os derivados atualizados, o buraco fecha-se sozinho.
+- **A fixture reconhece-se pelo caminho** `.agent/scripts/tests/test-*.mjs` na linha do `node`: uma suite lancada de
+  dentro da pasta (`cd .agent/scripts/tests && node test-x.mjs`) nao e reconhecida, e as fixtures dela tomam a trava
+  real (ou esperam por ela). Correr as suites da raiz, como o CI e a bateria.
+- As provas: `tests-trava.mjs` (a lib), `tests-trava-ficheiro.mjs` (o ficheiro que nao e o esperado: pasta, symlink,
+  temporario, escapes), `tests-trava-sitios.mjs` (os sitios reais, com um orfao semeado que tem de
+  sobreviver, e o SKIP de derivado antes da trava), um caso no `tests-gravar-donos.mjs` e dois no `test-check-machine.mjs`;
+  cada uma com o seu controlo. A metade da lingua do `lstart` so se prova onde o locale `pt_PT` existe; noutra maquina,
+  SKIP visivel.
 
 ## `REBENTOU`: vermelho deixou de ser o mesmo que coberto (#114)
 

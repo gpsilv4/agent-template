@@ -37,6 +37,7 @@ import { sitiosDe } from "./lib/sitios.mjs";
 import { corredorPorWorker, mutaLinha, veredicto, emParalelo, quantosWorkers, copiaDoRepo, FAIL_FAST_ENV, FATOR_TIMEOUT, PISO_TIMEOUT_MS } from "./lib/varredura-paralela.mjs";
 import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
 import { limpaTmpsAntigos } from "./lib/tmp-limpo.mjs";
+import { esperaVez } from "./lib/trava.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** Uma linha de progresso a cada 1/PASSOS dos sitios de uma fase (10 = a cada 10%). */
@@ -65,6 +66,8 @@ const pedidoWorkers = args.find((a) => a.startsWith("--workers="))?.slice("--wor
 // --- Os alvos e os sitios (os MESMOS que a varredura mede: `lib/sitios.mjs`) ------------------------------
 const pares = PARES.filter((p) => p.suite && MEDIDAS.includes(basename(p.suite)) && (!only || p.alvo.includes(only)));
 if (pares.length === 0) fatal(`nenhum alvo das suites medidas (${MEDIDAS.join(", ")})${only ? ` casa --only=${only}` : ""}`);
+// A vez na maquina (#648): antes de ler os alvos, o JSON anterior, os nucleos livres e as copias.
+await esperaVez("gravar-donos", { nucleosLivres });
 const medir = [];
 for (const p of pares) {
   let src;

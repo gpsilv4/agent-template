@@ -5,7 +5,11 @@
  * O que se afirma: cada razao (a carga, um processo pesado, uma porta) da o SEU codigo; a maquina livre da 0, e o
  * `CI` tambem; o proprio processo e os que o lancaram nao contam, nem uma shell que so menciona o comando; o comando de
  * um processo alheio (que pode levar um token) nunca se imprime; um `npm run test:e2e` com o check encadeado sai antes do "build";
- * e o `avisaSeOcupada()` avisa sem mudar o codigo de quem o chama.
+ * e o dono vivo da trava (#648) conta como um processo pesado, uma vez so por PID. (O aviso depois de tomar a vez e a
+ * espera vivem no `tests-trava.mjs`.)
+ *
+ * A trava de quem corre isto (uma varredura noutra sessao) nunca entra: o `ambiente()` aponta para uma pasta que nao
+ * existe, e os casos da trava para uma pasta deles.
  *
  * A maquina de quem corre isto tem outra carga e outros processos (outras suites em paralelo, o E2E de outro projeto).
  * Por isso cada caso que precisa de uma maquina LIVRE poe um `ps` FALSO a frente no `PATH` e um `MACHINE_MAX_LOAD`
@@ -19,10 +23,12 @@
  *   node .agent/scripts/tests/test-check-machine.mjs
  */
 import { spawn, spawnSync } from "child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { AMOSTRA_MS, SAIDA, ancestrais, cargaMax, lePs, minLivres, pesados, veredicto } from "../lib/maquina.mjs";
+import { ENV_DIR, ENV_MARCA, TRAVA, arranqueDe } from "../lib/trava.mjs";
+import { psFalso } from "./harness/ps-falso.mjs";
 
 const SCRIPTS = join(import.meta.dirname, "..");
 const CLI = join(SCRIPTS, "check-machine.mjs");
@@ -60,19 +66,14 @@ async function numaPasta(fn) {
   }
 }
 
-/** Um `ps` falso numa pasta `bin/`: imprime `linhas` (o `$PPID` dele e o `check-machine` que o chamou). */
-function psFalso(raiz, linhas, saida = 0) {
-  const bin = join(raiz, "bin");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "ps"), `#!/bin/sh\n${linhas.map((l) => `echo "${l}"`).join("\n")}\nexit ${saida}\n`);
-  chmodSync(join(bin, "ps"), 0o755);
-  return bin;
-}
+/** Uma pasta da trava vazia (o `check-machine` so LE a trava): a de quem corre isto nunca entra. Apagada no fim. */
+const SEM_TRAVA = mkdtempSync(join(tmpdir(), "check-machine-test-"));
 
 /** O ambiente de quem corre isto, sem o `CI` (no CI esta definido, e o script saia logo 0) e com o que o caso der. */
-function ambiente({ bin, max, min, ci } = {}) {
-  const env = { ...process.env };
+function ambiente({ bin, max, min, ci, trava = SEM_TRAVA } = {}) {
+  const env = { ...process.env, [ENV_DIR]: trava };
   delete env.CI;
+  delete env[ENV_MARCA];
   delete env.MACHINE_MAX_LOAD;
   delete env.MACHINE_MIN_FREE_CORES;
   if (bin !== undefined) env.PATH = `${bin}:${process.env.PATH}`;
@@ -111,14 +112,18 @@ const LIVRE = 1e6;
 /** O minimo de nucleos livres que nenhuma maquina tem: com `MACHINE_MAX_LOAD=0`, a maquina OCUPADA em qualquer uma. */
 const OCUPADO = 1000;
 
-/** Uma copia do script e da lib com `de` trocado por `para` na lib (um sitio de cada vez), e o que a lib importa. */
-function copiaMutada(raiz, de, para) {
-  const lib = readFileSync(LIB, "utf8");
-  if (lib.split(de).length !== 2) throw new Error(`sitio nao unico na lib: ${de}`);
+/**
+ * Uma copia do script e das libs que ele importa, com `de` trocado por `para` num sitio so: na lib (por defeito) ou no
+ * proprio script (`noScript`).
+ */
+function copiaMutada(raiz, de, para, noScript = false) {
+  const alvo = noScript ? CLI : LIB;
+  const texto = readFileSync(alvo, "utf8");
+  if (texto.split(de).length !== 2) throw new Error(`sitio nao unico em ${alvo}: ${de}`);
   mkdirSync(join(raiz, "copia/lib"), { recursive: true });
   cpSync(CLI, join(raiz, "copia/check-machine.mjs"));
-  for (const f of ["suites-em-paralelo.mjs", "eh-main.mjs"]) cpSync(join(SCRIPTS, "lib", f), join(raiz, "copia/lib", f));
-  writeFileSync(join(raiz, "copia/lib/maquina.mjs"), lib.replace(de, para));
+  for (const f of ["maquina.mjs", "suites-em-paralelo.mjs", "eh-main.mjs", "trava.mjs", "tmp-limpo.mjs"]) cpSync(join(SCRIPTS, "lib", f), join(raiz, "copia/lib", f));
+  writeFileSync(noScript ? join(raiz, "copia/check-machine.mjs") : join(raiz, "copia/lib/maquina.mjs"), texto.replace(de, para));
   return join(raiz, "copia/check-machine.mjs");
 }
 
@@ -136,11 +141,19 @@ await caso("lib: os ancestrais seguem o `ppid` ate ao fim, e um ciclo nao prende
   // O `0` e o `ppid` do `init`: nao e um processo, e exclui-lo nao muda nada.
   return espera([...a].sort().join() === "0,1,5,7" && [...c].join() === "9", `${[...a]} | ${[...c]}`);
 });
-await caso("lib: cada pesado da lista e apanhado; o `vitest` sem `run` e vigia, com `run` nao", () => {
-  const cmds = ["node /x/.bin/playwright test", "node /x/next build", "node /x/next-build", "node /x/vitest/vitest.mjs", "node /x/vitest/vitest.mjs run", "node .agent/scripts/mutation-sweep.mjs --diff", "node .agent/scripts/gravar-donos.mjs", "node .agent/scripts/simulate-upgrade.mjs", `node ${MARCA}guards.mjs`];
+await caso("lib: cada pesado da lista e apanhado; vigia: o `vitest` sem `run` e o `playwright test --ui|--debug`; externos: os 4 que nao tomam a trava", () => {
+  const cmds = ["node /x/.bin/playwright test", "node /x/next build", "node /x/next-build", "node /x/vitest/vitest.mjs", "node /x/vitest/vitest.mjs run", "node .agent/scripts/mutation-sweep.mjs --diff", "node .agent/scripts/gravar-donos.mjs", "node .agent/scripts/simulate-upgrade.mjs", `node ${MARCA}guards.mjs`, "node /x/.bin/playwright test --ui", "node /x/.bin/playwright test e2e/a.spec.ts --debug", "node /x/.bin/playwright test --uix"];
+  // E o que NAO e pesado: o servidor de longa vida das extensoes de editor (#648: esperar por ele era para sempre).
+  const nao = pesados(lePs("200 1 node /x/.bin/playwright test-server\n201 1 node /x/.bin/playwright test_x"), new Set());
   const achados = pesados(lePs(cmds.map((c, i) => `${100 + i} 1 ${c}`).join("\n")), new Set());
   const vigias = achados.filter((a) => a.vigia).map((a) => a.pid);
-  return [...espera(achados.length === cmds.length, `apanhou ${achados.length} de ${cmds.length}: ${achados.map((a) => a.tipo)}`), ...espera(vigias.join() === "103", `vigia: ${vigias}`)];
+  const ext = achados.filter((a) => a.externo).map((a) => a.pid);
+  return [
+    ...espera(achados.length === cmds.length, `apanhou ${achados.length} de ${cmds.length}: ${achados.map((a) => a.tipo)}`),
+    ...espera(vigias.join() === "103,109,110", `vigia: ${vigias}`),
+    ...espera(ext.join() === "100,101,102,103,104,109,110,111", `externos: ${ext}`),
+    ...espera(nao.length === 0, `test-server: ${nao.map((a) => a.pid)}`),
+  ];
 });
 await caso("lib: uma shell ou um `grep` que so MENCIONAM o comando nao contam; o excluido tambem nao", () => {
   const p = lePs("20 1 /bin/zsh -c npx playwright test\n21 1 grep -E vitest|simulate-\n22 1 -bash -c next build\n23 1 node /x/vitest/vitest.mjs run\n");
@@ -306,29 +319,41 @@ await caso("`npm run test:e2e` com o check encadeado: a maquina ocupada sai ante
     ];
   }));
 
-await caso("`avisaSeOcupada()` avisa e quem o chama segue com o seu codigo; livre, com `CI` ou so com a carga do sistema, calado", () =>
-  numaPasta((raiz) => {
+// --- A trava (#648): o dono vivo conta como um processo pesado ---
+
+/** Um dono vivo da trava: um `sleep` (nunca casa `PESADOS`), e o JSON com a hora de arranque verdadeira. */
+async function comDono(raiz, fn) {
+  const dono = spawn("sleep", ["60"], { stdio: "ignore" });
+  try {
+    await new Promise((r) => setTimeout(r, 100));
+    const trava = join(raiz, "trava");
+    mkdirSync(trava);
+    writeFileSync(join(trava, TRAVA.ficheiro), JSON.stringify({ v: 1, pid: dono.pid, arranque: arranqueDe(dono.pid), tipo: "mutation-sweep", pasta: "/outra/pasta", desde: new Date().toISOString() }));
+    return await fn(trava, dono.pid);
+  } finally {
+    // Esperar pelo `exit`: antes dele o `sleep` e um zombie, e um zombie responde ao `kill(pid, 0)` como vivo.
+    await new Promise((r) => (dono.exitCode !== null || dono.signalCode !== null ? r() : (dono.once("exit", r), dono.kill("SIGKILL"))));
+  }
+}
+const linhasDoPid = (saida, pid) => saida.split("\n").filter((l) => l.includes(`PID ${pid},`)).length;
+
+await caso("a trava de um dono vivo sai 4 com `trava de <tipo> — PID`, mesmo sem nenhum pesado no `ps`; morto, livre", () =>
+  numaPasta(async (raiz) => {
     const bin = psFalso(raiz, []);
-    const comPesado = psFalso(join(raiz, "p"), [`4194303 1 node /x/.bin/playwright test ${SEGREDO}`]);
-    const filho = `import { avisaSeOcupada } from ${JSON.stringify(LIB)}; avisaSeOcupada("teste"); console.log("SEGUIU");`;
-    const r = (env) => {
-      const t0 = Date.now();
-      return { ...spawnSync(process.execPath, ["--input-type=module", "-e", filho], { encoding: "utf8", env, timeout: 30000 }), ms: Date.now() - t0 };
-    };
-    const [cheia, livre, ci, sistema] = [r(ambiente({ bin: comPesado, max: 0 })), r(ambiente({ bin, max: LIVRE })), r(ambiente({ bin, max: 0, min: OCUPADO, ci: true })), r(ambiente({ bin, max: 0, min: 0 }))];
-    const cpu = r(ambiente({ bin, max: 0, min: OCUPADO }));
+    const vivo = await comDono(raiz, (trava, pid) => ({ r: corre([], ambiente({ bin, max: LIVRE, trava })), pid }));
+    const morto = corre([], ambiente({ bin, max: LIVRE, trava: join(raiz, "trava") }));
     return [
-      ...espera(cheia.status === 0 && /AVISO teste: a maquina nao esta livre/.test(cheia.stdout) && /SEGUIU/.test(cheia.stdout), `cheia: ${cheia.status} ${cheia.stdout}${cheia.stderr}`),
-      // O aviso nao procura a pasta: diz o PID e nada sobre a pasta (nem "desconhecida"), e nunca o comando.
-      ...espera(/playwright test — PID 4194303\n/.test(cheia.stdout) && !/pasta|token-falso/.test(cheia.stdout), `o aviso: ${cheia.stdout}`),
-      ...espera(livre.status === 0 && !/AVISO/.test(livre.stdout), `livre: ${livre.stdout}`),
-      ...espera(ci.status === 0 && !/AVISO/.test(ci.stdout), `CI: ${ci.stdout}`),
-      // A carga so do sistema (#799): calado, como livre — o aviso e so para uma razao.
-      ...espera(sistema.status === 0 && !/AVISO/.test(sistema.stdout) && /SEGUIU/.test(sistema.stdout), `so o sistema: ${sistema.stdout}`),
-      // E com o CPU ocupado, sem nenhum pesado, avisa pela carga: o aviso mede os nucleos, nao os supoe livres.
-      ...espera(cpu.status === 0 && /AVISO teste: a maquina nao esta livre/.test(cpu.stdout) && /carga de 1 min .*e so \d+ de \d+ nucleos livres/.test(cpu.stdout) && mediu(cpu), `CPU ocupado: ${cpu.ms} ms ${cpu.stdout}`),
+      ...espera(vivo.r.status === SAIDA.processo && new RegExp(`trava de mutation-sweep — PID ${vivo.pid}, pasta /outra/pasta`).test(vivo.r.stdout), `vivo: ${vivo.r.status} ${vivo.r.stdout}${vivo.r.stderr}`),
+      ...espera(morto.status === SAIDA.livre, `morto: ${morto.status} ${morto.stdout}${morto.stderr}`),
     ];
   }));
+
+await caso("o dono da trava que o `ps` ja lista como pesado diz-se UMA vez", () =>
+  numaPasta((raiz) =>
+    comDono(raiz, (trava, pid) => {
+      const r = corre([], ambiente({ bin: psFalso(raiz, [`${pid} 1 node .agent/scripts/mutation-sweep.mjs`]), max: LIVRE, trava }));
+      return espera(r.status === SAIDA.processo && linhasDoPid(r.stdout, pid) === 1, `${r.status}, ${linhasDoPid(r.stdout, pid)} linha(s) com o PID ${pid}: ${r.stdout}`);
+    })));
 
 // --- Controlos: um sitio tirado, e o caso dele muda de resultado ---
 
@@ -355,6 +380,23 @@ for (const [nome, de, para, { max, min, porta }, linhas, esperado] of CONTROLOS)
     }));
 }
 
+// Os dois sitios da trava estao no script: o mutante e uma copia dele.
+await caso("controlo: sem a leitura da trava, o dono vivo (que nao casa `PESADOS`) sai livre", () =>
+  numaPasta((raiz) =>
+    comDono(raiz, (trava) => {
+      const cli = copiaMutada(raiz, "const dono = donoAtivo(procs, process.pid);", "const dono = null;", true);
+      const r = corre([], ambiente({ bin: psFalso(raiz, []), max: LIVRE, trava }), cli);
+      return espera(r.status === SAIDA.livre, `o mutante saiu ${r.status} (esperado ${SAIDA.livre}): ${r.stdout}${r.stderr}`);
+    })));
+await caso("controlo: sem a deduplicacao, o dono que o `ps` ja lista diz-se duas vezes", () =>
+  numaPasta((raiz) =>
+    comDono(raiz, (trava, pid) => {
+      const cli = copiaMutada(raiz, "dono !== null && !achados.some((a) => a.pid === dono.pid)", "dono !== null", true);
+      const r = corre([], ambiente({ bin: psFalso(raiz, [`${pid} 1 node .agent/scripts/mutation-sweep.mjs`]), max: LIVRE, trava }), cli);
+      return espera(linhasDoPid(r.stdout, pid) === 2, `o mutante deu ${linhasDoPid(r.stdout, pid)} linha(s) (esperado 2): ${r.stdout}${r.stderr}`);
+    })));
+
+rmSync(SEM_TRAVA, { recursive: true, force: true });
 console.log("");
 console.log(`  ${passed} passaram, ${falhas.length} falharam.`);
 if (falhas.length) {

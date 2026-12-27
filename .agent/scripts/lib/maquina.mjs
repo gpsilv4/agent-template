@@ -3,10 +3,10 @@
  *
  * SO DE LEITURA: le a carga, a lista de processos e as portas, e nunca para nem ocupa nada (uma porta testa-se
  * LIGANDO a ela, nunca abrindo-a). Quem decide e o `check-machine.mjs` (a linha de comando, antes de um E2E local)
- * e o `avisaSeOcupada()` (os simuladores e a varredura, que AVISAM sem bloquear: esperar pela vez e a trava do #648).
+ * e a `lib/trava.mjs` (#648: a varredura, os simuladores, o `gravar-donos` e a bateria ESPERAM pela vez).
  *
- * O LIMITE NAO E UMA TRAVA: duas sessoes que verificam no mesmo instante arrancam as duas. Reduz a sobreposicao;
- * impedi-la e o #648.
+ * O LIMITE NAO E UMA TRAVA: duas sessoes que verificam no mesmo instante arrancam as duas. Impedi-lo e a trava, que
+ * usa daqui a lista de processos e os `PESADOS` com `externo` (os que nunca a tomam).
  *
  * A CARGA SO CONTA COM O CPU OCUPADO (#799): no macOS a carga de 1 min conta os fios do Spotlight a indexar, e um
  * derivado mediu 44 com 72% do CPU livre e nenhum processo pesado. O codigo 3 exige as duas — a carga `>= MACHINE_MAX_LOAD`
@@ -21,7 +21,6 @@ import { execFileSync } from "child_process";
 import { readlinkSync } from "fs";
 import { connect } from "net";
 import { availableParallelism, freemem, loadavg, totalmem } from "os";
-import { nucleosLivres } from "./suites-em-paralelo.mjs";
 
 /** O limite da carga de 1 min, PROVISORIO: as linhas de registo das proximas corridas dizem se 5 serve. */
 export const CARGA_MAX_DEFEITO = 5;
@@ -30,14 +29,18 @@ export const AMOSTRA_MS = 1000;
 /** Um codigo por razao; com mais de uma, sai o mais baixo (e imprimem-se todas). */
 export const SAIDA = { livre: 0, uso: 2, carga: 3, processo: 4, porta: 5 };
 
-/** O que conta como corrida pesada, pelo comando: os E2E e builds dos projetos, e a maquinaria do template. */
+/**
+ * O que conta como corrida pesada, pelo comando: os E2E e builds dos projetos, e a maquinaria do template. `externo`:
+ * os que NUNCA tomam a trava (#648) — so esses fazem esperar quem a tem; os outros ja esperam por ela.
+ */
 export const PESADOS = [
-  { nome: "playwright test", re: /\bplaywright(?:\.js)?["']?\s+test\b/ },
-  { nome: "next build", re: /\bnext(?:\.js)?["']?\s+build\b/ },
-  { nome: "next-build", re: /\bnext-build\b/ },
+  // `test` e nao `test-server` (o servidor de longa vida das extensoes de editor): esperar por ele era esperar para sempre.
+  { nome: "playwright test", re: /\bplaywright(?:\.js)?["']?\s+test(?![\w-])/, externo: true },
+  { nome: "next build", re: /\bnext(?:\.js)?["']?\s+build\b/, externo: true },
+  { nome: "next-build", re: /\bnext-build\b/, externo: true },
   // So o BINARIO (`vitest`, `.bin/vitest`, `vitest/vitest.mjs`): nao um `vitest.config.ts` aberto num editor, nem os
   // workers de uma corrida (`vitest/dist/workers/...`), que sao do processo principal e nao estao "em vigia".
-  { nome: "vitest", re: /(?:^|[\s/"'])vitest(?:\.m?js)?["']?(?=\s|$)/ },
+  { nome: "vitest", re: /(?:^|[\s/"'])vitest(?:\.m?js)?["']?(?=\s|$)/, externo: true },
   { nome: "mutation-sweep", re: /\bmutation-sweep\b/ },
   { nome: "gravar-donos", re: /\bgravar-donos\b/ },
   { nome: "simulate-", re: /\bsimulate-[\w-]+\.mjs\b/ },
@@ -60,8 +63,14 @@ export function ancestrais(procs, pid) {
   return vistos;
 }
 
-/** Um `vitest` sem `run`/`--run` e o modo vigia: aberto o dia todo, e para FECHAR, nao para esperar. */
-const emVigia = (args) => !/\bvitest(?:\.mjs)?["']?\s+(?:run\b|.*--run\b)/.test(args);
+/**
+ * O modo vigia: aberto o dia todo, e para FECHAR, nao para esperar — um `vitest` sem `run`/`--run`, e um `playwright
+ * test --ui`/`--debug` (#648: a espera por ele nunca acabava).
+ */
+function emVigia(nome, args) {
+  if (nome === "vitest") return !/\bvitest(?:\.mjs)?["']?\s+(?:run\b|.*--run\b)/.test(args);
+  return nome === "playwright test" && /\s--(?:ui|debug)\b/.test(args);
+}
 
 /**
  * Uma shell (`zsh -c '...'`) ou um filtro (`grep -E 'vitest|...'`) so MENCIONA o comando no texto: o pesado e o processo
@@ -77,7 +86,7 @@ export function pesados(procs, excluir) {
     if (excluir.has(p.pid) || soMenciona(p.args)) return [];
     const tipo = PESADOS.find((t) => t.re.test(p.args));
     if (tipo === undefined) return [];
-    return [{ ...p, tipo: tipo.nome, vigia: tipo.nome === "vitest" && emVigia(p.args) }];
+    return [{ ...p, tipo: tipo.nome, externo: tipo.externo === true, vigia: emVigia(tipo.nome, p.args) }];
   });
 }
 
@@ -161,25 +170,4 @@ export function linhaDeRegisto({ max, livres, min, nucleos, achados }) {
   const [c1, c5, c15] = loadavg().map((c) => c.toFixed(2));
   const gb = (b) => (b / 2 ** 30).toFixed(1);
   return `${new Date().toISOString()} · carga ${c1}/${c5}/${c15} (max ${max}) · memoria livre ${gb(freemem())}/${gb(totalmem())} GB · ${livres}/${nucleos} nucleos livres (min ${min}) · ${achados.length} processo(s) pesado(s)`;
-}
-
-/**
- * Para os simuladores e a varredura: AVISA, sem bloquear e sem mudar o codigo de saida de quem chama. Sem as portas
- * (quem chama nao serve nada) e sem a pasta de cada processo (o aviso diz o que corre; o `check-machine` diz onde).
- * No CI a maquina e do job: calado.
- */
-export function avisaSeOcupada(quem) {
-  if (emCI(process.env)) return;
-  const max = cargaMax(process.env.MACHINE_MAX_LOAD) ?? CARGA_MAX_DEFEITO;
-  const nucleos = availableParallelism();
-  const min = minLivres(process.env.MACHINE_MIN_FREE_CORES, nucleos) ?? nucleos / 2;
-  const procs = processosDaMaquina() ?? [];
-  const achados = pesados(procs, ancestrais(procs, process.pid));
-  // A amostra so com a carga acima do limite: abaixo dele o CPU nao decide nada, e quem chama nao espera um segundo.
-  const carga = loadavg()[0];
-  const livres = carga >= max ? nucleosLivres({ amostraMs: AMOSTRA_MS, nucleos }) : nucleos;
-  const { razoes } = veredicto({ carga, max, livres, min, nucleos, achados, ocupadas: [] });
-  if (razoes.length === 0) return;
-  console.log(`  AVISO ${quem}: a maquina nao esta livre (segue na mesma; \`node .agent/scripts/check-machine.mjs\` diz onde):`);
-  for (const r of razoes) console.log(`          ${r.texto}`);
 }

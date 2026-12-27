@@ -90,7 +90,7 @@
 
 import { readFileSync, rmSync, readdirSync, writeFileSync } from "fs";
 import { limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
-import { avisaSeOcupada } from "./lib/maquina.mjs";
+import { esperaVez } from "./lib/trava.mjs";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
 
@@ -321,7 +321,6 @@ function donosDoDisco() {
  *  o que cada numero significa fica aqui, que e onde vive o exit code. */
 async function mede() {
   if (listarSo || medir.length === 0) return;
-  avisaSeOcupada("mutation-sweep"); // so avisa (#698): esperar pela vez e a trava do #648
   const t0 = Date.now();
   totalDaArvore = totalDeSitios(medir);
   const { baselinesVermelhas, ordemDependente, resultados, msBaselines } = await medeCobertura({ medir: shard?.n ? particao(medir, shard) : medir, copias, pisoMs, donos: donosDoDisco() });
@@ -352,6 +351,8 @@ async function mede() {
   console.log(resumoDeTempos({ resultados, msBaselines, paredeMs: Date.now() - t0, workers: copias.length }));
 }
 
+// A vez na maquina (#648): depois das recusas por argumento, antes das copias, dos nucleos livres e do `src` lido.
+if (!listarSo && selecionados.length > 0) await esperaVez("mutation-sweep", { nucleosLivres });
 try {
   if (!listarSo) {
     // A copia so se limpa a saida no caso NORMAL: um `SIGKILL` nao se apanha (33 MB por corrida

@@ -427,6 +427,18 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])soMenciona\(/, neutro: "(() => false)(" },
   // A carga so conta com o CPU ocupado (#799): neutralizado, a carga do Spotlight voltava a parar um E2E horas.
   { alvo: ".agent/scripts/lib/maquina.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$])cpuOcupado\(/, neutro: "(() => true)(" },
+  // A trava entre projetos (#648): cada decisao e uma chamada. Tirada uma, um filho esperava pelo pai, uma suite tomava a
+  // trava, uma trava morta prendia para sempre, um `--sem-esperar` esperava, ou a trava ficava depois de sair.
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=\(d\) => )donoVivo\(/, neutro: "(() => false)(" },
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )quebraSeMorto\(/, neutro: "(() => false)(" },
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )ehReentrante\(/, neutro: "(() => false)(" },
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fixturePor\(/, neutro: "(() => false)(" },
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )externos\(/, neutro: "(() => [])(" },
+  // O neutro e "sempre sem esperar": o contrario pendurava cada caso ate ao prazo, e o limite (6) ja reprova com ele.
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )semEsperar\(/, neutro: "(() => true)(" },
+  { alvo: ".agent/scripts/lib/trava.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )libertaSeMinha\(/, neutro: "(() => {})(" },
+  // O `check-machine` le a trava: sem a leitura, o dono que nao casa `PESADOS` dava a maquina livre.
+  { alvo: ".agent/scripts/check-machine.mjs", suite: ".agent/scripts/tests/test-check-machine.mjs", sinal: /(?<![\w.$]|function )donoAtivo\(/, neutro: "(() => null)(" },
   // A lib nao recusa, CLASSIFICA: sem a janela do "se existir", nada e ISENTA e o caso ISENTA cai.
   { alvo: ".agent/scripts/lib/referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )isentaPerto\(/, neutro: "(() => false)(" },
   // As regras do backlog que nao sao contagens (#445 PR 2): desligada uma, a Ordem, o "Depende de" ou um riscado passavam.

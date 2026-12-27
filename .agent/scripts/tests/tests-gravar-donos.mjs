@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from "url";
 import { registarResultado } from "./harness/test-harness.mjs";
 import { sandbox } from "./harness/test-sweep-harness.mjs";
 import { DONOS_JSON, MARCA_MODULO, MARCA_FIM_DOS_MODULOS } from "../lib/ordem-por-alvo.mjs";
+import { donoVivo, escreveDono } from "./harness/trava-caixa.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error("tests-gravar-donos.mjs nao e um entry point: nao corre testes por si.\nCorrer `node .agent/scripts/tests/test-guards.mjs`.");
@@ -50,9 +51,13 @@ function monta(variante, { segundoSitio = true, donos = null, sandboxOpcoes = {}
   return dir;
 }
 
-/** Corre o script na sandbox, sem as variaveis da varredura que esteja a correr ESTA suite. */
-function grava(dir, args, tmp) {
+/** Corre o script na sandbox, sem as variaveis da varredura que esteja a correr ESTA suite; `extra` (um `undefined` tira). */
+function grava(dir, args, tmp, extra = {}) {
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("SWEEP_"))), TMPDIR: tmp, TEMP: tmp, TMP: tmp };
+  for (const [k, v] of Object.entries(extra)) {
+    if (v === undefined) delete env[k];
+    else env[k] = v;
+  }
   try {
     return { code: 0, out: execFileSync("node", [join(dir, ".agent/scripts/gravar-donos.mjs"), "--workers=2", ...args], { cwd: dir, encoding: "utf8", stdio: "pipe", timeout: 120_000, env }) };
   } catch (err) {
@@ -70,7 +75,7 @@ function caso(nome, variante, opcoes, args, avalia) {
   opcoes.antes?.(dir); // o que se faz a sandbox montada, antes de gravar (ex: commitar tudo)
   const tmp = mkdtempSync(join(tmpdir(), "sweep-test-gravar-"));
   try {
-    const r = grava(dir, args, tmp);
+    const r = grava(dir, args, tmp, opcoes.env);
     const restos = readdirSync(tmp);
     registarResultado(nome, [...avalia(r, json(dir)), ...(restos.length ? [`ficou no tmpdir: ${restos.join(", ")}`] : [])], r.out);
   } finally {
@@ -219,6 +224,30 @@ export function registar() {
     [...sai(r, 1, "avisos na mesma linha"), ...(depois === null ? [] : ["escreveu um JSON"])]);
   caso("gravar-donos: um sinal que nao casa nada -> recusado", "foraDoDono", { sandboxOpcoes: { sinal: "/(?<![\\w.$])nunca\\(/" } }, [], (r, depois) =>
     [...sai(r, 1, "nao casa nada"), ...(depois === null ? [] : ["escreveu um JSON"])]);
+  // A vez na maquina (#648): com a trava ocupada (um `sleep` vivo) e `--sem-esperar`, sai 4 ANTES de ler os alvos — a
+  // recusa do alvo que nao existe nao aparece. O controlo, a espera movida para depois da leitura, mostra-a.
+  const dono = donoVivo();
+  const trava = mkdtempSync(join(tmpdir(), `trava-test-${process.pid}-`));
+  try {
+    escreveDono(trava, dono);
+    const env = { AGENT_TEMPLATE_TRAVA_DIR: trava, AGENT_TEMPLATE_TRAVA: undefined, CI: undefined };
+    const naTrava = (r) => [...sai(r, 4, "OCUPADA  gravar-donos: trava de mutation-sweep"), ...(r.out.includes("nao existe") ? ["leu os alvos antes da trava"] : [])];
+    caso("gravar-donos: com a trava ocupada espera ANTES de ler os alvos (#648)", "foraDoDono", { sandboxOpcoes: { semAlvo: true }, env }, ["--sem-esperar"], naTrava);
+    const VEZ = 'await esperaVez("gravar-donos", { nucleosLivres });\n';
+    const depois = (dir) => {
+      const f = join(dir, ".agent/scripts/gravar-donos.mjs");
+      const src = readFileSync(f, "utf8");
+      // Os DOIS sitios unicos: sem o 2.o, o `replace` tirava a trava sem a repor, e o controlo passava sem trava nenhuma.
+      const LIMPA = 'limpaTmpsAntigos("mutation-sweep-");';
+      if (src.split(VEZ).length !== 2 || src.split(LIMPA).length !== 2) throw new Error("o sitio da trava (ou da limpeza) mudou no gravar-donos.mjs");
+      writeFileSync(f, src.replace(VEZ, "").replace(LIMPA, `${VEZ}${LIMPA}`));
+    };
+    caso("gravar-donos: controlo — a trava depois da leitura deixa a recusa do alvo aparecer", "foraDoDono", { sandboxOpcoes: { semAlvo: true }, env, antes: depois }, ["--sem-esperar"], (r) =>
+      (naTrava(r).includes("leu os alvos antes da trava") ? [] : [`o mutante nao leu os alvos antes: ${r.code} ${r.out.slice(-400)}`]));
+  } finally {
+    dono.mata();
+    rmSync(trava, { recursive: true, force: true });
+  }
   // A suite medida tem de estar verde e de imprimir as marcas: sem uma ou outra, todo o dono seria falso.
   caso("gravar-donos: a baseline da suite medida vermelha -> recusado", "foraDoDono", { suite: 'console.log("  FAIL  ja vermelha");\nprocess.exit(1);\n' }, [], (r, depois) =>
     [...sai(r, 1, "nao fica verde"), ...(depois === null ? [] : ["escreveu um JSON"])]);
