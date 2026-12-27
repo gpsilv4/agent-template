@@ -127,6 +127,8 @@ export const PREFIXOS_DE_TESTE = [
   "board-test-",
   // Do `test-check-machine.mjs` (#698): o `ps` falso, a copia mutada e o projeto do `npm test`.
   "check-machine-test-",
+  // Dos `tests-trava*.mjs` (#648): a caixa de cada prova (a pasta da trava, o TMPDIR e o HOME).
+  "trava-test-",
   "exemplo-playwright-test-",
   // Do `test-textos-publicos.mjs` (#375): a lista, e o repo onde ela nao pode estar.
   "textos-publicos-test-",

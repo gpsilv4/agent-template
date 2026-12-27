@@ -85,6 +85,15 @@ export const PARES_DOS_HARNESSES = [
     neutro: "(() => {})(",
   },
   {
+    // As provas da trava (#648): o `troca` recusa um sitio ausente ou repetido. Sem a recusa, um mutante que nao muda
+    // nada (o codigo mudou e a string ficou velha) passava a "controlo" de coisa nenhuma — o controlo verde por nao ter
+    // mutado, e nao por o teste afirmar algo.
+    alvo: ".agent/scripts/tests/harness/trava-caixa.mjs",
+    suite: ".agent/scripts/tests/test-guards.mjs",
+    sinal: /(?<![\w.$])throw new Error\(/,
+    neutro: "(() => {})(",
+  },
+  {
     alvo: ".agent/scripts/tests/harness/test-surface-harness.mjs",
     suite: ".agent/scripts/tests/test-test-surface.mjs",
     sinal: /(?<![\w.$])problemas\.push\(/,

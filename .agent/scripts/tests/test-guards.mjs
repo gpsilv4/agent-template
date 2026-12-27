@@ -40,7 +40,8 @@ import { registaDescobertos, resumoDescoberta, ENTRY_POINTS } from "../lib/regis
 // reuse em `lib/e2e-config-ler.mjs` (#745); o `tests-check-e2e-config.mjs` exercita o `check-e2e-config.mjs` e a leitura
 // da porta e dos workers da mesma lib (#745); e o `tests-check-e2e-projeto.mjs` o que o 745b lhe juntou — o alvo
 // (`lib/e2e-alvo-ler.mjs`), o `check-machine` e os tectos (`lib/e2e-projeto-ler.mjs`), e o texto JS sem comentarios
-// (`lib/e2e-js-texto.mjs`).
+// (`lib/e2e-js-texto.mjs`). O `tests-trava.mjs`, o `tests-trava-sitios.mjs` e o `tests-trava-ficheiro.mjs` exercitam
+// o `lib/trava.mjs` (a trava entre projetos, #648), com o `harness/trava-caixa.mjs` e o `harness/ps-falso.mjs`.
 // Fica escrito porque o mapa de suites exige que a suite
 // **fale** do modulo que verifica, e a descoberta, sendo automatica, nao o nomeia em lado nenhum.
 import { fileURLToPath } from "url";

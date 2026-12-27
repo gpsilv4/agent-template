@@ -23,11 +23,13 @@
  * So de leitura: NUNCA para um processo de ninguem; so diz porque nao arrancar. Com `CI` definido (e nao `false`/`0`)
  * sai 0 com uma nota: a maquina e do job, e um E2E que reprovasse pela carga de um runner partia o CI por nada.
  *
- * Nao e uma trava: duas sessoes que verificam no mesmo instante arrancam as duas. Isso e o #648.
+ * Nao e uma trava: duas sessoes que verificam no mesmo instante arrancam as duas. A trava e a `lib/trava.mjs` (#648),
+ * que a varredura, os simuladores e a bateria tomam; este script LE-A — o dono vivo dela conta como um processo pesado.
  */
 import { availableParallelism, loadavg } from "os";
 import { AMOSTRA_MS, SAIDA, ancestrais, cargaMax, emCI, linhaDeRegisto, minLivres, pastaDe, pesados, portaOcupada, processosDaMaquina, veredicto } from "./lib/maquina.mjs";
 import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
+import { donoAtivo } from "./lib/trava.mjs";
 
 const USO =
   "uso: node .agent/scripts/check-machine.mjs [--port <n>]... (MACHINE_MAX_LOAD: a carga de 1 min maxima, 5 por defeito; " +
@@ -66,6 +68,9 @@ const procs = processosDaMaquina();
 if (procs === null) fatal("o `ps` nao correu — sem a lista de processos, nao sei se a maquina esta livre");
 
 const achados = pesados(procs, ancestrais(procs, process.pid)).map((a) => ({ ...a, pasta: pastaDe(a.pid) }));
+// O dono da trava (#648): o que tem a vez, mesmo que o nome dele nao case nenhum `PESADOS`. Uma vez so por PID.
+const dono = donoAtivo(procs, process.pid);
+if (dono !== null && !achados.some((a) => a.pid === dono.pid)) achados.push({ pid: dono.pid, tipo: `trava de ${dono.tipo ?? "?"}`, vigia: false, pasta: dono.pasta ?? null });
 const ocupadas = [];
 for (const p of portas) if (await portaOcupada(p)) ocupadas.push(p);
 // Sempre medidos (1 s), e nao so com a carga alta: a linha de registo serve para medir os dois limites.

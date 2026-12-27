@@ -143,6 +143,9 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/origem-upgrade\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-adotar-template.mjs")], only: "upgrade" },
   { re: /^\.agent\/scripts\/lib\/medida-upgrade\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-guards.mjs"), S("test-ci-exemplo.mjs")], only: "upgrade" },
   { re: /^\.agent\/scripts\/lib\/(passo-paralelo|surface-patterns)\.mjs$/, verifica: [S("test-test-surface.mjs"), S("test-guards.mjs")] },
+  // Os tres scripts que tomam a trava (#648) levam tambem o `test-guards`: o `tests-trava-sitios` prova que esperam antes
+  // de limpar e copiar. (O `gravar-donos` e a bateria ja o levavam.)
+  { re: /^\.agent\/scripts\/simulate-upgrade\.mjs$/, verifica: [S("test-simulate-upgrade.mjs"), S("test-guards.mjs")], only: "upgrade" },
   {
     re: /^\.agent\/scripts\/(simulate-upgrade\.mjs|lib\/(?:upgrade-mecanico|upgrade-categorias|projeto-de-ontem|fronteira-upgrade)\.mjs)$/,
     verifica: [S("test-simulate-upgrade.mjs")],
@@ -237,13 +240,20 @@ export const SUITES = [
   // apaga a copia de uma corrida VIVA. Regra propria, antes da generica de `lib/`, porque a
   // suite dela e a unica que exercita o contra-caso (o processo vivo que nao se toca).
   { re: /^\.agent\/scripts\/(lib\/tmp-limpo|tests\/test-tmp-limpo)\.mjs$/, verifica: [S("test-tmp-limpo.mjs")] },
-  // A maquina livre (#698): o `check-machine` e a lib que os simuladores e a varredura chamam para avisar.
-  { re: /^\.agent\/scripts\/(check-machine|lib\/maquina|tests\/test-check-machine)\.mjs$/, verifica: [S("test-check-machine.mjs")] },
+  // A maquina livre (#698): o `check-machine` e a lib de que a trava (#648) le os processos — os `tests-trava*` no `test-guards`.
+  { re: /^\.agent\/scripts\/(check-machine|tests\/test-check-machine)\.mjs$/, verifica: [S("test-check-machine.mjs")] },
+  { re: /^\.agent\/scripts\/lib\/maquina\.mjs$/, verifica: [S("test-check-machine.mjs"), S("test-guards.mjs")] },
+  // A trava entre projetos (#648): os `tests-trava*.mjs` (no `test-guards`), o `check-machine` que a le, e a varredura que a
+  // toma (o `test-mutation-sweep` corre-a como fixture). O `ps` falso serve o `check-machine` e a trava.
+  { re: /^\.agent\/scripts\/lib\/trava\.mjs$/, verifica: [S("test-guards.mjs"), S("test-check-machine.mjs"), S("test-mutation-sweep.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/(?:tests-trava(?:-sitios|-ficheiro)?\.mjs|harness\/trava-caixa\.mjs)$/, verifica: [S("test-guards.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/harness\/ps-falso\.mjs$/, verifica: [S("test-check-machine.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/check-bundle-sizes\.mjs$/, verifica: [S("test-bundle-sizes.mjs")] },
   // Os casos da prosa contra a atribuicao sairam do `test-commit-msg` para o harness (#400): a suite importa-os.
   { re: /^\.agent\/scripts\/tests\/harness\/casos-commit-msg-prosa\.mjs$/, verifica: [S("test-commit-msg.mjs")] },
   // Os casos dos modos (`--list`, `--diff`) sairam da suite para o harness (#400): a suite importa-os.
-  { re: /^\.agent\/scripts\/(mutation-sweep\.mjs|tests\/harness\/casos-(?:modos|rebentou)\.mjs)$/, verifica: [S("test-mutation-sweep.mjs")] },
+  { re: /^\.agent\/scripts\/mutation-sweep\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
+  { re: /^\.agent\/scripts\/tests\/harness\/casos-(?:modos|rebentou)\.mjs$/, verifica: [S("test-mutation-sweep.mjs")] },
   // A suite falsa MEDIDA da fixture (#553) tambem e a sandbox do `tests-gravar-donos.mjs`, do `test-guards`.
   { re: /^\.agent\/scripts\/tests\/harness\/fixture-ordem\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   // Os DONOS MEDIDOS (#553): o script que os grava, e o JSON que ele gera (o `tests-donos-medidos` le o do repo).
@@ -280,8 +290,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/varredura-fatia\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/varredura-shards\.mjs$/, verifica: [S("test-guards.mjs")] },
   // As suites em paralelo do `Guard Suites` (#337): testadas no `tests-suites-em-paralelo.mjs`, do `test-guards`. E importado pelo
-  // `mutation-sweep.mjs` (#652: os nucleos livres), que o `test-mutation-sweep` corre como fixture, e pela `lib/maquina.mjs`
-  // (#799: os nucleos livres decidem o codigo 3 do `check-machine`).
+  // `mutation-sweep.mjs` (#652: os nucleos livres), que o `test-mutation-sweep` corre como fixture, e pelo `check-machine.mjs`
+  // (#799: os nucleos livres decidem o codigo 3).
   { re: /^\.agent\/scripts\/lib\/suites-em-paralelo\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-check-machine.mjs")] },
   // A descoberta tambem e lida pelo teste cruzado do plano do CI (`tests-plano-ci.mjs`, #347 C1): mexer nela corre os dois.
   { re: /^\.agent\/scripts\/lib\/alvos-no-disco\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
@@ -335,7 +345,7 @@ export const SUITES = [
   // Os blocos ```ts``` de um `.md` (#675a-2): a suite do exemplo do 675a-1 e o caso do exemplo do Guard 26 (`test-guards`).
   { re: /^\.agent\/scripts\/lib\/blocos-md\.mjs$/, verifica: [S("test-exemplo-playwright.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/lib\/derivado\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-backlog-corrige.mjs"), S("test-ci-exemplo.mjs"), S("test-modo-upgrade.mjs"), S("test-simulate-upgrade.mjs"), S("test-exemplo-playwright.mjs")] },
-  { re: /^\.agent\/scripts\/simulate-derived\.mjs$/, verifica: [S("test-simulate-derived.mjs")] },
+  { re: /^\.agent\/scripts\/simulate-derived\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   // O `patch.mjs` e importado tambem por dois modulos do `test-guards` (#271).
   { re: /^\.agent\/scripts\/lib\/patch\.mjs$/, verifica: [S("test-simulate-derived.mjs"), S("test-guards.mjs")] },
   // A maturidade saiu do simulador quando ele bateu nas 500 linhas, e traz a sua suite. A

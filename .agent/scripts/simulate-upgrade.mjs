@@ -65,7 +65,8 @@ import { ehDerivado } from "./lib/derivado.mjs";
 import { criaTmp, limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
 import { comandosDoCI, correBateria, correNaBateria, adapta2bGuard17, medeImpactoAqui } from "./lib/medida-upgrade.mjs";
 import { montaProjetoDeOntem } from "./lib/projeto-de-ontem.mjs";
-import { avisaSeOcupada } from "./lib/maquina.mjs";
+import { esperaVez } from "./lib/trava.mjs";
+import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -117,15 +118,18 @@ process.on("SIGINT", () => {
 // ficaram 33 MB por corrida interrompida. Quem varre o que sobrou e a corrida SEGUINTE, no
 // arranque — e so o que ja nao tem dono vivo, porque duas corridas em paralelo acontecem.
 // Os DOIS prefixos deste script: o modo template e o modo `--projeto`. Limpar so um deixava
-// o outro a acumular, e e o `--projeto` que copia 33 MB de cada vez.
-for (const p of ["upgrade-", "upgrade-2b-"]) {
-  const n = limpaTmpsAntigos(p);
-  if (n) console.log(`  OK    ${n} copia(s) ${p}* de corridas interrompidas apagadas`);
-}
-
+// o outro a acumular, e e o `--projeto` que copia 33 MB de cada vez. So DEPOIS da vez na maquina (#648): a limpeza
+// e trabalho de disco, e um SKIP ou um argumento errado saem antes dela.
 // E as fixtures que as SUITES deixam: sao elas que ocuparam 2,5 GB, e nao as copias dos
 // scripts. Caem no ramo da idade, logo uma suite a correr ao lado nao e tocada.
-limpaFixturesDeTeste();
+async function vezELimpa() {
+  await esperaVez("simulate-upgrade", { nucleosLivres });
+  for (const p of ["upgrade-", "upgrade-2b-"]) {
+    const n = limpaTmpsAntigos(p);
+    if (n) console.log(`  OK    ${n} copia(s) ${p}* de corridas interrompidas apagadas`);
+  }
+  limpaFixturesDeTeste();
+}
 
 const git = (args, cwd = ROOT) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -149,6 +153,7 @@ if (argProjeto) {
   if (!existsSync(join(projeto, ".agent"))) {
     fatal(`${projeto} nao parece um projeto derivado deste template — nao tem .agent/`);
   }
+  await vezELimpa();
   const dirAqui = criaTmp("upgrade-2b-");
   copiaAtiva = dirAqui;
   // `--fronteira-em=<pasta>`: onde deixar a versao da fronteira para o utilizador (#304). Por omissao,
@@ -160,7 +165,6 @@ if (argProjeto) {
 }
 
 console.log("\n=== Simulacao de /upgrade (template de ontem -> hoje) ===\n");
-avisaSeOcupada("simulate-upgrade"); // so avisa (#698): esperar pela vez e a trava do #648
 
 // --- 0. sou o template, ou ja sou um derivado? -----------------------------------
 // Este script vai ser COPIADO para todos os projetos derivados (e o `/upgrade` que o leva la).
@@ -183,6 +187,7 @@ if (bootstrapCorreu) {
   console.log("          node <clone>/.agent/scripts/simulate-upgrade.mjs --projeto=$PWD\n");
   process.exit(0);
 }
+await vezELimpa();
 
 // --- 1. baseline: o template de ontem --------------------------------------------
 let tag;

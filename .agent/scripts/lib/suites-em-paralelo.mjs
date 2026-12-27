@@ -38,6 +38,7 @@
 import { spawn } from "child_process";
 import { availableParallelism, cpus as cpusDoSistema } from "os";
 import { ehMain } from "./eh-main.mjs";
+import { esperaVez } from "./trava.mjs";
 
 /** O tecto por omissao: o melhor ponto medido foi 4, e num runner de 2 cores sao 2. */
 export const TECTO = 4;
@@ -60,7 +61,7 @@ export function leArgs(args) {
       max = a.slice("--max=".length);
       // Um tecto que nao e um inteiro >= 1 nao cai em silencio no de omissao: e um erro como os outros.
       if (!/^[1-9]\d*$/.test(max)) erros.push(`\`--max\` tem de ser um inteiro >= 1: ${a}`);
-    } else erros.push(`opcao desconhecida antes do \`--\`: ${a}`);
+    } else if (a !== "--sem-esperar") erros.push(`opcao desconhecida antes do \`--\`: ${a}`); // a trava le-o (#648)
   }
   const resto = args.slice(sep + 1);
   const comandos = [];
@@ -214,6 +215,8 @@ if (ehMain(import.meta.url)) {
     // Sem comandos nao ha medicao: um passo do CI que nao corre nada nao pode ficar verde (`TP2`).
     reprova("nenhuma suite para correr — as suites vao depois de `--`, cada uma como `node <suite>`");
   } else {
+    // A vez na maquina (#648): depois dos erros de argumento, antes dos nucleos livres e das suites.
+    await esperaVez("suites-em-paralelo", { nucleosLivres });
     const n = quantasDeCadaVez(max, undefined, { livres: () => nucleosLivres() });
     const t0 = Date.now();
     // Cancelado (o timeout do job, ou um cancel): o GitHub manda SIGINT/SIGTERM ao processo do passo, que e
