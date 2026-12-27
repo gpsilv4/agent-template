@@ -9,7 +9,8 @@
 import { lutimesSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
-import { EU, comControlos, comDono, escreveDono, espera, filho, envDe, pidMorto, vez } from "./harness/trava-caixa.mjs";
+import { EU, comControlos, comDono, escreveDono, espera, filho, envDe, pidMorto, troca, vez } from "./harness/trava-caixa.mjs";
+import { registarResultado } from "./harness/test-harness.mjs";
 import { literalEmRegex } from "../lib/regex-literal.mjs";
 import { ENV_DIR, TRAVA } from "../lib/trava.mjs";
 
@@ -24,6 +25,22 @@ export const entryPoint = "test-guards.mjs";
 const SEM_ISFILE = ['    if (!st.isFile()) return { erro: "nao e um ficheiro" };\n', ""];
 
 export function registar() {
+  // O `troca` dos controlos recusa um sitio ausente ou repetido: sem isso, um mutante cuja string envelheceu nao muda
+  // nada, e o "controlo" ficava vermelho por outra razao ou verde por nenhuma (o par no `pares-harnesses.mjs`).
+  const recusa = (de) => {
+    try {
+      troca("a b a", de, "z");
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  registarResultado("trava: o `troca` dos controlos recusa um sitio ausente ou repetido", [
+    ...espera(recusa("x"), "ausente: trocou um sitio que nao existe"),
+    ...espera(recusa("a"), "repetido: trocou um sitio que aparece duas vezes"),
+    ...espera(!recusa("b"), "unico: recusou um sitio unico"),
+  ]);
+
   // P13 — sem trava: uma pasta que nao se pode usar diz-se e segue, nunca bloqueia.
   comControlos("sem trava: um ficheiro no lugar da pasta (EEXIST) diz-se e segue", (cx, lib) => {
     rmSync(cx.trava, { recursive: true });
