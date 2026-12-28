@@ -314,7 +314,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── pares.mjs           <- The mutation sweep's target/suite table (data, not logic)
     │   ├── pares-hooks.mjs     <- ...its entries for .claude/hooks/, joined in the same place
     │   ├── pares-chavetas.mjs  <- ...and, at the end of that block, the boundary's brace expansion (#656) and the root written as `$PWD`/`$(pwd)` (#669)
-    │   ├── pares-branches.mjs  <- ...and, after those, the branch guard's fail-open fixes (#704)
+    │   ├── pares-branches.mjs  <- ...and, after those, the branch guard's fail-open fixes (#704, #709)
     │   ├── pares-copia-raiz.mjs <- ...and a tree copied into the repo root (#705)
     │   ├── pares-invocacoes-git.mjs <- ...and, in the middle of that block, the git verb and the branch guard's wrappers (#639, #607; moved out at 500 lines, #719)
     │   ├── pares-publicos.mjs  <- ...and for the commit-msg and the forbidden names (#375)
@@ -483,6 +483,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
 │       ├── tests-ambito-agente.mjs <- A subagent's Bash scope, read like the shell reads it
 │       ├── tests-protegidos.mjs    <- protegidos.json: fails closed when missing or broken
 │       ├── tests-guard-tamanho.mjs <- The guard's deadline and its size ceilings
+│       ├── tests-guard-abreviaturas.mjs <- The branch guard reads long-option abbreviations, `switch -f`, `branch -m <one name>`, `push --prune` (#709)
 │       ├── tests-guard-cd-corpos.mjs <- A `cd` inside a body a shell runs (`bash -c`, `eval`, heredoc) (#666)
 │       ├── tests-guard-chavetas.mjs <- The branch guard expands braces like the shell (#662)
 │       ├── tests-guard-home.mjs    <- The branch guard resolves `~`, `$HOME` and chained `cd`s (#680)
