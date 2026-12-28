@@ -53,7 +53,7 @@ import { isMainThread, workerData } from "worker_threads";
 import { comPrazo, negar } from "./lib/resposta.mjs";
 // As tabelas de verbos vivem a parte: sao DADOS, e mante-las aqui punha o hook acima do teto
 // do Guard 17 (que so deixa encolher). Acrescentar um verbo faz-se la.
-import { SEGUROS, FORMAS_INSEGURAS, FORMA_EXIGIDA, valoresQueExecutam, executaAlgo, ehMirror, temDelete } from "./lib/verbos-git.mjs";
+import { SEGUROS, FORMAS_INSEGURAS, FORMA_EXIGIDA, valoresQueExecutam, executaAlgo, ehMirror, ehPrune, temDelete } from "./lib/verbos-git.mjs";
 import { porqueAltera, contextoFronteira, executaCrase, razaoDe } from "./lib/fronteira.mjs";
 // O RECONHECIMENTO de uma invocacao do `git` (os segmentos, os wrappers, as flags globais ate ao verbo) vive a
 // parte desde o #580; aqui fica a DECISAO.
@@ -411,6 +411,8 @@ try {
   if (!invs.length) process.exit(0); // nada de git em posicao de comando
 
   for (const inv of invs) {
+    // #709 (medido): com um curinga, ou o `remote.<nome>.push` da configuracao, o `--prune` apaga no remoto o protegido.
+    if (inv.verbo === "push" && inv.args.some(ehPrune)) negar("Push com --prune negado em qualquer branch: com um refspec curinga (ou o da configuracao do remoto) apaga no remoto os branches que nao existem aqui, o protegido incluido. Para apagar um branch remoto: `git push origin --delete <branch>`.");
     if (eForce(inv)) {
       negar(
         "Force-push negado em qualquer branch. Se e mesmo necessario, usa --force-with-lease " +

@@ -25,6 +25,16 @@ export const ehMirror = (a) => a.length >= 3 && "--mirror".startsWith(a);
 /** O `push` apaga refs: o `--delete` (e as abreviaturas) ou um `-d` agrupado (`-dv`). Um so sitio (o `FORMA_EXIGIDA` e o
  *  `refsApagados` do guard): o #704 teve de os editar aos dois em sincronia (o 2.o leitor). */
 export const temDelete = (args) => args.some((a) => ehDelete(a) || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a));
+/** As tabelas do `branch`/`switch`/`tag`/`symbolic-ref` e o `--prune` do `push` (#709, medido no git 2.54): QUALQUER prefixo
+ *  de 3+ caracteres (sem o `=valor`: `--force-c=main`) conta como a opcao. Os abaixo do minimo que o git aceita sao os
+ *  ambiguos, e esses ele recusa (sai 129) — nega-los nao custa nada, e o guard deixa de depender da versao do git (uma opcao
+ *  que saia torna valido um prefixo mais curto). O `ehDelete`/`ehMirror` de cima ficam com o minimo medido do #704: nao os
+ *  usar nas tabelas, onde o `--d` ja e unico e o `--de` deixava passar o `--d`. */
+export const prefixoDe = (longa) => (a) => {
+  const nome = a.split("=")[0];
+  return nome.length >= 3 && longa.startsWith(nome);
+};
+export const ehPrune = prefixoDe("--prune");
 
 /** Verbos que exigem uma FORMA para serem seguros (nao basta faltar-lhes a forma insegura).
  *
@@ -353,10 +363,17 @@ export const executaAlgo = (valor) => /[;&|`$<>()]/.test(valor) || /(?:^|[\s/])g
  *  `reset --hard` faz, que a versao anterior negava. Cada entrada aqui e uma forma que torna
  *  inseguro um verbo que esta em `SEGUROS`. */
 export const FORMAS_INSEGURAS = {
-  switch: /^(?:-C|--force|--discard-changes)$/,
-  // `-c`/`-C` COPIAM um branch (`git branch -c antigo novo`) — nao destroem nada e sao a
-  // forma normal de duplicar. Ficam de fora; `-m`/`-M` (mover/renomear) continuam, porque
-  // renomear um branch protegido fa-lo desaparecer.
+  // Pelas flags normalizadas (`-fC x`, `-Cx`) e pelos prefixos (#709, medidos: `--force-c=x`, `--force-`, `--di`). O `-f`
+  // e o sinonimo do `--discard-changes` (medido: descarta o trabalho por commitar, como ele).
+  // O `-c<nome>` colado e o `-c` com o nome (medido: `git switch -cfix` cria o `fix`): o `normalizaFlags` partia-o em `-c -f
+  // -i -x`, e o `-f` negava (os dois leitores do #709). O `-C<nome>` continua `-C`.
+  switch: (args, ctx) => (ctx?.normalizaFlags?.(args.map((a) => (/^-c./.test(a) ? "-c" : a))) ?? args)
+    .some((a) => /^-[Cf]$/.test(a) || ["--force", "--force-create", "--discard-changes"].some((l) => prefixoDe(l)(a))),
+  // O `-c` COPIA um branch (`git branch -c antigo novo`) e nao escreve por cima de nada: a forma normal de duplicar, fica
+  // de fora. O `-C` (ou o `-c` com `--force`) escreve por cima do DESTINO (#709, medido a mover um branch que existia) e
+  // julga-se so por ele: `git branch -C main backup` deixa o `main` intacto. `-m`/`-M` (mover/renomear) continuam, porque
+  // renomear um branch protegido fa-lo desaparecer — e com UM so nome renomeia-se o branch ATUAL (medido: `git branch -m
+  // novo`, em `main`, renomeou o `main`), que aqui e o protegido.
   //
   // Julgado pelo ALVO e nao pela flag — a mesma regra que o `push --delete` ja seguia, e a
   // incoerencia que faltava fechar: `git push origin --delete fix/x` passava, `git branch -d
@@ -375,20 +392,33 @@ export const FORMAS_INSEGURAS = {
     // de `normalizaFlags`; ao passar a predicado, a normalizacao tinha de vir com ela — e
     // sem isso o proprio teste do `-Df` ficou vermelho, que e o que ele existe para fazer.
     const flags = ctx?.normalizaFlags?.(args) ?? args;
-    const destrutiva = flags.some((a) => /^(?:-f|--force|-[dD]|--delete|-[mM]|--move)$/.test(a));
-    if (!destrutiva) return false;
-    const alvos = args.filter((a) => !a.startsWith("-"));
+    const tem = (curta, longa) => flags.some((a) => curta.test(a) || (longa !== undefined && prefixoDe(longa)(a)));
+    const forca = tem(/^-[fDMC]$/, "--force");
+    const apaga = tem(/^-[dD]$/, "--delete");
+    const move = tem(/^-[mM]$/, "--move");
+    const copia = tem(/^-[cC]$/, "--copy");
+    // O valor das opcoes que CONSOMEM a palavra seguinte nao e um nome (#709, o 1.o leitor; medido: `git branch -m novo --sort
+    // refname` renomeou o `main` com dois "nomes", e `-C velho develop --sort refname` escreveu por cima do `develop`).
+    const consome = (o) => o === "-u" || (!o.includes("=") && ["--sort", "--format", "--set-upstream-to", "--points-at"].some((l) => prefixoDe(l)(o)));
+    const alvos = args.filter((a, i) => !a.startsWith("-") && !(i > 0 && consome(args[i - 1])));
+    const protegido = (a) => ctx?.ehProtegido?.(a) ?? true;
+    if (move && !apaga) return alvos.length <= 1 || alvos.some(protegido);
+    if (copia && !apaga) return forca && (alvos.length === 0 || protegido(alvos[alvos.length - 1]));
+    if (!apaga && !forca) return false;
     if (alvos.length === 0) return true;
-    return alvos.some((a) => ctx?.ehProtegido?.(a) ?? true);
+    return alvos.some(protegido);
   },
-  tag: /^(?:-d|--delete|-f|--force)$/,
+  // Pelas flags normalizadas (`git tag -df v1`) e pelos prefixos (#709, medidos: `--d`, `--forc`).
+  tag: (args, ctx) => (ctx?.normalizaFlags?.(args) ?? args)
+    .some((a) => /^-[df]$/.test(a) || prefixoDe("--delete")(a) || prefixoDe("--force")(a)),
   // `symbolic-ref` LE o HEAD com um argumento e ESCREVE-O com dois. E a forma que permitia
   // `git symbolic-ref HEAD refs/heads/MAIN` seguido de `git commit` — medido a fazer `main`
   // avancar com o guarda a dizer `allow` nos dois passos, porque `PROTEGIDOS` comparava por
   // igualdade exacta e num filesystem case-insensitive `MAIN` **e** `main`.
   // Como predicado: `git symbolic-ref HEAD` (leitura) passa; com valor, ou com `-d`, nao.
-  "symbolic-ref": (args) => {
-    if (args.some((a) => /^(?:-d|--delete)$/.test(a))) return true;
+  // Pelas flags normalizadas e pelo prefixo (#709, medidos a apagar: `-qd`, `--d`).
+  "symbolic-ref": (args, ctx) => {
+    if ((ctx?.normalizaFlags?.(args) ?? args).some((a) => a === "-d" || prefixoDe("--delete")(a))) return true;
     return args.filter((a) => !a.startsWith("-")).length >= 2;
   },
   // `config` e um verbo de LEITURA seguro, mas escrever certas chaves e execucao de codigo

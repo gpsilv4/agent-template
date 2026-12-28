@@ -3,7 +3,8 @@
  *
  * NAO e um hook: e o `diretorios()` do `guard-protected-branch.mjs`, que saiu dele no #680 (o guard estava nas 499 linhas).
  * O guard decide o branch pelo directorio do `git`: o `cwd` do payload e cada `cd`/`pushd`/`-C`/`--git-dir`/`--work-tree` do
- * comando — e, desde o #704, o do AMBIENTE dele (`GIT_DIR=`/`GIT_WORK_TREE=`, `env --chdir`, `sudo -D`). Seguir um `cd` so
+ * comando — e, desde o #704, o do AMBIENTE dele (`GIT_DIR=`/`GIT_WORK_TREE=`, `env --chdir`, `sudo -D`; desde o #709, os
+ * prefixos do `--chdir` e os grupos `sudo -nD`/`env -iC`). Seguir um `cd` so
  * ACRESCENTA directorios (o `cwd` fica sempre, e o guard nega se QUALQUER for protegido): ler a mais so nega a mais.
  *
  * PORQUE MUDOU (#680): medido a 8 dez com o hook real e o efeito em bash e zsh, 28 formas faziam um commit no protegido a
@@ -46,8 +47,16 @@ const OPCAO_DIR = new RegExp(String.raw`(?:-C|--git-dir=?|--work-tree=?)\s*(${PA
  *  constante por forma, para cada uma ter o seu par na varredura (que le os templates em branco). */
 const DIR_GIT_ENV = String.raw`(?:^|[\s;&|("'])GIT_(?:DIR|WORK_TREE)=`;
 const DIR_CHDIR = String.raw`--chdir(?:=|\s+)`;
+// #709: o `getopt_long` aceita qualquer prefixo sem ambiguidade (`env --ch=`; no `sudo`, `--chd`), e o curto vem num grupo de
+// flags (`sudo -nD /repo`; `env -iC /repo`, medido no macOS a mudar de directorio). Ler a mais so nega a mais. O `C`/`D` do
+// grupo e o PRIMEIRO (o `getopt` da-lhe o resto do token: `env -iCmyCode` vai para `myCode`, medido), e o nome pode vir
+// depois de um caminho ou de uma aspa (`/usr/bin/env`, `"env"`; o 1.o leitor do PR).
+const DIR_CHDIR_PREFIXO = String.raw`--c(?:h(?:di?)?)?(?:=|\s+)`;
 const DIR_SUDO = String.raw`(?:^|[\s;&|(])sudo(?:\s+-[^\sD]\S*(?:\s+[^-\s]\S*)?)*\s+-D\s*`;
-const DIR_DO_AMBIENTE = new RegExp(`(?:${DIR_GIT_ENV}|${DIR_CHDIR}|${DIR_SUDO})(${PALAVRA})`, "g");
+const DIR_SUDO_GRUPO = String.raw`(?:^|[\s;&|(/"'])sudo["']?(?:\s+-[^\sD]\S*(?:\s+[^-\s]\S*)?)*\s+-[a-zA-Z]+?D\s*`;
+const DIR_ENV_GRUPO = String.raw`(?:^|[\s;&|(/"'])env["']?(?:\s+-[^\sC]\S*(?:\s+[^-\s]\S*)?)*\s+-[a-zA-Z]+?C\s*`;
+const DIR_DO_AMBIENTE = new RegExp(
+  `(?:${DIR_GIT_ENV}|${DIR_CHDIR}|${DIR_CHDIR_PREFIXO}|${DIR_SUDO}|${DIR_SUDO_GRUPO}|${DIR_ENV_GRUPO})(${PALAVRA})`, "g");
 /** Um `cd`/`pushd` em posicao de comando (#227: o caminho para nos separadores), com as flags (`-P`, `-L`, `-e`, `-@`, `-q`,
  *  `-s`, `--`, e a linha continuada), e o caminho — ou NENHUM: o `cd` sozinho e a HOME (o `(?=...)` e o fim do comando). O
  *  `pushd` sozinho troca o topo da pilha: lido como a HOME, a mais (so nega a mais). */

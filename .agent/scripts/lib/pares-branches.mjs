@@ -1,5 +1,5 @@
 /**
- * Os pares da varredura do guard dos BRANCHES que o #704 fechou — {{PROJECT_NAME}}
+ * Os pares da varredura do guard dos BRANCHES que o #704 e o #709 fecharam — {{PROJECT_NAME}}
  *
  * O `/audit` da v0.64.1 achou, a correr o hook, cinco formas de o guard falhar aberto: a cabeca de um heredoc (`${SHELL}
  * <<EOF`), o valor de uma atribuicao com mais de duas palavras, uma sequencia de chavetas acima de 2^53, o repo dado pelo
@@ -56,6 +56,35 @@ export const PARES_DO_GUARD_DOS_BRANCHES = [
     [/(?<=export const ehMirror = \(a\) => )a\.length >= 3 && .{10}\.startsWith\(a\)/, 'a === "--mirror"'],
     [/(?<=export const temDelete = \(args\) => args\.some\(\(a\) => )ehDelete\(a\) \|\| /, ""]]
     .map(([sinal, neutro]) => ({ alvo: `${H}lib/verbos-git.mjs`, suite: SUITE, sinal, neutro })),
+  // #709: o prefixo de 3+ (sem o `=valor`) e cada ligacao dele as tabelas; o `-f` do `switch` e o `-c<nome>` colado que nao
+  // o e; o `-C` e o um-so-nome do `branch` (e o destino do `-C`, que guarda o `git branch -C main backup`), e o valor
+  // separado do `--sort`/`--format` que nao e um nome; a normalizacao do `switch`/`tag`/`symbolic-ref`.
+  // O vermelho de cada um esta no `tests-guard-abreviaturas.mjs` (e o `-Cmain`/`-df` no `tests-bypasses.mjs`).
+  ...[[/return nome\.length >= 3 && longa\.startsWith\(nome\);/, "return nome === longa;"],
+    [/const nome = a\.split\(.{3}\)\[0\];/, "const nome = a;"],
+    [/\/\^-\[Cf\]\$\/\.test\(a\) \|\| /, "/^-C$/.test(a) || "],
+    [/\[.{9}, .{16}, .{19}\]\.some\(\(l\) => prefixoDe\(l\)\(a\)\)/, "false"],
+    [/ctx\?\.normalizaFlags\?\.\(args\.map\(\(a\) => \(\/\^-c\.\/\.test\(a\) \? .{4} : a\)\)\) \?\? args/, "args"],
+    [/(?<=normalizaFlags\?\.\()args\.map\(\(a\) => \(\/\^-c\.\/\.test\(a\) \? .{4} : a\)\)/, "args"],
+    [/ && !\(i > 0 && consome\(args\[i - 1\]\)\)/, ""],
+    [/(?<=return alvos\.length <= 1) \|\| alvos\.some\(protegido\)/, ""],
+    [/(?<=return forca && \()alvos\.length === 0 \|\| /, ""],
+    [/ \|\| \(longa !== undefined && prefixoDe\(longa\)\(a\)\)/, ""],
+    [/tem\(\/\^-\[fDMC\]\$\/, /, "tem(/^-[fDM]$/, "],
+    [/return alvos\.length <= 1 \|\| alvos\.some\(protegido\);/, "return alvos.some(protegido);"],
+    [/protegido\(alvos\[alvos\.length - 1\]\)/, "alvos.some(protegido)"],
+    [/(?<=tag: \(args, ctx\) => )\(ctx\?\.normalizaFlags\?\.\(args\) \?\? args\)/, "(args)"],
+    [/ \|\| prefixoDe\(.{10}\)\(a\)(?= \|\| prefixoDe)/, ""],
+    [/ \|\| prefixoDe\(.{9}\)\(a\)\),$/, "),"],
+    [/(?<=^ {4}if \()\(ctx\?\.normalizaFlags\?\.\(args\) \?\? args\)(?=\.some)/, "(args)"],
+    [/ \|\| prefixoDe\(.{10}\)\(a\)\)\) return true;/, ")) return true;"],
+    [/(?<=export const ehPrune = )prefixoDe\(.{9}\)/, '(a) => a === "--prune"']]
+    .map(([sinal, neutro]) => ({ alvo: `${H}lib/verbos-git.mjs`, suite: SUITE, sinal, neutro })),
+  // ... o `--prune` no guard (em qualquer branch), e as tres formas novas do directorio dado pelo ambiente.
+  { alvo: `${H}guard-protected-branch.mjs`, suite: SUITE, sinal: /if \(inv\.verbo === .{6} && inv\.args\.some\(ehPrune\)\)/, neutro: "if (false)" },
+  ...[[/(?<=const DIR_CHDIR_PREFIXO = String\.raw)`.+`(?=;)/, "`(?!)`"], [/(?<=const DIR_SUDO_GRUPO = String\.raw)`.+`(?=;)/, "`(?!)`"],
+    [/(?<=const DIR_ENV_GRUPO = String\.raw)`.+`(?=;)/, "`(?!)`"]]
+    .map(([sinal, neutro]) => ({ alvo: `${H}lib/diretorios.mjs`, suite: SUITE, sinal, neutro })),
   // A sequencia acima de 2^53: sem o tecto, o expansor esgota a memoria (o hook morre, e um hook que morre PERMITE).
   { alvo: `${H}lib/chavetas.mjs`, suite: SUITE, sinal: /if \(!\[a, b, passo\]\.every\(Number\.isSafeInteger\)\) throw DEMAIS;/, neutro: ";" },
 ];
