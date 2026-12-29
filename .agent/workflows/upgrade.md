@@ -4,8 +4,8 @@
 
 Atualiza um **derivado** com o template de origem, sem apagar o que e dele.
 
-> **E o inverso da Matriz de Propagacao** (`.agent/rules/propagation.md`): _"o template ganhou X,
-> o que trago"_. Decide por **categoria de ficheiro**, nao por uma lista de nomes, que envelhece.
+> **O inverso da Matriz de Propagacao** (`.agent/rules/propagation.md`): decide por **categoria de
+> ficheiro** (§2), nao por uma lista de nomes.
 
 ## 0. Fase 0 — mostrar e esperar
 
@@ -16,8 +16,11 @@ Mostrar: o que se traz, o que se ignora, e o diff do que ja existe. Repo **priva
 ## 1. Descobrir de que ponto o projeto partiu
 
 ```bash
-cat .agent/.template-version 2>/dev/null || echo "SEM MARCA"
+[ -d .agent ] || echo "SEM .agent/: ADOCAO"; cat .agent/.template-version 2>/dev/null || echo "SEM MARCA"
 ```
+
+> **Sem `.agent/`, parar**: nunca teve o template — nao e um upgrade, e uma **adocao** (`<clone>/.agent/scripts/adotar-template.mjs
+> --simular`; README "Already have a project?"). O `/upgrade` nao a corre, nem copia a mao (400+ ficheiros).
 
 > **`$TPL` e um clone limpo numa TAG, por projeto** (#490, #589; o resto recusa) fora do `TMPDIR`: `git clone -q --branch <tag> <url> ~/.cache/agent-template/<tag>-<projeto>` (tag e `<projeto>`: `upgrade-why`). Num sandbox: no `TMPDIR`, a 2b com `--fronteira-em`.
 
@@ -31,19 +34,19 @@ A marca traz o commit do template de onde o projeto nasceu, ou da ultima atualiz
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
 SHA=$(sed -n 's/^commit: *\([0-9a-f]\{40\}\).*/\1/p' .agent/.template-version | head -1)
-# `commit: desconhecido`, ou o do PROJETO (marca antiga de "Use this template"): resolve-se a versao no clone
+# `commit:` desconhecido ou do PROJETO (marca de "Use this template"): pela versao
 V=$(sed -n 's/^versao: *\(v[^[:space:]]*\).*/\1/p' .agent/.template-version | head -1)
 git -C "$TPL" cat-file -e "${SHA:-x}^{commit}" 2>/dev/null || SHA=$(git -C "$TPL" rev-parse -q --verify "${V:-x}^{commit}")
-# Sem baseline NAO se faz diff: e o Modo B, e nao um diff contra `HEAD` por acidente.
+# Sem baseline: o Modo B, nunca um diff contra `HEAD`.
 : "${SHA:?marca ilegivel — usar o Modo B}"
 T=$(git -C "$TPL" describe --exact-match --tags --match 'v[0-9]*' HEAD)
 git -C "$TPL" log --oneline "$SHA".."${T:?sem tag v*}"   # o que mudou desde entao
 git -C "$TPL" diff --stat "$SHA".."${T:?sem tag v*}"     # e em que ficheiros
 ```
 
-Trabalhar **so** sobre esses ficheiros: o que o projeto tem e o template nao mudou fica de fora.
+Trabalhar **so** sobre esses ficheiros.
 
-### Modo B — sem marca (nao se sabe o ponto de partida)
+### Modo B — com `.agent/`, sem marca (nao se sabe o ponto de partida)
 
 **Nao fazer diff contra o template** (porque: `upgrade-why.md` § "Porque o Modo B nao faz diff").
 
@@ -61,7 +64,7 @@ ls .agent/workflows/ ; ls "$TPL/.agent/workflows/"
 ```
 
 O que esta **ausente** e candidato a copia, **menos o que e so do template** (secao 2); na fronteira, pelo utilizador. O que
-existe nos dois decide-se por categoria na tabela da secao 2, nunca por overwrite cego.
+existe nos dois decide-se pela tabela da secao 2.
 
 ## 2. Decidir por categoria, nao por ficheiro
 
@@ -99,7 +102,7 @@ Nem toda a melhoria e aditiva: quando o template **aperta** um criterio, um proj
 deixa de passar. Nao se trazem em silencio — **dizem-se na Fase 0, com o numero que cada uma custa
 neste projeto, medido ANTES de aplicar** (porque: `upgrade-why.md` § "Porque as mudancas que REPROVAM se anunciam antes de aplicar").
 
-As classes que a reconhecem (limiar apertado, alcance alargado, verbo negado, verificacao nova sem dados) estao no `upgrade-why.md`; a lista mede-se:
+As classes que a reconhecem estao no `upgrade-why.md`; a lista mede-se:
 
 ```bash
 node "$TPL/.agent/scripts/simulate-upgrade.mjs" --projeto="$PWD"
@@ -110,7 +113,7 @@ contrario: a copia daqui e a antiga e nao conhece o modo (porque: `upgrade-why.m
 a reprovar aqui (menos o que ja falhava), o que sobra **depois** das adaptacoes mecanicas (a decidir)
 e, por ultimo, a **fronteira**. Fachada `"EsteProjeto"`: editar no staging antes do `cp`.
 
-> Nao toca neste projeto, e sai `0` com lista cheia (`upgrade-why.md`). Sem `.agent/.template-version` recusa-se: e o **Modo B** (a mao, com a tabela). No parcial tambem recusa (sai != 0).
+> Nao toca neste projeto, e sai `0` com lista cheia (`upgrade-why.md`). Recusa sem `.agent/` (aponta a adocao, §1) e sem `.agent/.template-version` (o **Modo B**, com a tabela). No parcial tambem recusa (sai != 0).
 
 ## 3. Verificar — e e aqui que o upgrade se prova
 
@@ -131,8 +134,7 @@ E a 2b outra vez: a colocacao dos jobs so se ve depois de mexer no `ci.yml`.
 Na varredura: **`SEM SUITE`** = um verificador deste projeto sem testes (escrever a suite, nao silenciar);
 **`ALVO AUSENTE`** = um verificador renomeado ou removido sem atualizar o `PARES`.
 
-Correr tambem **de uma subpasta** (`cd src && node ../.agent/scripts/...`): o mesmo resultado. Em
-Windows, confirmar num clone com CRLF.
+Tambem **de uma subpasta** (`cd src && node ../.agent/scripts/...`): o mesmo resultado; em Windows, num clone com CRLF.
 
 ## 4. Gravar o novo ponto de partida
 
@@ -149,6 +151,6 @@ Sem isto, o proximo `/upgrade` cai no Modo B. Num parcial, a flag diz onde a fro
 
 ## 5. Relatorio (Fase 5) e so depois o commit
 
-O relatorio diz o que foi trazido **por categoria**, o que foi deliberadamente ignorado e
+O relatorio diz o que foi trazido **por categoria**, o que foi ignorado e
 porque, os conflitos que exigiram integracao a mao, e o resultado dos verificadores da secao
-3 — incluindo qualquer `SEM SUITE` que tenha aparecido, que e um ticket e nao um detalhe —, as sugestoes do `check-e2e-config` por aplicar, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.
+3 — incluindo qualquer `SEM SUITE`, que e um ticket e nao um detalhe —, as sugestoes do `check-e2e-config` por aplicar, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.

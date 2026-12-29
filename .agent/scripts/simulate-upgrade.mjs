@@ -151,7 +151,10 @@ if (argProjeto) {
   const projeto = resolve(argProjeto.slice("--projeto=".length));
   console.log("\n=== Impacto deste upgrade no projeto (seccao 2b) ===\n");
   if (!existsSync(join(projeto, ".agent"))) {
-    fatal(`${projeto} nao parece um projeto derivado deste template — nao tem .agent/`);
+    // Um projeto que nunca teve o template nao se atualiza: adota-se. Sem a 2.a linha, nada apontava para la (#820).
+    fatal(`${projeto} nao parece um projeto derivado deste template — nao tem .agent/\n` +
+      `        Se nunca teve o template, nao e um upgrade: e uma ADOCAO. Na raiz do projeto, ` +
+      `\`node ${join(ROOT, ".agent/scripts/adotar-template.mjs")} --simular\` (README, "Already have a project?").`);
   }
   await vezELimpa();
   const dirAqui = criaTmp("upgrade-2b-");

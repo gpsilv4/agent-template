@@ -44,11 +44,12 @@ export function registar() {
   // derivado — que e o unico sitio onde o `/upgrade` corre. Quem seguisse a seccao a letra via
   // um `SKIP`, lia-o como "nada a medir" e avancava. Foi assim que o #75 chegou a um consumidor.
 
-  test("aponta para algo que nao e um projeto derivado -> REPROVA", () => {
+  test("aponta para algo que nao e um projeto derivado -> REPROVA, e encaminha para a adocao (#820)", () => {
     const r = contraProjeto({ projeto: { ".agent/rules/anti-patterns.md": null } });
-    // Um caminho sem `.agent/` de todo: o guarda tem de o dizer, e nao seguir a medir o vazio.
+    // Um caminho sem `.agent/` de todo: o guarda tem de o dizer, e nao seguir a medir o vazio. E dizer o que fazer: um
+    // projeto que nunca teve o template nao se atualiza, adota-se (#820: a recusa nao apontava para la).
     const fora = corre(r.tpl, ["--projeto=/caminho/que/nao/existe"]);
-    return exige(fora, { codigo: 1, inclui: ["nao parece um projeto derivado"] });
+    return exige(fora, { codigo: 1, inclui: ["nao parece um projeto derivado", "adotar-template.mjs"] });
   });
 
   test("projeto sem marca utilizavel (Modo B) -> REPROVA a dizer que nao mede", () =>
