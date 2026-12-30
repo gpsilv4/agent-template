@@ -11,7 +11,10 @@
  */
 import { pathToFileURL } from "url";
 import { join } from "path";
-import { ehDerivado } from "../lib/derivado.mjs";
+import { tmpdir } from "os";
+import { spawnSync } from "child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { ehDerivado, SINAIS_DO_TEMPLATE } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
 import { exige, contraProjeto, test, SEM_JOB } from "./harness/test-upgrade-harness.mjs";
 import { comModoCompleto } from "../lib/exemplo-ci.mjs";
@@ -129,6 +132,46 @@ function casosDaLigacao() {
 }
 
 export function registar() {
+  // --- Tem o template? (#820): a pergunta ANTES do modo. Sem nenhum sinal, a recusa aponta a adocao ---
+  //
+  // A ESPECIFICACAO, escrita aqui de proposito: lida da lib, um sinal tirado de la levava o seu caso com ele, sem vermelho.
+  const SINAIS = [".agent/.template-version", ".agent/adocao.json", ".agent/scripts/check-doc-versions.mjs"];
+  test("tem o template: a lista da lib e a especificada (#820)", () =>
+    JSON.stringify(SINAIS_DO_TEMPLATE) === JSON.stringify(SINAIS) ? [] : [`SINAIS_DO_TEMPLATE = ${JSON.stringify(SINAIS_DO_TEMPLATE)}`]);
+  // Cada sinal, SOZINHO, chega para NAO mandar para a adocao. A marca entra pelo `contraProjeto` (o resto mede-se); os
+  // outros dois, sem marca, caem no Modo B — que e o que tem de ser.
+  for (const s of SINAIS) {
+    test(`tem o template: so \`${s}\` -> nao encaminha para a adocao (#820)`, () => {
+      const marca = s === ".agent/.template-version" ? undefined : null;
+      const so = { ".agent/scripts/check-doc-versions.mjs": null, ".agent/adocao.json": null, ...(marca === null ? { [s]: "{}\n" } : {}) };
+      return exige(contraProjeto({ marca, projeto: so }), { codigo: marca === null ? 1 : 0, exclui: ["adotar-template.mjs", "nao parece um projeto derivado"] });
+    });
+  }
+  // O §1 do `upgrade.md` decide o mesmo em bash, onde nao ha import: o loop CORRE numa pasta por caso (`TP8`).
+  test("tem o template: o loop do §1 do `upgrade.md` diz ADOCAO so sem nenhum dos sinais (#820)", () => {
+    const md = leOuNull(join(import.meta.dirname, "..", "..", "workflows", "upgrade.md"));
+    if (md === null) return []; // um derivado parcial sem o `/upgrade`: nao ha §1
+    const bloco = md.split(/^## 1\. /m)[1]?.split(/^```bash$/m)[1]?.split(/^```$/m)[0] ?? "";
+    const linha = bloco.split("\n").find((l) => l.includes("ADOCAO"));
+    if (!linha) return [`o bash do §1 nao tem a linha que diz ADOCAO:\n${bloco}`];
+    const casos = [["sem .agent/", {}, true], [".agent/ alheia", { ".agent/rules/estilo.md": "x\n" }, true], ...SINAIS.map((s) => [`so ${s}`, { [s]: "x\n" }, false])];
+    const base = mkdtempSync(join(tmpdir(), "sim-up-sinais-"));
+    try {
+      return casos.flatMap(([q, fs, adocao], i) => {
+        const dir = join(base, String(i));
+        mkdirSync(dir, { recursive: true });
+        for (const [f, c] of Object.entries(fs)) {
+          mkdirSync(join(dir, f, ".."), { recursive: true });
+          writeFileSync(join(dir, f), c);
+        }
+        const r = spawnSync("bash", ["-c", linha], { cwd: dir, encoding: "utf8" });
+        return r.stdout.includes("ADOCAO") === adocao ? [] : [`${q}: ${adocao ? "devia" : "nao devia"} dizer ADOCAO (saiu ${JSON.stringify(r.stdout + r.stderr)})`];
+      });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
   // Sem settings dos DOIS lados (o template sintetico nao o tem): nenhuma nota da ligacao — o controlo da nota "sem settings".
   test("modo: projeto sem o job `guard-tests` e sem `modo:` -> parcial, explica e sai != 0", () =>
     exige(contraProjeto({ projeto: SEM_JOB }), {

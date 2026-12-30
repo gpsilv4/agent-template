@@ -12,7 +12,7 @@
  * aborta um modulo que nao regista nada) — la eles saem 0 pelo SKIP deles; os da varredura e da bateria correm.
  */
 import { spawnSync } from "child_process";
-import { mkdirSync, readdirSync } from "fs";
+import { mkdirSync, readdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
 import { registarResultado, ROOT } from "./harness/test-harness.mjs";
@@ -115,6 +115,7 @@ export function registar() {
   sitio("o simulate-upgrade `--projeto` espera depois de validar a pasta; uma pasta invalida nao espera", UPGRADE, 'console.log("\\n=== Impacto deste upgrade no projeto (seccao 2b) ===\\n");', 'console.log("\\n=== Impacto deste upgrade no projeto (seccao 2b) ===\\n"); await vezELimpa();', /^--projeto invalido/, (cx, raiz) => {
     const proj = join(cx.raiz, "derivado");
     mkdirSync(join(proj, ".agent"), { recursive: true });
+    writeFileSync(join(proj, ".agent/.template-version"), "versao: v0.0.0\n"); // um sinal do template: so a pasta e uma ADOCAO (#820)
     return [
       ...esperou(corre(cx, raiz, UPGRADE, [`--projeto=${proj}`, "--sem-esperar"]), "simulate-upgrade", ["upgrade-", "upgrade-2b-"]),
       ...naoEsperou(corre(cx, raiz, UPGRADE, [`--projeto=${join(cx.raiz, "nao-existe")}`, "--sem-esperar"]), 1, "--projeto invalido"),

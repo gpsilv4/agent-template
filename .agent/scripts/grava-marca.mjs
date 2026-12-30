@@ -35,6 +35,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHAVES, MODOS, anterior, linhasDaMarca, urlCanonico, semCredenciais, processoDe, essenciaisEmFalta, WORKFLOWS_DO_TEMPLATE } from "./lib/marca.mjs";
 import { TAG_DE_RELEASE, confirmaTemplateLimpoNumaTag } from "./lib/origem-upgrade.mjs";
+import { temOTemplate, paraAAdocao } from "./lib/derivado.mjs";
 
 const MARCA = ".agent/.template-version";
 const VERSAO_DO_TEMPLATE = ".agent/TEMPLATE_VERSION";
@@ -151,8 +152,12 @@ if (arg("projeto") !== undefined) {
   // O §4 do `/upgrade`: corre do clone do template, apontado ao projeto.
   const tpl = RAIZ;
   const raiz = resolve(arg("projeto"));
-  if (!existsSync(join(raiz, ".agent"))) fatal(`${raiz} nao tem \`.agent/\` — nao e um projeto feito com o template`);
-  if (realpathSync(raiz) === realpathSync(tpl)) fatal("--projeto= aponta para o proprio clone do template — correr da raiz do PROJETO, com `--projeto=.`");
+  // O proprio clone primeiro: e um erro de onde se corre, e nao um projeto sem o template (o `existsSync`: o `realpath` de
+  // um caminho que nao existe lanca).
+  if (existsSync(raiz) && realpathSync(raiz) === realpathSync(tpl)) fatal("--projeto= aponta para o proprio clone do template — correr da raiz do PROJETO, com `--projeto=.`");
+  // Pelos sinais do template, e nao pela pasta: com uma `.agent/` de outra ferramenta, gravava a marca (#820).
+  if (!temOTemplate((f) => existsSync(join(raiz, f))))
+    fatal(`${raiz} nao tem o template (sem \`.agent/\`, ou uma de outra ferramenta) — nao e um projeto feito com o template\n  ${paraAAdocao(tpl)}`);
   // A mesma guarda do motor e da 2b (#490, #538): a raiz, limpo (tambem o que o `status` nao ve), numa tag de release.
   const { tag } = confirmaTemplateLimpoNumaTag(tpl, fatal, { quem: "o §4 do `/upgrade` (o `grava-marca`)" });
   // `^{commit}`: numa tag anotada, o SHA da tag e o do objeto tag, e nao o do commit que o §1 compara. A tag existe
