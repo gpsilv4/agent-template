@@ -357,10 +357,10 @@ for (const [nome, opts, padrao] of [
     return espera(x.r.status === 1 && padrao.test(x.r.stderr) && x.marca === (opts.marca ?? null), `saiu ${x.r.status}: ${x.r.stderr}\n${x.marca}`);
   });
 }
-caso("§4: recusa um `--projeto=` sem `.agent/`, sem escrever", () => numaPasta((raiz) => {
-  const r = spawnSync(process.execPath, [join(ROOT, ".agent/scripts/grava-marca.mjs"), `--projeto=${raiz}`], { encoding: "utf8" });
-  return espera(r.status === 1 && /nao tem `\.agent\/`/.test(r.stderr), `saiu ${r.status}: ${r.stderr}`);
-}));
+caso("§4: recusa um `--projeto=` sem o template (sem `.agent/`, ou uma de outra ferramenta), aponta a adocao e nao escreve (#820)", () => numaPasta((raiz) => [{}, { ".agent/rules/estilo.md": "x\n", ".agent/workflows/deploy.md": "x\n" }].flatMap((alheia, i) => {
+  const r = (escreve(raiz, alheia), spawnSync(process.execPath, [join(ROOT, ".agent/scripts/grava-marca.mjs"), `--projeto=${raiz}`], { encoding: "utf8" }));
+  return espera(r.status === 1 && /nao e um projeto feito com o template/.test(r.stderr) && /adotar-template\.mjs" --simular/.test(r.stderr) && leOuNull(join(raiz, ".agent/.template-version")) === null, `${i ? ".agent/ alheia" : "sem .agent/"}: saiu ${r.status}: ${r.stderr}`);
+})));
 caso("bootstrap: recusa uma `--data` que nao e AAAA-MM-DD", () => {
   const x = correBoot({ args: ["--bootstrap", "--data=17-12-2026"] });
   return espera(x.r.status === 1 && x.r.stderr.includes("--data=17-12-2026") && x.marca === null, `saiu ${x.r.status}: ${x.r.stderr}`);

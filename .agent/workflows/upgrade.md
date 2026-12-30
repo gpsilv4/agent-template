@@ -10,16 +10,17 @@ Atualiza um **derivado** com o template de origem, sem apagar o que e dele.
 ## 0. Fase 0 — mostrar e esperar
 
 **Nada e copiado antes de aprovacao.** Um `cp -R` mal apontado apaga o que so existe aqui.
-Mostrar: o que se traz, o que se ignora, e o diff do que ja existe. Repo **privado**: ver
+Mostrar o que se traz, o que se ignora, e o diff do que ja existe. Repo **privado**: ver
 `src/docs/upgrade-derivados-privados.md`.
 
 ## 1. Descobrir de que ponto o projeto partiu
 
 ```bash
-[ -d .agent ] || echo "SEM .agent/: ADOCAO"; cat .agent/.template-version 2>/dev/null || echo "SEM MARCA"
+for f in .template-version adocao.json scripts/check-doc-versions.mjs; do [ -e ".agent/$f" ] && break; done || echo "SEM O TEMPLATE: ADOCAO"
+cat .agent/.template-version 2>/dev/null || echo "SEM MARCA"
 ```
 
-> **Sem `.agent/`, parar**: nunca teve o template — nao e um upgrade, e uma **adocao** (`<clone>/.agent/scripts/adotar-template.mjs
+> **Sem o template (nenhum dos tres; uma `.agent/` de outra ferramenta nao conta), parar**: e uma **adocao** (`<clone>/.agent/scripts/adotar-template.mjs
 > --simular`; README "Already have a project?"). O `/upgrade` nao a corre, nem copia a mao (400+ ficheiros).
 
 > **`$TPL` e um clone limpo numa TAG, por projeto** (#490, #589; o resto recusa) fora do `TMPDIR`: `git clone -q --branch <tag> <url> ~/.cache/agent-template/<tag>-<projeto>` (tag e `<projeto>`: `upgrade-why`). Num sandbox: no `TMPDIR`, a 2b com `--fronteira-em`.
@@ -29,12 +30,12 @@ Isto decide o modo. **Sem a maquinaria** (`modo: parcial` na marca; sem `modo:` 
 
 ### Modo A — com marca (`.agent/.template-version` existe)
 
-A marca traz o commit do template de onde o projeto nasceu, ou da ultima atualizacao.
+A marca traz o commit do template do nascimento, ou do ultimo upgrade.
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
 SHA=$(sed -n 's/^commit: *\([0-9a-f]\{40\}\).*/\1/p' .agent/.template-version | head -1)
-# `commit:` desconhecido ou do PROJETO (marca de "Use this template"): pela versao
+# `commit: desconhecido` ou do PROJETO (marca de "Use this template"): pela versao
 V=$(sed -n 's/^versao: *\(v[^[:space:]]*\).*/\1/p' .agent/.template-version | head -1)
 git -C "$TPL" cat-file -e "${SHA:-x}^{commit}" 2>/dev/null || SHA=$(git -C "$TPL" rev-parse -q --verify "${V:-x}^{commit}")
 # Sem baseline: o Modo B, nunca um diff contra `HEAD`.
@@ -46,15 +47,15 @@ git -C "$TPL" diff --stat "$SHA".."${T:?sem tag v*}"     # e em que ficheiros
 
 Trabalhar **so** sobre esses ficheiros.
 
-### Modo B — com `.agent/`, sem marca (nao se sabe o ponto de partida)
+### Modo B — com o template, sem marca (nao se sabe o ponto de partida)
 
 **Nao fazer diff contra o template** (porque: `upgrade-why.md` § "Porque o Modo B nao faz diff").
 
-Em vez disso, **detetar capacidades**: o que o template tem e este projeto nao, e so entao propor:
+Em vez disso, **detetar capacidades** (o que o template tem e este nao) e so entao propor:
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
-# 0. ANTES de copiar: o $TPL limpo e numa tag (o que o `grava-marca` da §4 exige)
+# 0. ANTES de copiar: o $TPL limpo e numa tag (o §4 exige-o)
 # 1. Que ficheiros o template tem que este projeto nao tem?
 (cd "$TPL" && git ls-files) | while read -r f; do [ -e "$f" ] || echo "AUSENTE: $f"; done
 # 2. Os scripts de cada lado
@@ -64,7 +65,7 @@ ls .agent/workflows/ ; ls "$TPL/.agent/workflows/"
 ```
 
 O que esta **ausente** e candidato a copia, **menos o que e so do template** (secao 2); na fronteira, pelo utilizador. O que
-existe nos dois decide-se pela tabela da secao 2.
+existe nos dois: a tabela da secao 2, nunca overwrite cego.
 
 ## 2. Decidir por categoria, nao por ficheiro
 
@@ -98,26 +99,25 @@ existe nos dois decide-se pela tabela da secao 2.
 
 ## 2b. Mudancas que REPROVAM um projeto que estava verde
 
-Nem toda a melhoria e aditiva: quando o template **aperta** um criterio, um projeto que passava
-deixa de passar. Nao se trazem em silencio — **dizem-se na Fase 0, com o numero que cada uma custa
+Nem toda a melhoria e aditiva: quando o template **aperta** um criterio, um projeto verde
+pode reprovar. Nao se trazem em silencio — **dizem-se na Fase 0, com o numero que cada uma custa
 neste projeto, medido ANTES de aplicar** (porque: `upgrade-why.md` § "Porque as mudancas que REPROVAM se anunciam antes de aplicar").
 
-As classes que a reconhecem estao no `upgrade-why.md`; a lista mede-se:
+As classes estao no `upgrade-why.md`; a lista mede-se:
 
 ```bash
 node "$TPL/.agent/scripts/simulate-upgrade.mjs" --projeto="$PWD"
 ```
 
-Corre-se **do clone do template** (`$TPL`) apontado a este projeto, e nao ao
-contrario: a copia daqui e a antiga e nao conhece o modo (porque: `upgrade-why.md` § "Porque a medicao da 2b corre do lado do TEMPLATE, apontada ao projeto"). Sai: o que **saiu** do template, o que **passa**
+Corre-se **do clone do template** (`$TPL`), apontado a este projeto: a copia daqui e a antiga e nao conhece o modo (porque: `upgrade-why.md` § "Porque a medicao da 2b corre do lado do TEMPLATE, apontada ao projeto"). Sai: o que **saiu** do template, o que **passa**
 a reprovar aqui (menos o que ja falhava), o que sobra **depois** das adaptacoes mecanicas (a decidir)
 e, por ultimo, a **fronteira**. Fachada `"EsteProjeto"`: editar no staging antes do `cp`.
 
-> Nao toca neste projeto, e sai `0` com lista cheia (`upgrade-why.md`). Recusa sem `.agent/` (aponta a adocao, §1) e sem `.agent/.template-version` (o **Modo B**, com a tabela). No parcial tambem recusa (sai != 0).
+> Nao toca neste projeto, e sai `0` com lista cheia (`upgrade-why.md`). Recusa sem o template (aponta a adocao, §1) e sem `.agent/.template-version` (o **Modo B**, com a tabela). No parcial tambem recusa (sai != 0).
 
 ## 3. Verificar — e e aqui que o upgrade se prova
 
-Depois de aplicar — **e de o utilizador aplicar a fronteira** (2b) —, correr **nesta ordem**:
+Depois de aplicar (**e de o utilizador aplicar a fronteira**, 2b), correr **nesta ordem**:
 
 ```bash
 node .agent/scripts/check-doc-versions.mjs     # paridade, orcamentos, placeholders
@@ -129,19 +129,19 @@ git add -A && node .agent/scripts/check-test-surface.mjs   # `git add` ANTES: el
 TPL=<o clone do §1>; node "$TPL/.agent/scripts/check-e2e-config.mjs" --projeto=.  # so sugere
 ```
 
-E a 2b outra vez: a colocacao dos jobs so se ve depois de mexer no `ci.yml`.
+E a 2b outra vez: a colocacao dos jobs so se ve com o `ci.yml` mexido.
 
 Na varredura: **`SEM SUITE`** = um verificador deste projeto sem testes (escrever a suite, nao silenciar);
 **`ALVO AUSENTE`** = um verificador renomeado ou removido sem atualizar o `PARES`.
 
-Tambem **de uma subpasta** (`cd src && node ../.agent/scripts/...`): o mesmo resultado; em Windows, num clone com CRLF.
+Tambem **de uma subpasta** (`cd src && node ../.agent/scripts/...`) e, em Windows, num clone com CRLF: o mesmo resultado.
 
 ## 4. Gravar o novo ponto de partida
 
 ```bash
 TPL=<caminho-para-um-CLONE-LOCAL-do-template>
 # Do clone limpo numa tag: commit, versao, template, data, processo; o modo fica (parcial: upgrade-parcial.md §6).
-# Para numa marca com um comentario ou uma chave que nao conhece (o porque vai para o `decisions.md`). Apaga o TEMPLATE_VERSION.
+# Para numa marca com um comentario ou uma chave desconhecida (o porque: `decisions.md`). Apaga o TEMPLATE_VERSION.
 node "$TPL/.agent/scripts/grava-marca.mjs" --projeto=.
 ```
 
@@ -152,5 +152,4 @@ Sem isto, o proximo `/upgrade` cai no Modo B. Num parcial, a flag diz onde a fro
 ## 5. Relatorio (Fase 5) e so depois o commit
 
 O relatorio diz o que foi trazido **por categoria**, o que foi ignorado e
-porque, os conflitos que exigiram integracao a mao, e o resultado dos verificadores da secao
-3 — incluindo qualquer `SEM SUITE`, que e um ticket e nao um detalhe —, as sugestoes do `check-e2e-config` por aplicar, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.
+porque, os conflitos integrados a mao, e o resultado dos verificadores do §3 — incluindo qualquer `SEM SUITE` (um ticket, nao um detalhe) —, as sugestoes do `check-e2e-config` por aplicar, e a fronteira por aplicar, se ficou. Aplicada, **apagar o staging** (o caminho vem na 2b) e o `$TPL`.

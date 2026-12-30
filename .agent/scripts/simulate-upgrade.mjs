@@ -61,7 +61,7 @@ import { aplicaUpgradeMecanico, leOuNull } from "./lib/upgrade-mecanico.mjs";
 import { imprimeAntesDeAprovar } from "./lib/saida-upgrade.mjs";
 import { aplicaRemovidos } from "./lib/ciclo-workflows.mjs";
 import { agentesDesatualizados } from "./lib/agentes.mjs";
-import { ehDerivado } from "./lib/derivado.mjs";
+import { ehDerivado, temOTemplate, paraAAdocao } from "./lib/derivado.mjs";
 import { criaTmp, limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo.mjs";
 import { comandosDoCI, correBateria, correNaBateria, adapta2bGuard17, medeImpactoAqui } from "./lib/medida-upgrade.mjs";
 import { montaProjetoDeOntem } from "./lib/projeto-de-ontem.mjs";
@@ -150,11 +150,11 @@ const argProjeto = process.argv.find((a) => a.startsWith("--projeto="));
 if (argProjeto) {
   const projeto = resolve(argProjeto.slice("--projeto=".length));
   console.log("\n=== Impacto deste upgrade no projeto (seccao 2b) ===\n");
-  if (!existsSync(join(projeto, ".agent"))) {
+  if (!temOTemplate((f) => existsSync(join(projeto, f)))) {
     // Um projeto que nunca teve o template nao se atualiza: adota-se. Sem a 2.a linha, nada apontava para la (#820).
-    fatal(`${projeto} nao parece um projeto derivado deste template — nao tem .agent/\n` +
-      `        Se nunca teve o template, nao e um upgrade: e uma ADOCAO. Na raiz do projeto, ` +
-      `\`node ${join(ROOT, ".agent/scripts/adotar-template.mjs")} --simular\` (README, "Already have a project?").`);
+    // Pelos sinais do template, e nao pela pasta: uma `.agent/` de outra ferramenta caia no Modo B.
+    fatal(`${projeto} nao parece um projeto derivado deste template — nao tem .agent/, ou a que tem nao e do template\n` +
+      `        ${paraAAdocao(ROOT)}`);
   }
   await vezELimpa();
   const dirAqui = criaTmp("upgrade-2b-");
