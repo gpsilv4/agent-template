@@ -21,8 +21,8 @@ export const UPGRADE = ler(".agent/workflows/upgrade.md") ?? "";
 export const PARCIAL = ler("src/docs/upgrade-parcial.md");
 const TPL_LINHA = "TPL=<caminho-para-um-CLONE-LOCAL-do-template>";
 export const GRAVA = ler(".agent/scripts/grava-marca.mjs") ?? "";
-const LIB_MARCA = ler(".agent/scripts/lib/marca.mjs") ?? "";
-const LIB_ORIGEM = ler(".agent/scripts/lib/origem-upgrade.mjs") ?? "";
+// As libs que o escritor importa, lidas dos `import` dele: a lista a mao rebentou com a lib nova do #820 (`TP8`).
+const LIBS = Object.fromEntries([...GRAVA.matchAll(/from "\.\/(lib\/[\w-]+\.mjs)"/g)].map(([, l]) => [`.agent/scripts/${l}`, ler(`.agent/scripts/${l}`) ?? ""]));
 
 /** O bloco `bash` da seccao `## 4.` do `upgrade.md`, ou `null`. */
 export function blocoDo4(texto) {
@@ -71,8 +71,7 @@ export const escreve = (raiz, ficheiros) => {
 /** O escritor (o `grava`, mutado ou nao) e a lib, e os workflows `ws`. */
 export const comEscritor = (grava, ws) => ({
   ".agent/scripts/grava-marca.mjs": grava,
-  ".agent/scripts/lib/marca.mjs": LIB_MARCA,
-  ".agent/scripts/lib/origem-upgrade.mjs": LIB_ORIGEM,
+  ...LIBS,
   ...Object.fromEntries(ws.map((w) => [`.agent/workflows/${w}.md`, `# ${w}\n`])),
 });
 // A marca de um derivado de antes do #722: a ordem antiga, e um caminho com uma palavra hex ANTES do `commit:`.

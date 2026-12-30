@@ -86,7 +86,8 @@ export const SUITES = [
   // As frases dos essenciais (#529) estao presas pelo `tests-docs-essenciais` (no `test-guards`), nos quatro sitios.
   { re: /^src\/docs\/upgrade-parcial\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   // O §4 e corrido pela suite, e o §1 tambem (a extracao do SHA).
-  { re: /^\.agent\/workflows\/upgrade\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs")] },
+  // ...e o `test-simulate-upgrade`: o `tests-medida-2b` corre o loop do §1 contra `SINAIS_DO_TEMPLATE` (#820).
+  { re: /^\.agent\/workflows\/upgrade\.md$/, verifica: [S("test-modo-upgrade.mjs"), S("check-doc-versions.mjs"), S("test-guards.mjs"), S("test-simulate-upgrade.mjs")] },
   { re: /^\.agent\/rules\/propagation\.md$/, verifica: [S("check-doc-versions.mjs"), S("test-guards.mjs")] },
   // A frase do processo minimo e lida pelo `derivado-maduro` (as duas listas) e comparada com `WORKFLOWS_MINIMO` no
   // `tests-marca`; a recusa da §2.6 e uma das frases dos essenciais.

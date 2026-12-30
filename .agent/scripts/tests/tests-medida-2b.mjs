@@ -44,11 +44,26 @@ export function registar() {
   // derivado — que e o unico sitio onde o `/upgrade` corre. Quem seguisse a seccao a letra via
   // um `SKIP`, lia-o como "nada a medir" e avancava. Foi assim que o #75 chegou a um consumidor.
 
-  test("aponta para algo que nao e um projeto derivado -> REPROVA", () => {
+  test("aponta para algo que nao e um projeto derivado -> REPROVA, e encaminha para a adocao (#820)", () => {
     const r = contraProjeto({ projeto: { ".agent/rules/anti-patterns.md": null } });
-    // Um caminho sem `.agent/` de todo: o guarda tem de o dizer, e nao seguir a medir o vazio.
+    // Um caminho sem `.agent/` de todo: o guarda tem de o dizer, e nao seguir a medir o vazio. E dizer o que fazer: um
+    // projeto que nunca teve o template nao se atualiza, adota-se (#820: a recusa nao apontava para la).
     const fora = corre(r.tpl, ["--projeto=/caminho/que/nao/existe"]);
-    return exige(fora, { codigo: 1, inclui: ["nao parece um projeto derivado"] });
+    // E a pasta que EXISTE: sem `.agent/`, e com uma `.agent/` de outra ferramenta (o Antigravity usa `rules/` e
+    // `workflows/`) — antes, esta caia no Modo B. O que decide sao os sinais do template, nao a pasta.
+    const alheia = mkdtempSync(join(tmpdir(), "sim-up-alheia-"));
+    try {
+      const vazia = corre(r.tpl, [`--projeto=${alheia}`]);
+      for (const f of ["rules/estilo.md", "workflows/deploy.md"]) {
+        mkdirSync(join(alheia, ".agent", f, ".."), { recursive: true });
+        writeFileSync(join(alheia, ".agent", f), "# de outra ferramenta\n");
+      }
+      const outra = corre(r.tpl, [`--projeto=${alheia}`]);
+      return [["inexistente", fora], ["sem .agent/", vazia], [".agent/ alheia", outra]].flatMap(([q, x]) =>
+        exige(x, { codigo: 1, inclui: ["nao parece um projeto derivado", "adotar-template.mjs"], exclui: ["Modo B"] }).map((p) => `${q}: ${p}`));
+    } finally {
+      rmSync(alheia, { recursive: true, force: true });
+    }
   });
 
   test("projeto sem marca utilizavel (Modo B) -> REPROVA a dizer que nao mede", () =>
