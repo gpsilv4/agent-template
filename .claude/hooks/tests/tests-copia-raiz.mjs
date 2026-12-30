@@ -51,6 +51,8 @@ const NEGA = [
   `unzip a.zip -d "./"`, `cp -R x/. "/Users/g/proj"`, `tar -xf a.tgz -C '/Users/g/proj'`, `cd "/Users/g/proj" && cp -R x/. .`,
   `LC_ALL=C tar -xf a.tgz`, `env FOO=1 cp -R x/. .`, `{ cp -R x/. .; }`, `\\cp -R x/. .`, `exec tar -xf a.tgz`,
   `rsync -av /tmp/tpl/ . --exclude node_modules`, `cp -R "$TPL" .`, `echo \\"$PWD" "; tar -xf a.tgz`,
+  // A continuacao a meio do verbo: a shell junta as duas linhas (o 2.o leitor do #711; passava).
+  `c\\\np -R x/. .`, `ta\\\nr -xf a.tgz`,
 ];
 
 /** Num subdirectorio (`src`), o `..` e a raiz. */
@@ -76,11 +78,11 @@ const ABERTO = [
   ["um destino antepassado da raiz", `cp -R x/. ..`], ["o destino numa variavel", `cp -R x/. "$D"`],
   ["um directorio incerto (`cd -`)", `cd /tmp && cd - && cp -R x/. .`], ["dentro de um `bash -c`", `bash -c 'cp -R /tmp/x/. .'`],
   ["o `7z`", `7z x a.7z`], ["o `cpio`", `cpio -id < a.cpio`],
-  // Do 1.o leitor do PR: as ferramentas que o `VERBOS` nao conhece, o `$(...)` sem aspas (o `normalizaCaminhos` mascara
-  // os interiores), e o `git checkout <ref> -- .`, que reescreve a fronteira por outro caminho (outra classe: issue proprio).
+  // Do 1.o leitor do PR: as ferramentas que o `VERBOS` nao conhece, e o `$(...)` sem aspas (o `normalizaCaminhos` mascara
+  // os interiores). O `git checkout <ref> -- .` que aqui estava fechou-se no #711 (`tests-checkout-raiz.mjs`).
   ["o `xargs`", `ls *.tgz | xargs tar -xf`], ["o `find -exec`", `find . -name a.tgz -exec tar -xf {} \\;`],
   ["o `python3 -m zipfile`", `python3 -m zipfile -e a.zip .`], ["o `degit`", `npx degit owner/tpl . --force`],
-  ["dentro de um `$(...)` sem aspas", `n=$(unzip -o a.zip | wc -l)`], ["o `git checkout <ref> -- .`", `git checkout tpl/main -- .`],
+  ["dentro de um `$(...)` sem aspas", `n=$(unzip -o a.zip | wc -l)`],
 ];
 
 /** O bash copia a arvore numa caixa com a fronteira falsa: o `settings.json` mudou? E o efeito que o `NEGA` trava. */

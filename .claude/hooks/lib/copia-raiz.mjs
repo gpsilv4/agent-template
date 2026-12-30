@@ -17,7 +17,9 @@
  * O QUE FICA ABERTO (testado como tal no `tests-copia-raiz.mjs`): um destino ANTEPASSADO da raiz (`cp -R x/. ..` a partir
  * da raiz: a copia cai fora do repo, so com `x/<repo>/` dentro chegava la); um destino numa variavel (`cp -R x "$D"`); um
  * directorio incerto (`cd -`, um `popd` sem `pushd`); o `cpio`, o `7z`, o `xargs`/`find -exec`, o `python3 -m zipfile`
- * e o `degit`; a copia dentro de um `bash -c '...'` ou de um `$(...)` sem aspas; e o `git checkout <ref> -- .`.
+ * e o `degit`; e a copia dentro de um `bash -c '...'` ou de um `$(...)` sem aspas. O `git checkout <ref> -- .` e o
+ * `git restore` da raiz sao a mesma classe por outro caminho: o `checkout-raiz.mjs` (#711), com uma leitura que falha
+ * fechada.
  */
 import { normalizaCaminhos, raizEscrita, relativo, semCitacoes } from "./caminhos.mjs";
 
@@ -30,11 +32,12 @@ const NAO_ESCAPADA = String.raw`(?<=(?:^|[^\\])(?:\\\\)*)`;
 const RAIZ_CITADA = new RegExp(String.raw`${NAO_ESCAPADA}"(\$(?:\{PWD\}|PWD|__RAIZ__)(?:\/\.?)?)"`, "g");
 /** Uma palavra simples citada (`"."`, `"/abs/repo"`): sem espacos, expansoes nem separadores, as aspas nao mudam nada. */
 const PALAVRA_CITADA = new RegExp(String.raw`${NAO_ESCAPADA}(["'])([^\s"'$\x60\\;&|<>()]*)\1`, "g");
-/** Uma continuacao de linha (a barra nao escapada antes da mudanca de linha): a shell junta as duas linhas. */
-const CONTINUACAO = new RegExp(String.raw`${NAO_ESCAPADA}\\\r?\n`, "g");
+/** Uma continuacao de linha (a barra nao escapada antes da mudanca de linha): a shell junta as duas linhas. Tambem do
+ *  `checkout-raiz.mjs` (#711). */
+export const CONTINUACAO = new RegExp(String.raw`${NAO_ESCAPADA}\\\r?\n`, "g");
 
-/** Uma redireccao (`2>/dev/null`, `>`, `&>`, `2>&1`); sozinha, o alvo e a palavra seguinte. */
-const REDIRECCAO = /^(?:\d*|&)[<>]{1,2}[&|!]?/;
+/** Uma redireccao (`2>/dev/null`, `>`, `&>`, `2>&1`); sozinha, o alvo e a palavra seguinte. Tambem do `checkout-raiz.mjs`. */
+export const REDIRECCAO = /^(?:\d*|&)[<>]{1,2}[&|!]?/;
 /** O que fica antes do verbo e nao e ele: uma atribuicao, um grupo, uma negacao, um `exec`. */
 const ANTES_DO_VERBO = /^(?:[A-Za-z_]\w*=.*|\{|!|exec)$/;
 /** As opcoes do `rsync` com o valor na palavra seguinte (`--exclude node_modules`): o valor nao e um operando. */
@@ -122,14 +125,16 @@ export function destinos(toks) {
  * @returns {boolean}
  */
 export function copiaParaARaiz(texto, ctx = {}) {
-  if (!VERBOS.test(texto)) return false;
+  // A continuacao sai sem deixar nada: a shell junta as duas linhas (`c\<LF>p -R x/. .` e um `cp`; 2.o leitor do #711).
+  const junto = texto.replace(CONTINUACAO, "");
+  if (!VERBOS.test(junto)) return false;
   let achou = false;
   // O `if (!achou)` e o que faz a cadeia negar: sem ele, o comando seguinte (`cp -R x/. . && ls`) repunha o `false`.
   const visita = (toks, dir) => {
     // Sem a barra final (`./`, `$PWD/`): o `relativo` le `./` como `./`, e nao como a raiz.
     if (!achou) achou = destinos(toks).some((d) => relativo(d.replace(/(?<=.)\/+$/, ""), dir, ctx) === "");
   };
-  const lido = raizEscrita(texto.replace(CONTINUACAO, " ")).replace(RAIZ_CITADA, "$1").replace(PALAVRA_CITADA, "$2");
+  const lido = raizEscrita(junto).replace(RAIZ_CITADA, "$1").replace(PALAVRA_CITADA, "$2");
   normalizaCaminhos(semCitacoes(lido), { ...ctx, visita });
   return achou;
 }

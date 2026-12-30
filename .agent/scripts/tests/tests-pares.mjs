@@ -36,6 +36,7 @@ export function registar() {
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-chavetas.mjs"), join(dir, "lib/pares-chavetas.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-branches.mjs"), join(dir, "lib/pares-branches.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-copia-raiz.mjs"), join(dir, "lib/pares-copia-raiz.mjs"));
+    copyFileSync(join(ROOT, ".agent/scripts/lib/pares-checkout-raiz.mjs"), join(dir, "lib/pares-checkout-raiz.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-invocacoes-git.mjs"), join(dir, "lib/pares-invocacoes-git.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-publicos.mjs"), join(dir, "lib/pares-publicos.mjs"));
     copyFileSync(join(ROOT, ".agent/scripts/lib/pares-simuladores.mjs"), join(dir, "lib/pares-simuladores.mjs"));

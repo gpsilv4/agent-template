@@ -40,6 +40,7 @@ export { contextoFronteira, executaCrase } from "./caminhos.mjs";
 import { escritaDoBloco, FRONTEIRA, NOMEIA, PALAVRAS_DE_BLOCO, resto } from "./fronteira-dados.mjs";
 import { comandos } from "./comandos.mjs";
 import { copiaParaARaiz } from "./copia-raiz.mjs";
+import { restauraARaiz } from "./checkout-raiz.mjs";
 import { expandeChavetas, expandeShell } from "./chavetas.mjs";
 import { aJusante, inlineDe } from "./posicao.mjs";
 import { recebeDe } from "./recebe.mjs";
@@ -142,14 +143,23 @@ const MAX_EXECUTADOS = 16;
  *  palavra e a do valor do `PWD`/`HOME`), cada uma julgada. `rm -rf ${X:-<f>}` e `"${PWD:?}/<f>"` passavam. */
 function julga(cru, ctx, dentroDoGit = false) {
   const r = julgaUm(cru, ctx, dentroDoGit, false);
-  if (r || !cru.includes("{")) return r;
-  const sh = expandeShell(cru);
-  if (sh.demais) return nega("chavetas-demais");
-  for (const t of sh.leituras) {
-    const r2 = julgaUm(t, ctx, dentroDoGit, true);
-    if (r2) return r2;
+  if (r) return r;
+  const leituras = [cru];
+  if (cru.includes("{")) {
+    const sh = expandeShell(cru);
+    if (sh.demais) return nega("chavetas-demais");
+    for (const t of sh.leituras) {
+      const r2 = julgaUm(t, ctx, dentroDoGit, true);
+      if (r2) return r2;
+      leituras.push(t);
+    }
   }
-  return null;
+  // Por ULTIMO (#711): um `git checkout`/`git restore` de um pathspec que cobre a fronteira sem a nomear, em cada leitura (o
+  // leitor das invocacoes parte nas chavetas: `{.,src}` so se ve expandido). Depois das outras regras, para a fronteira
+  // nomeada (`git checkout main -- .claude/hooks`) ficar com o rotulo dela.
+  // O que o git executa (um alias `!`, o `rebase -x`) corre na raiz da arvore, e nao no `cwd` da sessao (2.o leitor, medido).
+  const ctxR = dentroDoGit && ctx?.raiz ? { ...ctx, cwd: ctx.raiz, prefixo: "" } : ctx;
+  return leituras.some((t) => restauraARaiz(t, ctxR)) ? nega("checkout-da-raiz") : null;
 }
 
 /** O codigo citado, sem aspas e barras e com os corpos de heredoc, nomeia a fronteira depois das chavetas e dos parametros

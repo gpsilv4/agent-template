@@ -381,8 +381,12 @@ export function razaoDe(condicao, crase = false) {
   const inline = rotulo === "codigo-inline" || (rotulo === "citado-mas-executado" && verbo === "inline");
   const chavetas = rotulo === "chavetas-demais" ? NOTA_CHAVETAS : ""; // nega sem a fronteira no comando: dizer porque (#656)
   const copia = rotulo === "copia-para-a-raiz" ? NOTA_COPIA : ""; // tambem nega sem a nomear (#705)
-  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas + copia;
+  const checkout = rotulo === "checkout-da-raiz" ? NOTA_CHECKOUT : ""; // idem, pelo git (#711)
+  return (opaca ? RAZAO_OPACA : RAZAO_FRONTEIRA) + (inline ? NOTA_INLINE : "") + (crase ? NOTA_CRASE : "") + chavetas + copia + checkout;
 }
+const NOTA_CHECKOUT = " Aqui foi um `git checkout`/`git restore` de um pathspec que CONTEM a raiz (`.`, `:/`, um glob, so exclusoes): " +
+  "repoe o `.claude/` e o `.githooks/` da ref ou do indice. Nomear as pastas a restaurar (`git restore --source=<ref> src docs`), ou pedir ao utilizador. " +
+  "Se o `.` era uma subpasta: o directorio nao se sabe depois de um `;`, um `|`, um bloco ou uma variavel — usar `cd <pasta> && git ...` ou `git -C <pasta> ...`.";
 const NOTA_COPIA = " Aqui foi uma COPIA de uma arvore para a raiz do repo (`cp -R`, `rsync -a`, `tar -x`, `unzip`, `ditto`): traz o " +
   "`.claude/` e o `.githooks/` da origem por cima dos daqui. Extrair ou copiar para uma pasta fora do repo, e trazer so o que nao e fronteira.";
 const NOTA_CHAVETAS = " Aqui foram as CHAVETAS ou os PARAMETROS: mais de 256 palavras numa palavra, 64 KB no comando, 32 niveis " +

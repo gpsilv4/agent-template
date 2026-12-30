@@ -52,7 +52,7 @@ export const PARES_DA_COPIA_PARA_A_RAIZ = [
     [/else if \(curta && a\.startsWith\(curta\) && !a\.startsWith\(.{4}\)\) out\.push/, "else if (false) out.push"],
     // Como o texto se le: os verbos, a continuacao, a raiz e as palavras citadas, a aspa escapada, a barra final, a cadeia.
     [/(?<=const VERBOS = )\/.+\/(?=;)/, "/(?!)/"],
-    [/texto\.replace\(CONTINUACAO, .{3}\)/, "texto"],
+    [/(?<=const junto = )texto\.replace\(CONTINUACAO, .{2}\)/, "texto"],
     [/\.replace\(RAIZ_CITADA, .{4}\)/, ""],
     [/\.replace\(PALAVRA_CITADA, .{4}\)/, ""],
     [/(?<=const NAO_ESCAPADA = String\.raw).+(?=;)/, "``"],

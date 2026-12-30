@@ -10,6 +10,7 @@
 import { PARES_DAS_CHAVETAS } from "./pares-chavetas.mjs"; // os das chavetas (#656), no fim deste bloco
 import { PARES_DO_GUARD_DOS_BRANCHES } from "./pares-branches.mjs"; // os do #704 (e o da cabeca opaca do #607), depois deles
 import { PARES_DA_COPIA_PARA_A_RAIZ } from "./pares-copia-raiz.mjs"; // os do #705, no fim
+import { PARES_DO_CHECKOUT_DA_RAIZ } from "./pares-checkout-raiz.mjs"; // os do #711, depois deles
 import { PARES_DAS_INVOCACOES_GIT } from "./pares-invocacoes-git.mjs"; // os do `invocacoes-git.mjs` (#719), a meio do bloco
 export const PARES_DOS_HOOKS = [
   {
@@ -345,5 +346,5 @@ export const PARES_DOS_HOOKS = [
     neutro,
   })),
   ...PARES_DAS_CHAVETAS,
-  ...PARES_DO_GUARD_DOS_BRANCHES, ...PARES_DA_COPIA_PARA_A_RAIZ,
+  ...PARES_DO_GUARD_DOS_BRANCHES, ...PARES_DA_COPIA_PARA_A_RAIZ, ...PARES_DO_CHECKOUT_DA_RAIZ,
 ];
