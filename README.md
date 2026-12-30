@@ -316,6 +316,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
     │   ├── pares-chavetas.mjs  <- ...and, at the end of that block, the boundary's brace expansion (#656) and the root written as `$PWD`/`$(pwd)` (#669)
     │   ├── pares-branches.mjs  <- ...and, after those, the branch guard's fail-open fixes (#704, #709)
     │   ├── pares-copia-raiz.mjs <- ...and a tree copied into the repo root (#705)
+    │   ├── pares-checkout-raiz.mjs <- ...and a `git checkout`/`restore` of the repo root (#711)
     │   ├── pares-invocacoes-git.mjs <- ...and, in the middle of that block, the git verb and the branch guard's wrappers (#639, #607; moved out at 500 lines, #719)
     │   ├── pares-publicos.mjs  <- ...and for the commit-msg and the forbidden names (#375)
     │   ├── pares-simuladores.mjs <- ...and for the two simulators and their libs (#400)
@@ -457,6 +458,9 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
 │   │                                  lexer `comandos`, brace expansion `chavetas`, the
 │   │                                  command position `posicao`, who runs stdin as code
 │   │                                  `recebe`, a tree copied into the root `copia-raiz`,
+│   │                                  a checkout/restore of the root `checkout-raiz`
+│   │                                  and its pathspec glob, matched without a RegExp
+│   │                                  `glob-git`,
 │   │                                  what `sg`/`flock`/`script`/`watch` run
 │   │                                  `shell-por-argumento`,
 │   │                                  and their import-free leaf
@@ -498,6 +502,7 @@ Guard 25 fails without one (in a `parcial` project, which has no guards, the `/u
 │       ├── tests-textos-publicos-cabeca.mjs <- A gh/git behind a head with flags (`env -u FOO gh`, `sudo -D dir`) (#565)
 │       ├── tests-textos-publicos-falha.mjs <- An exception analysing a command that publishes denies (#705)
 │       ├── tests-copia-raiz.mjs    <- A tree copied into the repo root (`cp -R x/. .`, `tar -xf`, `unzip`) (#705)
+│       ├── tests-checkout-raiz.mjs <- A `git checkout`/`restore` of the repo root (`git checkout tpl -- .`, `:/`, a glob) (#711)
 │       ├── tests-atribuicoes.mjs   <- bash and env assignments read the same way in every hook (#546)
 │       ├── tests-equals.mjs        <- The zsh EQUALS (`=git`, `=bash`) read by the three guards (#567)
 │       ├── tests-modificadores-zsh.mjs <- The zsh precommand modifiers (`noglob`, `nocorrect`, `-`) in the three guards (#606)

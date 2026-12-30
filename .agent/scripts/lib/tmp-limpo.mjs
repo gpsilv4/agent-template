@@ -141,6 +141,8 @@ export const PREFIXOS_DE_TESTE = [
   "pwd669-test-",
   // Do `tests-copia-raiz.mjs` (#705): a caixa onde o bash copia uma arvore para a raiz, para provar que reescreve.
   "copia705-test-",
+  // Do `tests-checkout-raiz.mjs` (#711): o repo git onde o `checkout`/`restore` da raiz reescreve a fronteira.
+  "checkout711-test-",
   // Do `tests-donos-medidos.mjs` (#553): as duas copias falsas e a suite que diz o TMPDIR de cada worker.
   "donos-corredor-",
   // Do `tests-suites-em-paralelo.mjs` (#337): as suites falsas e o registo partilhado. A simulacao de

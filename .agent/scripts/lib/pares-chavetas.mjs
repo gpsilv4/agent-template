@@ -40,7 +40,8 @@ export const PARES_DAS_CHAVETAS = [
   // As ligacoes no `julga`: as duas leituras, o `demais`, a leitura expandida, e o portao do ramo citado (so na expandida,
   // sem as aspas, com os corpos).
   // (Desde o #664 a leitura expandida e a do `expandeShell`: o `demais` e o ciclo das leituras tem os pares mais abaixo.)
-  ...[[/if \(r \|\| !cru\.includes\(.{3}\)\) return r;/, "return r;"],
+  // (Desde o #711 o portao e um bloco: as leituras juntam-se para o checkout da raiz, que pergunta por ultimo.)
+  ...[[/if \(cru\.includes\(.{3}\)\) \{/, "if (false) {"],
     [/const r2 = julgaUm\(t, ctx, dentroDoGit, true\);/, "const r2 = null;"], [/expandida && citadoExpande\(texto, ctx\)/, "false"],
     [/expandeChavetas\(semAspas\(texto\)/, "expandeChavetas((texto)"], [/\{ corpos: true \}\)\);/, "{ corpos: false }));"],
     [/\(\(e\) => e\.demais \|\| /, "((e) => "]]
