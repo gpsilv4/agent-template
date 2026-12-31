@@ -15,6 +15,9 @@ export const PARES_DOS_GUARDS = [
     sinal: /(?<![\w.$])warn\(/,
     neutro: "(() => {})(",
   },
+  // O `listDir` com a extensao vazia (#749): sem o ramo, `slice(0, -0)` dava nomes vazios e o Guard 13 nao lia os hooks
+  // do git. O neutro e o `slice` de antes; o caso do hook com um placeholder no `tests-placeholders` fica vermelho.
+  { alvo: ".agent/scripts/check-doc-versions.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=\.map\(\(f\) => )\(ext \? f\.slice\(0, -ext\.length\) : f\)/, neutro: "f.slice(0, -ext.length)" },
   {
     // Modulo do Guard 11, extraido do check-doc-versions.mjs. Tem de estar aqui: os avisos
     // vivem neste ficheiro, e sem a entrada a varredura cobriria 652 das 911 linhas

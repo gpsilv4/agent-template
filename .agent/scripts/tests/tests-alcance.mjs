@@ -71,7 +71,7 @@ const listDir = (rel, ext) => {
   try {
     return readdirSync(join(ROOT, rel), { withFileTypes: true })
       .filter((e) => e.isFile() && e.name.endsWith(ext))
-      .map((e) => e.name.slice(0, -ext.length));
+      .map((e) => (ext ? e.name.slice(0, -ext.length) : e.name)); // sem extensao, o nome inteiro (#749)
   } catch {
     return [];
   }
