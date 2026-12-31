@@ -22,6 +22,7 @@ O agente atualiza as tabelas **pelo nome da seccao** — nunca assumindo posicao
 
 **O formato dos blocos** (o `check-backlog` verifica-o e reprova, #445):
 - **Um bloco** e uma tabela com as colunas `Ordem` e `ID`, seja qual for o titulo. A `Ordem` **e** a ordem de execucao, e a ordem das linhas: cresce linha a linha, sem repetidos. Os saltos sao permitidos, porque fechar tira a linha. Ao reordenar, renumerar. A ordem nao se escreve em prosa.
+- **A ordem dos blocos** e tambem a de execucao: o bloco em curso fica em primeiro no Plano de Sprints, e a vista segue a ordem do ficheiro (nao reordena as colunas, #712).
 - **A `Prioridade`** e uma coluna opcional, que o guarda nao le. Como no Jira, o valor (Priority) e a ordem (Rank) sao campos diferentes: "importante, mas depois" e informacao.
 - **"A Fazer" e o em curso:** um ticket passa a ele quando comeca a Fase 0. O "Pendente" ainda nao comecou.
 - **O "Depende de"** so tem IDs, em maiusculas (um `b2` nao conta). Cada ID tem de existir, e se esta aberto tem de vir ANTES: num bloco anterior, ou no mesmo com `Ordem` menor. Uma dependencia fechada nao conta.
@@ -92,7 +93,7 @@ o caso que o `/debug` e o `/refactor` mandam registar):
   6. **Trabalho nao planeado**: listar o que NAO estava no sprint e criar tickets com IDs antes do commit
 - So depois perguntar: _"Queres que atualize a documentacao, faca commit e crie o PR?"_
 - Ao concluir, perguntar: _"Sprint X concluido. Queres avancar para o Sprint Y?"_
-- Remover a seccao do sprint concluido de `backlog.md` (os items ja estao no Historico) e adicionar uma linha ao "Sprints Fechados (Indice)" em `backlog-archive.md`
+- Remover a seccao do sprint concluido de `backlog.md` (os items ja estao no Historico) e adicionar uma linha ao "Sprints Fechados (Indice)" em `backlog-archive.md`, no mesmo passo que arquiva o ultimo ticket: o `check-backlog` diz (NOTE) um sprint sem tickets, e reprova-o se ja estiver no indice (#712)
 
 **Quando o utilizador reporta um novo bug ou pede uma melhoria:**
 - Propor criacao de item no backlog com ID, descricao, esforco e sprint sugerido

@@ -298,7 +298,7 @@ caso("uma gaveta sem cartoes nao aparece (os Pendentes vazios, o 'Sem bloco' sem
   return [...espera(!html.includes('id="g-pendentes"') && !html.includes('id="g-blocos"'), "uma gaveta vazia"), ...espera(html.includes('id="g-sem-bloco"'), "o B1 orfao: o 'Sem bloco' tem de aparecer")];
 });
 caso("os pedidos: os tres rotulos curtos, e o nome acessivel com o pedido inteiro", () => [
-  ...espera(rotuloDe("passa o B1 a A Fazer") === "→ A Fazer" && rotuloDe("fecha o B1 como Concluido") === "✓ Concluido" && rotuloDe("cancela o B1") === "✕ Cancelar", "os rotulos"),
+  ...espera(rotuloDe("passa o B1 a A Fazer") === "▶ Comecar" && rotuloDe("fecha o B1 como Concluido") === "✓ Concluido" && rotuloDe("cancela o B1") === "✕ Cancelar", "os rotulos"),
   ...espera(vista().includes('aria-label="copiar o pedido: cancela o B1">✕ Cancelar</button>'), "o aria-label"),
 ]);
 caso("E dependencia de: nem o proprio, nem uma linha riscada; e um ID repetido no Historico da um so detalhe", () => {
@@ -447,7 +447,7 @@ caso("os pedidos estao em cada cartao aberto, com o texto do estado", () => {
   // O botao tem o rotulo curto e o pedido inteiro no `title` (e no JSON, que e o que se copia).
   return [
     ...espera(/href="#t-B2"[^]*?title="copiar: fecha o B2 como Concluido" aria-label="[^"]*">✓ Concluido</.test(html), "o do A Fazer"),
-    ...espera(/href="#t-B1"[^]*?title="copiar: passa o B1 a A Fazer" aria-label="[^"]*">→ A Fazer</.test(html), "o do Pendente"),
+    ...espera(/href="#t-B1"[^]*?title="copiar: passa o B1 a A Fazer" aria-label="[^"]*">▶ Comecar</.test(html), "o do Pendente"),
     ...espera(html.includes('"pedidos":["passa o B1 a A Fazer","cancela o B1"]'), "o texto que se copia, no JSON"),
     // Em CADA cartao aberto (dos dois quadros): os botoes sao os do pedidosDe do estado dele, pela ordem.
     ...[...html.matchAll(/<li class="cartao" data-i="\d+"[^>]*?( data-curso)?><a class="abre" href="#t-(\w+)">[^]*?<\/li>/g)].flatMap((m) => {
