@@ -24,7 +24,10 @@ export function gitIsolado(base = process.env) {
 function foto(gitDir) {
   const h = createHash("sha256");
   for (const f of readdirSync(gitDir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath ?? e.path, e.name)).sort()) {
-    h.update(`${f}\0`).update(readFileSync(f));
+    // Um ficheiro que some entre a listagem e a leitura (um `.lock`) entra so pelo nome: a lista ja o conta.
+    let conteudo = "";
+    try { conteudo = readFileSync(f); } catch (e) { if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e; }
+    h.update(`${f}\0`).update(conteudo);
   }
   return h.digest("hex");
 }
@@ -45,6 +48,9 @@ export function escreveNoIsco(corre) {
     const env = gitIsolado();
     execFileSync("git", ["init", "-q", isco], { env, stdio: "ignore" });
     execFileSync("git", ["-C", isco, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "isco"], { env, stdio: "ignore" });
+    // Sem manutencao automatica no isco: o commit do controlo sem isolamento lancava-a em segundo plano, e ela criava e
+    // apagava um `maintenance.lock` enquanto o `foto` lia (ENOENT no CI, #715).
+    for (const [k, v] of [["maintenance.auto", "false"], ["gc.auto", "0"]]) execFileSync("git", ["-C", isco, "config", k, v], { env, stdio: "ignore" });
     const gitDir = join(isco, ".git");
     const antes = foto(gitDir);
     let erro = null;
