@@ -17,6 +17,7 @@ import { dirname, join } from "path";
 import { tmpdir } from "os";
 import { registarResultado } from "./harness/test-harness.mjs";
 import { VARIAVEL } from "../lib/nomes-proibidos.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -45,8 +46,8 @@ function comRepo(fn) {
     }
     writeFileSync(join(dir, "lista"), `${NOME}\n`);
     const env = {
-      ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))),
-      GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C", GIT_EDITOR: "true", [VARIAVEL]: join(dir, "lista"),
+      ...gitIsolado(),
+      LC_ALL: "C", GIT_EDITOR: "true", [VARIAVEL]: join(dir, "lista"),
     };
     const corre = (cwd, a) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", ...a], { cwd, env, encoding: "utf8" });
     corre(raiz, ["init", "-q", "-b", "trabalho"]);

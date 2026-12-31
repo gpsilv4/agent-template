@@ -100,8 +100,9 @@ export const SUITES = [
   { re: /^src\/docs\/exemplos\/ci-sem-maquinaria\.yml$/, verifica: [S("test-ci-exemplo.mjs"), S("test-simulate-upgrade.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/tests\/harness\/(?:casos-salto-cache|casos-dependabot-exemplo|casos-modo-completo)\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
   // O `gitIsolado` (#611) e das fixtures git de todas as suites que o importam (#707), e das do `repo-descartavel`, que
-  // o usa: o `test-guards` (nomes proibidos, portao do CI), o `test-test-surface` e o `test-simulate-upgrade`.
-  { re: /^\.agent\/scripts\/tests\/harness\/git-isolado\.mjs$/, verifica: [S("test-ci-exemplo.mjs"), S("test-adotar-template.mjs"), S("test-release-da-tag.mjs"), S("test-textos-publicos.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-simulate-upgrade.mjs"), S("test-modo-upgrade.mjs")] },
+  // o usa: o `test-guards` (nomes proibidos, portao do CI), o `test-test-surface` e o `test-simulate-upgrade`. O #715 levou-o
+  // as restantes (o commit-msg, o simulador do derivado, a vista, a varredura) e ao `escreveNoIsco`, que elas chamam.
+  { re: /^\.agent\/scripts\/tests\/harness\/git-isolado\.mjs$/, verifica: [S("test-ci-exemplo.mjs"), S("test-adotar-template.mjs"), S("test-release-da-tag.mjs"), S("test-textos-publicos.mjs"), S("test-guards.mjs"), S("test-test-surface.mjs"), S("test-simulate-upgrade.mjs"), S("test-modo-upgrade.mjs"), S("test-commit-msg.mjs"), S("test-simulate-derived.mjs"), S("test-backlog-board-cli.mjs"), S("test-mutation-sweep.mjs")] },
   { re: /^\.agent\/scripts\/tests\/harness\/expressoes-ci\.mjs$/, verifica: [S("test-ci-exemplo.mjs")] },
   // O `comModoCompleto` (#487: saiu do harness para o simulador o poder importar) serve o exemplo, o caso de ponta a ponta
   // da 2b (#477), o derivado privado do `simulate-derived` (#487) e o Guard 22 (#534, os marcadores desde o #545): os

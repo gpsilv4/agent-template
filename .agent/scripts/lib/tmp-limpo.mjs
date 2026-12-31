@@ -107,6 +107,8 @@ export const PREFIXOS_DE_TESTE = [
   "guard-test-",
   "guard-synth-",
   "commit-msg-test-",
+  // Do `escreveNoIsco` (`tests/harness/git-isolado.mjs`, #715): o repo isco que uma fixture git nao pode tocar.
+  "isco-git-",
   // Do `tests-varredura-shards.mjs` (#308): o portao pela linha de comando le relatorios de uma pasta.
   "shards-test-",
   // Do `tests-portao-ci.mjs` (#347, PR B): o shell do portao `Guard Tests` corre num repo git descartavel.

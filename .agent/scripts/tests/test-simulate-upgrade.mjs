@@ -32,7 +32,8 @@ import { dirname, join } from "path";
 import { CONSTANTES_DO_PROJETO } from "../lib/upgrade-mecanico.mjs";
 // Os construtores de fixture vivem no harness: a suite passou as 500 linhas e a catraca do
 // Guard 17 exigiu a divisao antes de a deixar crescer mais. Ver `test-upgrade-harness.mjs`.
-import { git, corre, exige, cenario, limpa, templateSintetico, pontaAPonta, test, resumo } from "./harness/test-upgrade-harness.mjs";
+import { git, repo, corre, exige, cenario, limpa, templateSintetico, pontaAPonta, test, resumo } from "./harness/test-upgrade-harness.mjs";
+import { escreveNoIsco } from "./harness/git-isolado.mjs";
 import { registar as registarMotor } from "./tests-upgrade-motor.mjs";
 import { registar as registarMedida2b } from "./tests-medida-2b.mjs";
 import { registar as registarForaDoTemplate } from "./tests-upgrade-fora-do-template.mjs";
@@ -68,6 +69,13 @@ registarOrigem();
 // o simulador correr ate ao fim — e e so assim que os seus proprios caminhos de recusa (a
 // customizacao da fixture, a derivacao dos comandos, a adaptacao do Guard 17) ficam medidos.
 // A varredura de mutacao apontou-os um a um como nao cobertos; nenhum apareceu numa leitura.
+
+// Um `GIT_DIR` herdado (#715): o repo da fixture (`init`, `config`, `add`, `commit`, `tag`) fica nela, e o do `GIT_DIR`
+// nao muda. O `repo()` regista a pasta para o `resumo()` a limpar.
+test("fixture: o `repo()` nao escreve no repo de um `GIT_DIR` herdado (#715)", () => {
+  const r = escreveNoIsco((gitBase) => repo({ comTag: "v1.0.0", gitBase }));
+  return !r.mudou && !r.erro ? [] : [JSON.stringify(r)];
+});
 
 // O archive vazio: a tag aponta para um commit sem ficheiros nenhuns, e o template so aparece
 // depois dela. E a unica forma de chegar a esse caminho sem partir o git de proposito.

@@ -14,6 +14,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readdirSync } from
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
+import { gitIsolado } from "./git-isolado.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const SIMULADOR = join(ROOT, ".agent/scripts/simulate-derived.mjs");
@@ -54,7 +55,7 @@ export const pacoteCi = (comandos) =>
  *  fixture usa o prefixo do PROJETO de proposito: e ele que a numeracao aqui exercita. */
 export const ap = (n) => "AP" + n;
 
-export function fixture({ stubFalha = null, sobraPlaceholder = false, bootstrapQuebrado = false, semFase0R = null, semStubs = false, ciAusente = false, jobRenomeado = false, ciSemComandos = false, comandoExtra = false, segredosAninhados = false, apTemplate = false, semConfig = false, configOutraForma = false, semGuardTamanhos = false, tetosOutraForma = false, stubExigeSemBootstrap = false, gitSemResposta = false, ciExtra = "", extra = {}, bootstrapExtra = "", semDocsReadme = null, semPrivacidade = null } = {}) {
+export function fixture({ stubFalha = null, sobraPlaceholder = false, bootstrapQuebrado = false, semFase0R = null, semStubs = false, ciAusente = false, jobRenomeado = false, ciSemComandos = false, comandoExtra = false, segredosAninhados = false, apTemplate = false, semConfig = false, configOutraForma = false, semGuardTamanhos = false, tetosOutraForma = false, stubExigeSemBootstrap = false, gitSemResposta = false, gitBase = process.env, ciExtra = "", extra = {}, bootstrapExtra = "", semDocsReadme = null, semPrivacidade = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sim-test-"));
   const w = (rel, body) => {
     const p = join(dir, rel);
@@ -201,8 +202,10 @@ export function fixture({ stubFalha = null, sobraPlaceholder = false, bootstrapQ
   if (gitSemResposta) w(".git", "gitdir: /nao/existe\n");
   else {
     w(".gitignore", ".claude/state/\nRELATORIO-*.md\n");
-    execFileSync("git", ["init", "-q"], { cwd: dir });
-    execFileSync("git", ["config", "core.excludesFile", "/dev/null"], { cwd: dir });
+    // Sem os `GIT_*` de quem corre (#715): com um `GIT_DIR` herdado, o `init` e o `config` iam para o repo dele. A
+    // `gitBase` e o ambiente de onde se parte (o caso do isco passa-lhe um `GIT_DIR`).
+    execFileSync("git", ["init", "-q"], { cwd: dir, env: gitIsolado(gitBase) });
+    execFileSync("git", ["config", "core.excludesFile", "/dev/null"], { cwd: dir, env: gitIsolado(gitBase) });
   }
   return dir;
 }

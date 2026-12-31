@@ -23,6 +23,7 @@ import { rmSync, existsSync, readFileSync } from "fs";
 import { aplica } from "../lib/patch.mjs";
 import { COMANDOS, ap, fixture, pacoteCi } from "./harness/test-derived-harness.mjs";
 import { casosDosDocs } from "./harness/casos-derivado-docs.mjs";
+import { escreveNoIsco } from "./harness/git-isolado.mjs";
 import { join } from "path";
 
 let passed = 0;
@@ -430,6 +431,12 @@ caso('patch: padrao com flag `g` nao alterna resultados entre chamadas', () => {
   const a = aplica('const X = false;', g, 'const X = false;');
   const b = aplica('const X = false;', g, 'const X = false;');
   return a.estado === b.estado ? [] : [`duas chamadas iguais deram ${a.estado} e depois ${b.estado}`];
+});
+
+// Um `GIT_DIR` herdado (#715): o repo da fixture (`init`, `config`) fica nela, e o do `GIT_DIR` nao muda.
+caso("fixture: nao escreve no repo de um `GIT_DIR` herdado (#715)", () => {
+  const r = escreveNoIsco((gitBase) => rmSync(fixture({ gitBase }), { recursive: true, force: true }));
+  return !r.mudou && !r.erro ? [] : [JSON.stringify(r)];
 });
 
 // --- A `--skips` sobre o derivado maduro (#308, parte 3) ---------------------------

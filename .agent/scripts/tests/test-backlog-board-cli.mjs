@@ -12,6 +12,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, r
 import { tmpdir } from "os";
 import { join } from "path";
 import { ACTIVE_OK, ARCHIVE_OK } from "./harness/test-backlog-harness.mjs";
+import { escreveNoIsco, gitIsolado } from "./harness/git-isolado.mjs";
 
 const SCRIPTS = join(import.meta.dirname, "..");
 const LIBS = ["backlog-itens.mjs", "backlog-calculo.mjs", "backlog-regras.mjs", "backlog-vista.mjs", "backlog-vista-pecas.mjs", "backlog-vista-assets.mjs"];
@@ -31,10 +32,11 @@ async function caso(nome, fn) {
   }
 }
 const espera = (cond, msg) => (cond ? [] : [msg]);
-const git = (dir, args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+// O `git` das fixtures sem os `GIT_*` de quem corre (#715); a `base` e de onde se parte (o caso do isco da-lhe um `GIT_DIR`).
+const git = (dir, args, base = process.env) => spawnSync("git", args, { cwd: dir, encoding: "utf8", env: gitIsolado(base) });
 
 /** Uma copia do CLI e das libs, com o backlog valido, num repo git com a vista no `.gitignore` (ou sem git). */
-function sandbox({ gitignore = true, comGit = true } = {}) {
+function sandbox({ gitignore = true, comGit = true, gitBase = process.env } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "board-test-"));
   mkdirSync(join(dir, ".agent/scripts/lib"), { recursive: true });
   mkdirSync(join(dir, ".agent/context"), { recursive: true });
@@ -43,7 +45,7 @@ function sandbox({ gitignore = true, comGit = true } = {}) {
   writeFileSync(join(dir, ".agent/context/backlog.md"), ACTIVE_OK);
   writeFileSync(join(dir, ".agent/context/backlog-archive.md"), ARCHIVE_OK);
   if (comGit) {
-    git(dir, ["init", "-q"]);
+    git(dir, ["init", "-q"], gitBase);
     if (gitignore) writeFileSync(join(dir, ".gitignore"), `${SAIDA}\n${SAIDA}.tmp\n`);
   }
   return dir;
@@ -366,6 +368,20 @@ for (const sinal of ["SIGTERM", "SIGINT"]) {
       return [...espera(v.p.exitCode === 0, `saiu ${v.p.exitCode} (${v.p.signalCode})`), ...espera(final.includes("volte a gerar depois de mexer") && final.includes('"vigiar":false'), "a pagina final ainda vigia")];
     }));
 }
+
+// Um `GIT_DIR` herdado (#715): o `init` e o `add` da fixture ficam nela, e o repo do `GIT_DIR` nao muda.
+await caso("fixture: nao escreve no repo de um `GIT_DIR` herdado (#715)", async () => {
+  const r = escreveNoIsco((gitBase) => {
+    const dir = sandbox({ gitBase });
+    try {
+      const a = git(dir, ["add", ".gitignore"], gitBase);
+      if (a.status !== 0) throw new Error(`o add saiu ${a.status}: ${a.stderr}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  return espera(!r.mudou && !r.erro, JSON.stringify(r));
+});
 
 console.log(`\n  ${passed} passaram, ${falhas.length} falharam.`);
 process.exit(falhas.length ? 1 : 0);

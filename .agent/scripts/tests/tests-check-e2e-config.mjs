@@ -21,6 +21,7 @@ import { registarResultado, ROOT } from "./harness/test-harness.mjs";
 import { blocosTs } from "../lib/blocos-md.mjs";
 import { ehDerivado } from "../lib/derivado.mjs";
 import { leOuNull } from "../lib/ficheiros.mjs";
+import { gitIsolado } from "./harness/git-isolado.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error("tests-check-e2e-config.mjs nao e um entry point: nao corre testes por si.\nCorrer `node .agent/scripts/tests/test-guards.mjs`.");
@@ -47,9 +48,11 @@ function corre(ficheiros, { args, semPackage = false, git = false } = {}) {
       mkdirSync(dirname(join(raiz, rel)), { recursive: true });
       writeFileSync(join(raiz, rel), c);
     }
-    if (git) spawnSync("git", ["init", "-q"], { cwd: raiz });
+    // Sem os `GIT_*` de quem corre (#715): com um `GIT_DIR` herdado, o `init` deixava a fixture sem `.git` e o `status`
+    // lia o repo do `GIT_DIR`.
+    if (git) spawnSync("git", ["init", "-q"], { cwd: raiz, env: gitIsolado() });
     const r = spawnSync(process.execPath, [SCRIPT, ...(args ?? [`--projeto=${raiz}`])], { encoding: "utf8" });
-    const estado = git ? spawnSync("git", ["status", "--porcelain"], { cwd: raiz, encoding: "utf8" }).stdout : "";
+    const estado = git ? spawnSync("git", ["status", "--porcelain"], { cwd: raiz, encoding: "utf8", env: gitIsolado() }).stdout : "";
     return { code: r.status, out: `${r.stdout}${r.stderr}`, estado };
   } finally {
     rmSync(raiz, { recursive: true, force: true });
