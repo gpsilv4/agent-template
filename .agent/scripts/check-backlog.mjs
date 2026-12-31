@@ -8,7 +8,9 @@
  *   - IDs duplicados (um item deve viver num so ficheiro);
  *   - items fechados (Concluido/Cancelado) esquecidos no ficheiro ativo;
  *   - o formato (#445, `lib/backlog-regras.mjs`): a `Ordem` de cada bloco, o "Depende de", as linhas riscadas, os
- *     Pendentes sem Sprint (e a coluna `Nota`) e o Historico lido pelo nome das colunas.
+ *     Pendentes sem Sprint (e a coluna `Nota`) e o Historico lido pelo nome das colunas;
+ *   - um sprint sem tickets (#712): ja no indice dos Sprints Fechados reprova (a seccao ficou); fora dele e uma NOTE,
+ *     que se diz e nao reprova (falta o fecho, um estado de passagem).
  *
  * Tolerante a template vazio: linhas-placeholder (sem ID) sao ignoradas,
  * nunca rebenta em tabelas por preencher.
@@ -83,6 +85,8 @@ const warn = (msg) => {
 const calc = calcula(active, archiveRaw, { ACTIVE, ARCHIVE });
 const { avisos, g, countable, expectedPct, expectedFilled } = calc;
 for (const a of avisos) warn(a.msg);
+// Uma NOTE diz-se e nao reprova (#712): nao conta nos `warnings`.
+for (const n of calc.notas) console.log(`  NOTE  ${n}`);
 
 if (CORRIGIR && avisos.length) {
   const { texto, problemas } = corrige(active, calc);

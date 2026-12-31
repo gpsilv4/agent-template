@@ -87,7 +87,8 @@ export function pedidosDe(estado, id) {
 
 /** O rotulo curto de um pedido, para o botao do cartao (o texto inteiro e o que se copia). */
 export function rotuloDe(pedido) {
-  if (pedido.startsWith("passa")) return "→ A Fazer";
+  // "Comecar" e nao "→ A Fazer" (#712): o botao diz o que a pessoa faz; o texto copiado continua a dizer o Estado.
+  if (pedido.startsWith("passa")) return "▶ Comecar";
   if (pedido.startsWith("fecha")) return "✓ Concluido";
   return "✕ Cancelar";
 }

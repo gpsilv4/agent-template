@@ -11,7 +11,7 @@
  */
 
 import { leBacklog, norm, semAcentos, idDe, tableRows, section, SECTIONS, ID_LIKE, OPEN_STATES, CLOSED_STATES } from "./backlog-itens.mjs";
-import { regrasDoBacklog } from "./backlog-regras.mjs";
+import { notasDoBacklog, regrasDoBacklog } from "./backlog-regras.mjs";
 
 /**
  * Um backlog que nao existe (`null`) ou so com espacos: nao ha nada a validar, e e um erro (#477). Um so predicado para
@@ -167,6 +167,8 @@ export function calcula(active, archiveRaw, { ACTIVE, ARCHIVE }) {
   // 3b) As regras que nao sao contagens (#445 PR 2): a Ordem, o "Depende de", o arquivo, os riscados, os Pendentes.
   //     Todas reprovam, e nenhuma e `derivado`: o `--corrigir` nao lhes toca.
   for (const msg of regrasDoBacklog(lido, { ACTIVE, ARCHIVE })) warn(msg);
+  // O que se diz sem reprovar (#712): um sprint sem tickets por fechar. Fora dos `avisos`: nem conta, nem o `--corrigir` o ve.
+  const notas = notasDoBacklog(lido, { ACTIVE, ARCHIVE });
 
   // --- Totais globais ---
   const g = { pendente: 0, "a fazer": 0, concluido: 0, cancelado: 0, total: 0 };
@@ -283,5 +285,5 @@ export function calcula(active, archiveRaw, { ACTIVE, ARCHIVE }) {
     if (largura !== 20) warn(`Barra: tem ${largura} blocos, esperados 20 (20 blocos = 100%)`);
   }
 
-  return { avisos, counts, g, countable, expectedPct, expectedFilled };
+  return { avisos, notas, counts, g, countable, expectedPct, expectedFilled };
 }

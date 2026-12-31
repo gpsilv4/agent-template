@@ -151,7 +151,8 @@ const ATIVO_RICO_SOLTO = ATIVO_RICO.replace("# 📚 Tickets Abertos", "## Notas 
 
 // O resultado do `calcula` ANTES do refactor (capturado em `d0d07e9`). Nao se edita a mao: se mudar, e o
 // comportamento que mudou. O PR 2 do #445 acrescentou UMA linha a cada cenario (a tabela com Ordem e sem ID), prevista
-// na Fase 0 dele antes de implementar; mais nenhuma mudou.
+// na Fase 0 dele antes de implementar; mais nenhuma mudou. O #712 acrescentou o campo `notas` (as NOTE, que nao reprovam):
+// vazio aqui, porque a fixture nao tem nenhum sprint sem tickets; nenhum aviso mudou.
 const CONGELADO = {
   rico: {
     avisos: [
@@ -176,6 +177,7 @@ const CONGELADO = {
     {"msg": "Barra: 6 blocos preenchidos != esperado 5 (de 20)", "derivado": true},
     ],
     ...{"counts": {"Bugs": {"pendente": 3, "a fazer": 1, "concluido": 2, "cancelado": 0, "total": 6}, "UX": {"pendente": 1, "a fazer": 1, "concluido": 0, "cancelado": 1, "total": 3}, "Divida Tecnica": {"pendente": 0, "a fazer": 0, "concluido": 1, "cancelado": 0, "total": 2}, "Features": {"pendente": 2, "a fazer": 0, "concluido": 0, "cancelado": 0, "total": 2}}, "g": {"pendente": 6, "a fazer": 2, "concluido": 3, "cancelado": 1, "total": 13}, "countable": 12, "expectedPct": 25, "expectedFilled": 5},
+    notas: [],
   },
   solto: { avisos: [
     {"msg": "Bugs: item \"B2\" tem Esforco \"XL\" — esperado S, M ou L (ver a legenda do backlog)", "derivado": false},

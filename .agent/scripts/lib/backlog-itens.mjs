@@ -207,7 +207,10 @@ export function tabelasDe(texto) {
     const tabela = linhas.slice(i, f);
     const iCab = tabela.findIndex((l) => !/^\|[\s|:-]+\|?$/.test(l.trim()));
     const corpo = tabela.filter((_, k) => k !== iCab).join("\n");
-    out.push({ inicio: i, cabecalho: tableHeader(tabela.join("\n")) ?? [], linhas: tableRows(corpo) });
+    // As linhas de celulas todas vazias (o modelo do template, #712): o `tableRows` deita-as fora, e sem as contar uma
+    // tabela so com o cabecalho e uma com o modelo por preencher davam o mesmo `[]`.
+    const placeholders = tabela.filter((l, k) => k !== iCab && /^\|[\s|]*$/.test(l.trim()) && /\|.*\|/.test(l)).length;
+    out.push({ inicio: i, cabecalho: tableHeader(tabela.join("\n")) ?? [], linhas: tableRows(corpo), placeholders });
     i = f - 1;
   }
   return out;
@@ -303,6 +306,8 @@ function blocos(active) {
       // esta (com a enfase do meio): e para mostrar. O `> Fecho:` le-se para a vista; o guarda nao o usa.
       objetivo: /^>\s*[*_]*Objetivo[*_]*\s*:[*_]*\s*(.*)$/im.exec(prefacio)?.[1].trim() ?? null,
       fecho: /^>\s*[*_]*Fecho[*_]*\s*:[*_]*\s*(.*)$/im.exec(prefacio)?.[1].trim() ?? null,
+      // So o cabecalho e o separador (#712): o que fica quando sai a ultima linha. O modelo vazio e uma linha-nota nao contam.
+      vazio: t.linhas.length === 0 && t.placeholders === 0,
       linhas: t.linhas.map((cells) => {
         const idCelula = pelaColuna(cab, cells, "id");
         return {
