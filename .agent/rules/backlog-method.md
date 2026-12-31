@@ -92,7 +92,7 @@ o caso que o `/debug` e o `/refactor` mandam registar):
   6. **Trabalho nao planeado**: listar o que NAO estava no sprint e criar tickets com IDs antes do commit
 - So depois perguntar: _"Queres que atualize a documentacao, faca commit e crie o PR?"_
 - Ao concluir, perguntar: _"Sprint X concluido. Queres avancar para o Sprint Y?"_
-- Remover a seccao do sprint concluido de `backlog.md` (os items ja estao no Historico) e adicionar uma linha ao "Sprints Fechados (Indice)" em `backlog-archive.md`
+- Remover a seccao do sprint concluido de `backlog.md` (os items ja estao no Historico) e adicionar uma linha ao "Sprints Fechados (Indice)" em `backlog-archive.md`, no mesmo passo que arquiva o ultimo ticket: o `check-backlog` diz (NOTE) um sprint sem tickets, e reprova-o se ja estiver no indice (#712)
 
 **Quando o utilizador reporta um novo bug ou pede uma melhoria:**
 - Propor criacao de item no backlog com ID, descricao, esforco e sprint sugerido

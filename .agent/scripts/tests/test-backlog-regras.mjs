@@ -5,9 +5,11 @@
  * (`ACTIVE_OK`/`ARCHIVE_OK`), que nao da nenhuma regra: cada caso reescreve-a num sitio, e afirma que o texto MUDOU
  * (um `replace` que nao casa e silencioso, e o caso deixava de testar o que diz).
  */
-import { ACTIVE_OK, ARCHIVE_OK } from "./harness/test-backlog-harness.mjs";
+import { rmSync } from "fs";
+import { ACTIVE_OK, ARCHIVE_OK, sandbox, writeF, run } from "./harness/test-backlog-harness.mjs";
 import { leBacklog } from "../lib/backlog-itens.mjs";
-import { regrasDoBacklog } from "../lib/backlog-regras.mjs";
+import { regrasDoBacklog, notasDoBacklog, chaveDeSprint } from "../lib/backlog-regras.mjs";
+import { geraVista } from "../lib/backlog-vista.mjs";
 import { calcula } from "../lib/backlog-calculo.mjs";
 
 let passed = 0;
@@ -164,6 +166,90 @@ caso("um ID valido mais comprido (UX15) nao avisa; um riscado tem a sua regra, e
   ...calado({ arquivo: [["| F1 | Feature", "| UX15 | Feature"]] }),
   ...avisa({ ativo: [["| B1 | Pendente |", "| ~~B1~~ | Pendente |"]] }, ["a linha de B1 esta riscada"]),
 ]);
+
+console.log("\n  9) O sprint sem tickets (#712)\n");
+// A fixture tem o "Sprint 2" com o B2 e o UX1, e o indice com o S1. Tirar as duas linhas deixa a tabela so com o cabecalho
+// e o separador: o que fica quando o ultimo ticket sai. Os casos afirmam as NOTE (`notas`) e os avisos (`regras`).
+const notas = (ativo, arquivo = ARCHIVE_OK) => notasDoBacklog(leBacklog(ativo, arquivo), NOMES);
+const SEM_LINHAS = [BLOCO + "\n", ""];
+const NO_INDICE = (nome) => ["| S1 | primeiro | v0.1.0 |", `| S1 | primeiro | v0.1.0 |\n| ${nome} | segundo | v0.2.0 |`];
+/** As notas devem conter cada `inclui`, e mais nenhuma. */
+function anota({ ativo = [], arquivo = [] }, inclui) {
+  const a = troca(ACTIVE_OK, ativo);
+  const r = troca(ARCHIVE_OK, arquivo);
+  const ns = notas(a.t, r.t);
+  const erros = [...a.naoCasou, ...r.naoCasou].map((d) => `a fixture nao tem: ${JSON.stringify(d)}`);
+  for (const frase of inclui) if (!ns.some((n) => n.includes(frase))) erros.push(`faltou a nota: ${frase}\n            tenho: ${JSON.stringify(ns)}`);
+  if (ns.length !== inclui.length) erros.push(`esperava ${inclui.length} nota(s), tenho ${ns.length}: ${JSON.stringify(ns)}`);
+  return erros;
+}
+caso("CONTROLO: a fixture valida (o Sprint 2 com tickets) nao da nota nenhuma", () => anota({}, []));
+caso("um sprint sem tickets e fora do indice: uma NOTE, e nenhuma regra reprova", () => [
+  ...anota({ ativo: [SEM_LINHAS] }, ['"Sprint 2 — o que esta aberto" nao tem tickets — se o sprint acabou, falta o fecho']),
+  ...calado({ ativo: [SEM_LINHAS] }),
+]);
+caso("um sprint sem tickets e ja no indice (S2): reprova, e a nota cala-se", () => [
+  ...avisa({ ativo: [SEM_LINHAS], arquivo: [NO_INDICE("S2")] }, ['"Sprint 2 — o que esta aberto" nao tem tickets e ja esta no indice de Sprints Fechados de backlog-archive.md']),
+  ...anota({ ativo: [SEM_LINHAS], arquivo: [NO_INDICE("S2")] }, []),
+]);
+caso("CONTROLO: com tickets e com o S2 no indice, nao reprova (so o vazio conta)", () => calado({ arquivo: [NO_INDICE("S2")] }));
+caso("CONTROLO: o S3 no indice nao fecha o Sprint 2 (fica a nota)", () => [
+  ...calado({ ativo: [SEM_LINHAS], arquivo: [NO_INDICE("S3")] }),
+  ...anota({ ativo: [SEM_LINHAS], arquivo: [NO_INDICE("S3")] }, ["se o sprint acabou, falta o fecho"]),
+]);
+// Os tres pares medidos nos derivados (Fase 0 do #712), e um que NAO e o mesmo sprint.
+caso("a chave do sprint casa as familias medidas nos derivados, e nao confunde 3B com 3C", () => {
+  const e = [];
+  const mesmo = [["Sprint 2 — o que esta aberto", "S2"], ["Sprint Gestao diaria 3", "Gestão diária 3"], ["Sprint 3C (o fecho)", "Sprint 3C"], ["**Sprint 4**", "S4"], ["🚀 Sprint 5", "5"], ["2. Sprint 6", "S6"], ["1. _Sprint 7_", "S7"], ["Sprint 2.1", "2.1"]];
+  for (const [a, b] of mesmo) if (chaveDeSprint(a) !== chaveDeSprint(b) || !chaveDeSprint(a)) e.push(`"${a}" e "${b}" deviam casar: ${chaveDeSprint(a)} / ${chaveDeSprint(b)}`);
+  for (const [a, b] of [["Sprint 3C", "Sprint 3B"], ["Sprint Gestao diaria 3", "Gestao diaria 2"], ["Sprint 2", "S12"], ["Sprint 1", "2.1"], ["Sprint 1", "0.1"]]) if (chaveDeSprint(a) === chaveDeSprint(b)) e.push(`"${a}" e "${b}" nao deviam casar`);
+  return e;
+});
+caso("o nome por extenso no indice tambem fecha (Gestao diaria 3)", () =>
+  avisa({ ativo: [SEM_LINHAS, ["### Sprint 2 — o que esta aberto", "### Sprint Gestao diaria 3"]], arquivo: [NO_INDICE("Gestão diária 3")] }, ['"Sprint Gestao diaria 3" nao tem tickets e ja esta no indice']));
+caso("o modelo vazio do template (| | | |) e uma linha-nota sem ID nao contam como sprint sem tickets", () => [
+  ...anota({ ativo: [[BLOCO, "| | | | | |"]] }, []),
+  ...anota({ ativo: [[BLOCO, "| | | Sprint sem trabalho agendado | | |"]] }, []),
+]);
+// O leitor independente do #712: um indice sem a coluna `Sprint` (`| # | Nome |`) nao fecha pelo ordinal; e um sprint com
+// duas tabelas so e vazio se as duas o forem, e diz-se uma vez.
+const SEM_COLUNA = ["| Sprint | Descricao | Versao |\n|--------|-----------|--------|\n| S1 | primeiro | v0.1.0 |", "| # | Descricao | Versao |\n|---|-----------|--------|\n| 2 | primeiro | v0.1.0 |"];
+caso("um indice sem a coluna Sprint nao fecha (o ordinal 2 nao e o Sprint 2): fica a nota", () => [
+  ...calado({ ativo: [SEM_LINHAS], arquivo: [SEM_COLUNA] }),
+  ...anota({ ativo: [SEM_LINHAS], arquivo: [SEM_COLUNA] }, ["se o sprint acabou"]),
+]);
+const SEGUNDA = (linhas) => ["| 2 | UX1 | melhorar algo | S | B2 |\n", `| 2 | UX1 | melhorar algo | S | B2 |\n\n| Ordem | ID | Descricao | Esforco | Depende de |\n|-------|-----|-----------|---------|------------|\n${linhas}`];
+caso("um sprint com tickets numa tabela e a 2.a so com o cabecalho: sem nota", () => anota({ ativo: [SEGUNDA("")] }, []));
+caso("a 1.a tabela do sprint so com o cabecalho e os tickets na 2.a: sem nota (decide o heading)", () => [
+  ...anota({ ativo: [SEGUNDA(BLOCO), SEM_LINHAS] }, []),
+  ...calado({ ativo: [SEGUNDA(BLOCO), SEM_LINHAS] }),
+]);
+caso("CONTROLO: as duas tabelas do sprint sem tickets: uma nota, no heading (e nao na tabela 2)", () =>
+  anota({ ativo: [SEGUNDA(""), SEM_LINHAS] }, ['"Sprint 2 — o que esta aberto" nao tem tickets']));
+caso("um bloco vazio que nao e sprint nao da nota", () => anota({ ativo: [SEM_LINHAS, ["### Sprint 2 — o que esta aberto", "### Proximo bloco"]] }, []));
+caso("o check-backlog imprime a NOTE e sai 0; com o sprint no indice, WARN e sai 1", () => {
+  const e = [];
+  const dir = sandbox();
+  try {
+    writeF(dir, ".agent/context/backlog.md", troca(ACTIVE_OK, [SEM_LINHAS]).t);
+    let r = run(dir);
+    if (r.code !== 0 || !r.out.includes('  NOTE  .agent/context/backlog.md: "Sprint 2') || r.out.includes("  WARN  ")) e.push(`a NOTE: exit ${r.code}\n${r.out}`);
+    writeF(dir, ".agent/context/backlog-archive.md", troca(ARCHIVE_OK, [NO_INDICE("S2")]).t);
+    r = run(dir);
+    if (r.code !== 1 || !r.out.includes("  WARN  ") || !r.out.includes("sprint fechado: tirar a seccao") || r.out.includes("  NOTE  ")) e.push(`o WARN: exit ${r.code}\n${r.out}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return e;
+});
+caso("a vista: o sprint sem tickets diz o que falta, em destaque; com tickets, nao", () => {
+  const html = (a, r = ARCHIVE_OK) => geraVista(leBacklog(a, r), calcula(a, r, NOMES), { agora: new Date("2026-12-31T12:00:00Z") });
+  const e = [];
+  if (!html(troca(ACTIVE_OK, [SEM_LINHAS]).t).includes('<p class="vazio por-fechar">Sem tickets — se o sprint acabou, falta o fecho.</p>')) e.push("faltou o 'falta o fecho'");
+  if (!html(troca(ACTIVE_OK, [SEM_LINHAS]).t, troca(ARCHIVE_OK, [NO_INDICE("S2")]).t).includes('<p class="vazio por-fechar">Sprint fechado: tirar a seccao do backlog.</p>')) e.push("faltou o 'Sprint fechado'");
+  if (html(ACTIVE_OK).includes("por-fechar\">")) e.push("o controlo (com tickets) tem o destaque");
+  return e;
+});
 
 console.log(`\n  ${passed} passaram, ${falhas.length} falharam.`);
 process.exit(falhas.length ? 1 : 0);

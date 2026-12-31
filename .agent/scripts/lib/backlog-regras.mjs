@@ -10,7 +10,7 @@
  * NAO REPETE O QUE JA SE DIZ: um Estado desconhecido, um `Concluido` no ativo, um ID duplicado ou um ID dos Pendentes
  * que nenhuma tabela por tipo cobre ja tem aviso no `calcula`; aqui nao se diz outra vez.
  */
-import { ID_LIKE, OPEN_STATES, norm } from "./backlog-itens.mjs";
+import { ID_LIKE, OPEN_STATES, ehSprint, norm } from "./backlog-itens.mjs";
 
 /** A `Ordem` de uma linha de bloco: um inteiro, ou `null` (nao e um numero). Com a mesma tolerancia a enfase do ID e
  *  do Estado (`**1**`), e sem os `~~` de uma linha riscada (a regra 6 ja diz o riscado). */
@@ -18,6 +18,43 @@ const ordemDe = (celula) => {
   const v = norm((celula ?? "").replace(/~~/g, ""));
   return /^\d+$/.test(v) ? Number(v) : null;
 };
+
+/** O nome de um sprint para comparar o bloco com o indice "Sprints Fechados" (#712): o texto antes do ` — ` ou do ` (`,
+ *  sem enfase, acentos nem maiusculas, sem o numero de lista (`2. `, e nao o `2.` de um `2.1`) ou o emoji que o `ehSprint`
+ *  tolera, sem o `Sprint ` inicial, e `S1` le-se `1`. Os pares medidos nos derivados: `Sprint 2`/`S2`,
+ *  `Sprint Gestao diaria 3`/`Gestao diaria 3`. */
+export const chaveDeSprint = (s) =>
+  norm(String(s ?? "").split(/\s+[—(]/)[0])
+    .replace(/^\d+\.(?!\d)\s*/, "")
+    .replace(/^\p{Extended_Pictographic}\S*\s*/u, "")
+    .replace(/^_+/, "")
+    .replace(/^sprint\s+/, "")
+    .replace(/^s(?=\d)/, "")
+    .trim();
+
+/** O heading de um bloco: o titulo sem o ` (tabela N)` que o leitor acrescenta a 2.a tabela debaixo do mesmo heading. */
+const headingDe = (titulo) => titulo.replace(/ \(tabela \d+\)$/, "");
+
+/** Um sprint sem tickets (#712): `null` (nao e sprint, ou tem linhas), `"fechado"` (o nome ja esta no indice dos Sprints
+ *  Fechados — a seccao devia ter saido), ou `"a fechar"` (falta o fecho: o passo do `backlog-method.md`). Decide-se pelo
+ *  HEADING: com duas tabelas debaixo do mesmo sprint, so e vazio se todas o forem, e diz-se uma vez (na 1.a). O indice le-se
+ *  so pela coluna `Sprint`: sem ela a chave e "" (e a de um titulo de sprint nunca o e), logo nao ha "fechado", so a NOTE
+ *  (o lado que nao bloqueia). */
+export function sprintVazio(bloco, lido) {
+  if (!bloco?.vazio || !ehSprint(bloco.titulo) || headingDe(bloco.titulo) !== bloco.titulo) return null;
+  if ((lido.blocos ?? []).some((b) => headingDe(b.titulo) === bloco.titulo && !b.vazio)) return null;
+  const k = chaveDeSprint(bloco.titulo);
+  return (lido.sprintsFechados ?? []).some((s) => chaveDeSprint(s.sprint) === k) ? "fechado" : "a fechar";
+}
+
+/** O que se diz e NAO reprova (#712): um sprint sem tickets e por fechar e um estado de passagem legitimo (acabou de sair
+ *  a ultima linha), e nao um erro; o `check-backlog` imprime-o como NOTE. Nao afirma que os tickets fecharam: "vazio" e
+ *  "sem linhas", e um sprint acabado de abrir tambem o e. */
+export function notasDoBacklog(lido, { ACTIVE, ARCHIVE }) {
+  return lido.blocos
+    .filter((b) => sprintVazio(b, lido) === "a fechar")
+    .map((b) => `${ACTIVE}: "${b.titulo}" nao tem tickets — se o sprint acabou, falta o fecho (backlog-method.md: a linha no indice de ${ARCHIVE} e a seccao sai daqui)`);
+}
 
 /**
  * @param {ReturnType<import("./backlog-itens.mjs").leBacklog>} lido
@@ -149,6 +186,13 @@ export function regrasDoBacklog(lido, { ACTIVE, ARCHIVE }) {
     problemas.push(`${ACTIVE}: o heading dos Pendentes sem Sprint nao tem tabela — a do template tem as colunas ID, Descricao, Esforco e Nota`);
   } else if (!lido.encontradas.notaNosPendentes) {
     problemas.push(`${ACTIVE}: a tabela dos Pendentes sem Sprint nao tem a coluna \`Nota\` — a razao de estar parqueado vive nela (renomear a coluna)`);
+  }
+
+  // 9) Um sprint sem tickets que ja esta no indice dos Sprints Fechados (#712): o fecho fez-se e a seccao ficou.
+  for (const b of lido.blocos) {
+    if (sprintVazio(b, lido) === "fechado") {
+      problemas.push(`${ACTIVE}: "${b.titulo}" nao tem tickets e ja esta no indice de Sprints Fechados de ${ARCHIVE} — sprint fechado: tirar a seccao do backlog`);
+    }
   }
 
   return problemas;

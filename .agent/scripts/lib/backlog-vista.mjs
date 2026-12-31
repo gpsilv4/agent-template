@@ -19,6 +19,7 @@
 import { createHash } from "crypto";
 import { CLOSED_STATES, ID_LIKE, OPEN_STATES, SECTIONS, norm, ehSprint } from "./backlog-itens.mjs";
 import { CSS, JS_CORPO } from "./backlog-vista-assets.mjs";
+import { sprintVazio } from "./backlog-regras.mjs";
 
 import { escapa, urlSegura, jsonSeguro, faixaDeErro, FAIXA_RE, renderTexto, tituloDe, pedidosDe, rotuloDe, passaFiltro, vistaParou, normalizaFimDeLinha, comparaCelulas, prioridadesDe, SEM_PRIORIDADE } from "./backlog-vista-pecas.mjs";
 // Quem le a vista (o CLI, as suites) importa daqui: o gerador continua a ser a porta de entrada.
@@ -78,6 +79,8 @@ function colunasDaVista(lido) {
     sprint: ehSprint(b.titulo),
     objetivo: b.objetivo,
     fecho: b.fecho,
+    // Um sprint sem tickets (#712): "a fechar" (falta o fecho) ou "fechado" (ja no indice: a seccao ficou).
+    vazioEstado: sprintVazio(b, lido),
     // Um ciclo so (verificar e marcar na mesma passagem): o mesmo ID duas vezes no mesmo bloco da um cartao.
     cartoes: ordena([...unicos(b.linhas).map((l) => cartaoDe(l.idLimpo, { ordemLinha: l.ordem, dependeDeLinha: l.dependeDe, prioridadeLinha: l.prioridade })), ...riscadas(b.linhas)]),
   }));
@@ -187,7 +190,9 @@ export function geraVista(lido, calculo, { agora, vigiar = false, erro = null, b
       const fecho = col.fecho ? `<p class="fecho">${renderTexto(col.fecho, ids)}</p>` : "";
       const cartoes = col.cartoes.map((c) => cartaoHtml(c, ids, dados)).join("");
       const abertosNaColuna = col.cartoes.filter((c) => !c.cinzento).length;
-      const vazio = col.cartoes.length ? "" : `<p class="vazio">Sem tickets.</p>`;
+      // Um sprint sem tickets diz o que falta (#712), em destaque; os outros blocos vazios ficam com o "Sem tickets.".
+      const POR_FECHAR = { "a fechar": "Sem tickets — se o sprint acabou, falta o fecho.", fechado: "Sprint fechado: tirar a seccao do backlog." };
+      const vazio = col.cartoes.length ? "" : col.vazioEstado ? `<p class="vazio por-fechar">${POR_FECHAR[col.vazioEstado]}</p>` : `<p class="vazio">Sem tickets.</p>`;
       return `<section class="coluna" data-bloco="${k}"><h2>${titulo}</h2><span class="n" title="tickets abertos">${abertosNaColuna}</span>${objetivo}<ul>${cartoes}</ul>${vazio}${fecho}</section>`;
   };
   // As gavetas (#468): cada parte da pagina e um `<details>` "Nome (N)", com o mesmo padrao dos Fechados. Abertas por
@@ -195,7 +200,7 @@ export function geraVista(lido, calculo, { agora, vigiar = false, erro = null, b
   // fecho (o Sprint 1 vazio do template mostra o objetivo). O N e o de cartoes VIVOS, como o `.n` de cada coluna: o JS
   // passa-o a "k de N" com um filtro ativo, e o k so conta vivos (os cinzentos saem com qualquer filtro).
   const gaveta = (id, nome, aberta, cols) => {
-    if (!cols.some(([col]) => col.cartoes.length || col.objetivo || col.fecho)) return "";
+    if (!cols.some(([col]) => col.cartoes.length || col.objetivo || col.fecho || col.vazioEstado)) return "";
     const n = cols.reduce((t, [col]) => t + col.cartoes.filter((c) => !c.cinzento).length, 0);
     // Os cinzentos contam-se a parte: "Sem bloco (0)" com dez cartoes la dentro parecia vazio.
     const nCinzentos = cols.reduce((t, [col]) => t + col.cartoes.filter((c) => c.cinzento).length, 0);

@@ -64,6 +64,8 @@ progress::-moz-progress-bar { background: var(--ok); border-radius: 999px; }
 .fecho { font-size: 12px; color: var(--suave); margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--linha); }
 .coluna[data-vazia]::after { content: "Sem tickets com estes filtros."; display: block; font-size: 12px; color: var(--suave); text-align: center; padding: 10px 0 4px; }
 .vazio { font-size: 12px; color: var(--suave); text-align: center; padding: 14px 0 6px; margin: 0; }
+/* Um sprint sem tickets por fechar (#712): o que falta, em destaque, e nao o "Sem tickets." cinzento. */
+.vazio.por-fechar { color: var(--texto); font-weight: 600; border: 1px dashed var(--curso); border-radius: 6px; padding: 10px 8px; }
 .cartao { background: var(--cartao); border: 1px solid var(--linha); border-left: 4px solid var(--linha); border-radius: 8px; padding: 9px 10px; box-shadow: var(--sombra); transition: box-shadow .15s ease, transform .15s ease; }
 .cartao:hover { box-shadow: var(--sombra-alta); transform: translateY(-1px); }
 .cartao[data-tipo="0"] { border-left-color: var(--t0); } .cartao[data-tipo="1"] { border-left-color: var(--t1); }

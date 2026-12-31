@@ -406,6 +406,18 @@ const PARES_DO_TEMPLATE = [
   { alvo: ".agent/scripts/lib/backlog-vista-pecas.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )escapa\(/, neutro: "((x) => String(x ?? \"\"))(" },
   { alvo: ".agent/scripts/lib/backlog-vista-pecas.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )urlSegura\(/, neutro: "((x) => x)(" },
   { alvo: ".agent/scripts/lib/backlog-vista.mjs", suite: ".agent/scripts/tests/test-backlog-board.mjs", sinal: /(?<![\w.$]|function )jsonSeguro\(/, neutro: "((x) => JSON.stringify(x))(" },
+  // O sprint sem tickets (#712): o que e "vazio" (so cabecalho e separador; o modelo `| | |` nao conta), o nome comparado
+  // com o indice (cada passo da chave), a regra e a NOTE (que se imprime e nao conta), e a vista. A suite e a das regras.
+  { alvo: ".agent/scripts/lib/backlog-itens.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<=vazio: )t\.linhas\.length === 0 && t\.placeholders === 0/, neutro: "false" },
+  { alvo: ".agent/scripts/lib/backlog-itens.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<=vazio: t\.linhas\.length === 0) && t\.placeholders === 0/, neutro: "" },
+  { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<![\w.$]|function )sprintVazio\(/, neutro: "(() => null)(" },
+  { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /^ {4}\.replace\(\/\^/, neutro: "    .replace(/(?!)" },
+  { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /\.split\(\/\\s\+\[—\(\]\/\)\[0\]/, neutro: "" },
+  // Decide o heading (o leitor do #712): a 2.a tabela nao se diz a parte, e uma tabela com tickets no mesmo heading cala-o.
+  { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: / \|\| headingDe\(bloco\.titulo\) !== bloco\.titulo(?=\) return null;)/, neutro: "" },
+  { alvo: ".agent/scripts/lib/backlog-regras.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<=headingDe\(b\.titulo\) === bloco\.titulo) && !b\.vazio/, neutro: " && false" },
+  { alvo: ".agent/scripts/lib/backlog-vista.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<![\w.$]|function )sprintVazio\(/, neutro: "(() => null)(" },
+  { alvo: ".agent/scripts/check-backlog.mjs", suite: ".agent/scripts/tests/test-backlog-regras.mjs", sinal: /(?<=for \(const n of calc\.notas\) )console\.log\(.*\)(?=;$)/, neutro: "void 0" },
   // Quem cita um workflow (#529): cada recusa sai por `fatal(` (exit 2: um "0 referencias" sem ter lido nada nao e um zero).
   { alvo: ".agent/scripts/check-referencias-workflow.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<![\w.$]|function )fatal\(/, neutro: "(() => {})(" },
   // O config do E2E (#745): cada uso errado sai 2 por `fatal(` (um "0 sugestoes" sem ter lido nada nao e um zero); e o
