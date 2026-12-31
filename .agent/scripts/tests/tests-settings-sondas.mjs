@@ -123,6 +123,36 @@ test("G11: sem o `ask` de `pip install` da nota, nao reprova", (dir) => {
   patchSettings(dir, tira("ask", "Bash(pip install:*)"));
 }, { ...S, code: 0, anyOut: ["NOTE  .claude/settings.json: `pip install` nao esta em `ask` nem em `deny`"] });
 
+// O #800: os atalhos do npm, os `git` que apagam trabalho por commitar, e quatro grafias do `rm`. Nota (a transicao:
+// um derivado so as tem depois de juntar o `settings.json`, #729). A sintetica tem-nas todas (o `npm:*` cobre os
+// atalhos): tira-las e o que faz a nota aparecer, e com ela intacta nenhuma aparece.
+const ASK_800 = ["npm i", "npm in", "npm it", "npm add", "npm rm", "npm r", "npm un", "npm unlink", "npm remove", "git clean",
+  "git restore", "git checkout", "git stash drop", "git stash clear", "git switch -f", "git switch --force", "git switch --discard-changes"];
+const DENY_800 = ["rm -R -f", "rm -f -R", "rm -r --force", "rm --force --recursive"];
+const regra = (c) => `Bash(${c}:*)`;
+test("G11: sem as regras do #800, uma nota por cada, e nao reprova", (dir) => {
+  // A sintetica tem `Bash(npm:*)`, que ja cobre os atalhos: fica com as duas literais, como o template.
+  patchSettings(dir, (c) => {
+    tira("ask", "Bash(npm:*)", ...ASK_800.map(regra))(c);
+    tira("deny", ...DENY_800.map(regra))(c);
+    c.permissions.ask.push("Bash(npm install:*)", "Bash(npm uninstall:*)");
+  });
+}, { ...S, code: 0, includes: [
+  ...ASK_800.map((c) => `NOTE  .claude/settings.json: \`${c}\` nao esta em \`ask\` nem em \`deny\``),
+  ...DENY_800.map((c) => `NOTE  .claude/settings.json: \`${c}\` nao esta em \`deny\``),
+] });
+// O outro lado, pelo guard: a sintetica intacta (o baseline so guarda os WARN, logo uma NOTE que aparecesse mediria).
+test("G11: com as regras do #800 (a sintetica), nenhuma nota delas", () => {}, { ...S, code: 0, excludes: [
+  ...[...ASK_800, "git checkout -b"].map((c) => `\`${c}\` nao esta em \`ask\``), ...DENY_800.map((c) => `\`${c}\` nao esta em \`deny\``),
+] });
+// E direto ao `emFalta`, so com as regras do #800: o `git checkout:*` cobre o `-b`.
+registarResultado("G11: com as regras do #800 nenhuma sonda delas falta, e o `git checkout:*` cobre o `-b` (#800)", (() => {
+  const alvos = [...ASK_800, ...DENY_800, "git checkout -b"];
+  const faltam = emFalta({ deny: DENY_800.map(regra), ask: ASK_800.map(regra) })
+    .map(({ sonda }) => sonda.alvo.replace(/ x$/, "")).filter((a) => alvos.includes(a));
+  return faltam.length ? [`sondas que as regras do #800 nao cobrem: ${faltam.join(", ")}`] : [];
+})());
+
 // O ANTI-`TP8`, por REMOCAO: cada regra do `deny`/`ask` do template tem de mudar o veredicto do guard
 // quando sai. "Exercida por uma sonda" nao chegava — uma regra sobreposta por outra passava, e tira-la
 // num derivado ficava invisivel (leitura independente do #301). Uma regra nova sem sonda reprova aqui.

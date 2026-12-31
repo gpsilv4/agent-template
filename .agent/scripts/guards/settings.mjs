@@ -255,6 +255,9 @@ if (settingsRaw === null) {
     // silenciosa: o repo tem `git commit` em `ask`, e `Bash(git commit -m:*)` no allow
     // passava sem sinal.
     const prefixOf = (r) => /^Bash\((.*?):?\*?\)$/.exec(r)?.[1]?.trim() ?? null;
+    // Com fronteira de palavra, como o `cobre` (#800): `Bash(npm i:*)` no ask nao contem `npm init` no allow. So o
+    // `*` COLADO (`Bash(ls*)`) e prefixo cru.
+    const dentro = (pa, po, other) => pa === po || pa.startsWith(/[^\s:]\*\)$/.test(other) ? po : `${po} `);
     for (const a of allow) {
       if (typeof a !== "string") continue;
       const pa = prefixOf(a);
@@ -263,7 +266,7 @@ if (settingsRaw === null) {
         for (const other of lista) {
           if (typeof other !== "string") continue;
           const po = prefixOf(other);
-          if (po && pa.startsWith(po)) {
+          if (po && dentro(pa, po, other)) {
             flag(`\`${a}\` no allow cai dentro de \`${other}\` no ${nome} — contradicao`);
           }
         }

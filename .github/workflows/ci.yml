@@ -448,7 +448,10 @@ jobs:
     # o portao e varre tudo. O que encurta o portao sem medir menos esta no plano do #161; ate
     # la, o tecto e que segura isto, e um tecto apertado transforma crescimento em CI vermelho.
     #
-    timeout-minutes: 75
+    # 75 -> 100 (#800): no PR #828 a parte 2/3 morreu no tecto DUAS vezes seguidas (75m15s, 75m17s) com as outras
+    # verdes — o mesmo modo de falha do PR #56. O que reequilibra as partes e o #645; ate la, o tecto.
+    #
+    timeout-minutes: 100
     steps:
       # `fetch-depth: 0`: era para a condicao, que comparava contra a base (`HEAD^1`) e saiu com o C2 (#347). Fica
       # porque as suites que a varredura recorre podem ler a historia do repo (as tags, a base), e isso nao foi
