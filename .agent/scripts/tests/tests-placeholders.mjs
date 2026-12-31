@@ -102,6 +102,21 @@ export function registar() {
     }, { code: 1, includes: [`${alvo}: placeholder(s) nao substituido(s)`], excludes: ["SKIP  Guard 13"] });
   }
 
+  // Os hooks do git, sem extensao (#749): o `listDir(".githooks", "")` dava nomes vazios e o guard nunca os lia. A
+  // fixture nao traz a pasta: o caso escreve o hook. O controlo e o mesmo hook limpo (nao avisa), e uma subpasta ao
+  // lado (a `lib/`, que o `listDir` tambem lista) nao rebenta.
+  const HOOK = ".githooks/commit-msg";
+  test("G13: placeholder esquecido num hook do git sem extensao avisa (#749)", (dir) => {
+    bootstrapado(dir);
+    writeF(dir, HOOK, `#!/usr/bin/env node\n// Hook — ${ph("PROJECT_NAME")}\n`);
+    writeF(dir, ".githooks/lib/vazio.mjs", "export {};\n");
+  }, { code: 1, includes: [`${HOOK}: placeholder(s) nao substituido(s) apos o bootstrap — ${ph("PROJECT_NAME")}`] });
+  test("G13: o mesmo hook limpo nao avisa (controlo do #749)", (dir) => {
+    bootstrapado(dir);
+    writeF(dir, HOOK, "#!/usr/bin/env node\n// Hook — o projeto\n");
+    writeF(dir, ".githooks/lib/vazio.mjs", "export {};\n");
+  }, { code: 0, includes: ["sem placeholders esquecidos"], excludes: ["  WARN  "] });
+
   test("G13: varios placeholders no mesmo ficheiro sao nomeados todos", (dir) => {
     bootstrapado(dir);
     writeF(dir, ".agent/rules/core-rules.md",

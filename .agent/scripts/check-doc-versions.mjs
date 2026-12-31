@@ -61,7 +61,7 @@ function listDir(path, ext) {
   try {
     return readdirSync(join(ROOT, path))
       .filter((f) => f.endsWith(ext))
-      .map((f) => f.slice(0, -ext.length))
+      .map((f) => (ext ? f.slice(0, -ext.length) : f)) // sem extensao, o nome inteiro (`slice(0, -0)` e "", #749)
       .sort();
   } catch {
     return null; // pasta inexistente
