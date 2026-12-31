@@ -112,6 +112,14 @@ export const PARES_DOS_GUARDS = [
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\|\| FORA_DO_REPO\.test\(caminho\)/, neutro: "" },
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=else )nomes\.push\(nome\)/, neutro: "void 0" },
   { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\.split\(.{3}\)\.pop\(\)/, neutro: "" },
+  // As sondas do #800: sem as grafias do `rm`, ou sem uma das duas linhas do `ask` (os atalhos do npm e o `git clean`; os
+  // outros `git`), a nota delas nao sai.
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\.\.\.BASH\(.{6}, \[.{10}, .{10}, .{15}, .{24}\], \{ nota: true \}\),/, neutro: "" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=\.\.\.BASH\(.{5}, \[).{7}, .{8}, .{8}, .{9}, .{8}, .{7}, .{8}, .{12}, .{12}, .{11},$/, neutro: "" },
+  { alvo: ".agent/scripts/lib/permissoes.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /^\s+.{13}, .{14}, .{16}, .{17}, .{15}, .{20}, .{30}(?=\], \{ nota: true \}\),$)/, neutro: "" },
+  // O guard da contradicao `allow`/`ask`: com fronteira de palavra (`npm init` fora de `npm i:*`), e o `*` colado cru.
+  { alvo: ".agent/scripts/guards/settings.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=const dentro = \(pa, po, other\) => )pa === po \|\| .+(?=;)/, neutro: "pa.startsWith(po)" },
+  { alvo: ".agent/scripts/guards/settings.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /\/\[\^\\s:\]\\\*\\\)\$\/\.test\(other\) \? po : /, neutro: "" },
   // Os guards 1b e 1e medem como num derivado (#694): cada placeholder conta a 40 bytes. Cada neutro devolve o que o `main` media (o 2.o sem a normalizacao de CRLF, que os testes nao usam),
   // onde se media o que estava escrito — e um workflow a 11990 bytes com um `{{...}}` passava no template e reprovava
   // num derivado. Um sitio por guard: o `medida(c)` da 1b e o da 1e.

@@ -418,8 +418,11 @@ function syntheticSandbox() {
         "Read(./**/id_*)", "Read(./**/.envrc)", "Read(./**/.netrc)", "Read(./**/.pgpass)", "Read(./**/.git-credentials)", "Read(./**/*.p12)", "Read(./**/*.pfx)", "Read(./**/*.jks)",
         "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.npmrc)", "Read(~/.config/gh/**)",
         "Edit(./.claude/settings*.json)", "Write(./.claude/settings*.json)",
-        "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push --force-with-lease:*)", "Bash(git reset --hard:*)", "Bash(rm -rf:*)", "Bash(rm -fr:*)", "Bash(rm -Rf:*)", "Bash(rm -fR:*)", "Bash(rm -r -f:*)", "Bash(rm -f -r:*)", "Bash(rm --recursive --force:*)"],
-      ask: ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git merge:*)", "Bash(gh pr merge:*)", "Bash(npm:*)", "Bash(pnpm:*)", "Bash(yarn:*)", "Bash(bun:*)", "Bash(pip install:*)", "Bash(git checkout -b:*)", "Bash(git switch -c:*)", "Bash(git branch:*)",
+        "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push --force-with-lease:*)", "Bash(git reset --hard:*)", "Bash(rm -rf:*)", "Bash(rm -fr:*)", "Bash(rm -Rf:*)", "Bash(rm -fR:*)", "Bash(rm -r -f:*)", "Bash(rm -f -r:*)", "Bash(rm --recursive --force:*)",
+        "Bash(rm -R -f:*)", "Bash(rm -f -R:*)", "Bash(rm -r --force:*)", "Bash(rm --force --recursive:*)"],
+      ask: ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git merge:*)", "Bash(gh pr merge:*)", "Bash(npm:*)", "Bash(pnpm:*)", "Bash(yarn:*)", "Bash(bun:*)", "Bash(pip install:*)", "Bash(git checkout:*)", "Bash(git switch -c:*)", "Bash(git branch:*)",
+        // O #800: os `git` que deitam fora trabalho por commitar (o `npm:*` ja cobre os atalhos do npm).
+        "Bash(git clean:*)", "Bash(git restore:*)", "Bash(git stash drop:*)", "Bash(git stash clear:*)", "Bash(git switch -f:*)", "Bash(git switch --force:*)", "Bash(git switch --discard-changes:*)",
         "Edit(./.claude/hooks/**)", "Write(./.claude/hooks/**)", "Edit(./.githooks/**)", "Write(./.githooks/**)", "Edit(./.claude/agents/**)", "Write(./.claude/agents/**)"],
       allow: ["Read(./.agent/**)", "Bash(npx tsc --noEmit)"],
     },

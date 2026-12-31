@@ -168,14 +168,21 @@ export const ABERTAS = ["Read", "Edit", "Write"].flatMap((ferramenta) =>
 /**
  * O resto da fronteira. `lista`: onde a regra TEM de estar — `deny`, ou `ask` (e ai o `deny` tambem
  * serve: e mais estrito). `nota: true` e o que depende da stack ou do fluxo do projeto (um projeto
- * Python nao usa `yarn`; um fluxo de rebase usa `--force-with-lease`): avisa sem reprovar. `pasta`:
+ * Python nao usa `yarn`; um fluxo de rebase usa `--force-with-lease`), OU uma regra nova que um derivado ainda
+ * nao tem (a transicao: so chega quando ele juntar o `settings.json`, #729): avisa sem reprovar. `pasta`:
  * a sonda so conta se a pasta existir — um derivado sem `.githooks/` nao tem nada a proteger la.
  */
 const BASH = (lista, cmds, extra = {}) => cmds.map((c) => ({ lista, ferramenta: "Bash", alvo: `${c} x`, ...extra }));
 export const SONDAS = [
   // A configuracao de permissoes e os segredos nao se escrevem.
   ...["Edit", "Write"].flatMap((f) => [".claude/settings.json", ".claude/settings.local.json", ".env.local", "a/.env", ".env.example.local", "apps/web/.env.production.local"].map((alvo) => ({ lista: "deny", ferramenta: f, alvo }))),
+  // O `rm` recursivo e forcado e um QUEBRA-VELOCIDADES contra as grafias habituais, nao uma defesa: uma regra por prefixo
+  // so casa o que esta escrito (`/bin/rm -rf` passa), e a doc diz que uma regra Bash nao e uma fronteira a volta do
+  // programa. O `rm -r` sem `-f` passa de proposito (limpa fixtures). Uma pasta protege-se pelo git, pela fronteira dos
+  // hooks e pelo sandbox (#792); um hook do `rm` seria mais uma classe por formas (#668). As do #800 sao nota (a
+  // transicao); `rm -rfv` e afins continuam a passar.
   ...BASH("deny", ["git push --force", "git push -f", "git reset --hard", "rm -rf", "rm -fr", "rm -Rf", "rm -fR", "rm -r -f", "rm -f -r", "rm --recursive --force"]),
+  ...BASH("deny", ["rm -R -f", "rm -f -R", "rm -r --force", "rm --force --recursive"], { nota: true }),
   ...BASH("deny", ["git push --force-with-lease"], { nota: true }),
   // O interruptor dos nomes proibidos (#375): so o UTILIZADOR o desliga, e um agente recusado que o desligasse
   // passava calado dai em diante. Nota, e nao reprova: o `settings.json` e do utilizador, e o `/upgrade` nao lho impoe.
@@ -190,6 +197,13 @@ export const SONDAS = [
   ]),
   ...BASH("ask", ["git commit", "git push", "npm install"]),
   ...BASH("ask", ["git merge", "gh pr merge", "npm uninstall", "pnpm add", "pnpm remove", "yarn add", "yarn remove", "bun add", "bun remove", "pip install", "git checkout -b", "git switch -c", "git branch"], { nota: true }),
+  // O que apaga trabalho por commitar, e os atalhos habituais do npm que o `npm install:*` nao casa (#800). O
+  // `git checkout` INTEIRO: o `-- <f>`, o `<ref> -- <f>`, o `.` e o `-f` descartam; mudar de branch e o `git switch`.
+  // Um travao contra as grafias habituais, nao uma lista completa: uma regra e um prefixo, e passam a flag depois do
+  // nome (`git switch main -f`), as abreviaturas (`--di`, `npm uninst`), as opcoes antes do verbo (`git -C . restore`)
+  // e os outros que descartam (`git rm -f`, `git checkout-index -f`). Nota: a transicao (#729).
+  ...BASH("ask", ["npm i", "npm in", "npm it", "npm add", "npm rm", "npm r", "npm un", "npm unlink", "npm remove", "git clean",
+    "git restore", "git checkout", "git stash drop", "git stash clear", "git switch -f", "git switch --force", "git switch --discard-changes"], { nota: true }),
 ];
 
 /** Uma sonda descrita como quem le a mensagem a escreveria: `Edit` de `.githooks/commit-msg`. */

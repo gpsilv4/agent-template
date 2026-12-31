@@ -245,6 +245,19 @@ test("G11: allow que cai dentro de um prefixo em ask e contradicao", (dir) => {
   });
 }, { code: 1, synthetic: true, includes: ["cai dentro de", "contradicao"] });
 
+// Com fronteira de palavra (#800): `npm init` nao esta dentro de `npm i:*`; o `*` colado continua prefixo cru.
+// A sintetica tem `Bash(npm:*)` (que contem o `npm init`): fica com as literais do template e a do caso.
+const npmLiteral = (c, regra) => {
+  c.permissions.ask = c.permissions.ask.filter((r) => r !== "Bash(npm:*)").concat("Bash(npm install:*)", "Bash(npm uninstall:*)", regra);
+  c.permissions.allow.push("Bash(npm init:*)");
+};
+test("G11: `npm init` no allow nao cai dentro de `npm i:*` no ask", (dir) => {
+  patchSettings(dir, (c) => npmLiteral(c, "Bash(npm i:*)"));
+}, { code: 0, synthetic: true, excludes: ["cai dentro de"] });
+test("G11: o `*` colado no ask (`Bash(npm i*)`) e prefixo cru: `npm init` cai dentro", (dir) => {
+  patchSettings(dir, (c) => npmLiteral(c, "Bash(npm i*)"));
+}, { code: 1, synthetic: true, includes: ["`Bash(npm init:*)` no allow cai dentro de `Bash(npm i*)`"] });
+
 test("CHECKS: versao de dependencia desatualizada na doc avisa", (dir) => {
   writeF(dir, "package.json", JSON.stringify({ name: "x", version: "1.0.0", dependencies: { next: "16.2.2" } }));
   writeF(dir, "src/docs/CHANGELOG.md", "# CL\n\n## [v1.0.0] - Atual\n");

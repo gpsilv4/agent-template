@@ -179,7 +179,7 @@ gh pr merge --squash         # (ou merge pela UI do GitHub)
 #    PR, `node .agent/scripts/gravar-donos.mjs` (horas; maquina livre) regenera o `donos-medidos.json`.
 #    Tag ANOTADA, com a mensagem num FICHEIRO FORA do repo (no tmpdir, escrito com a ferramenta de edicao): 1.a linha = titulo do GitHub Release ("vX.Y.Z — titulo"), linha em branco, o resto =
 #    notas. Nunca `-m "..."`: uma crase entre aspas duplas EXECUTA (TP10).
-git checkout main
+git switch main
 git pull --ff-only origin main   # o hook so deixa `pull --ff-only` em `main`
 git tag -a vX.Y.Z -F <ficheiro-com-a-mensagem>
 git push origin vX.Y.Z
