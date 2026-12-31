@@ -58,7 +58,11 @@
       "Bash(rm -r -f:*)",
       "Bash(rm -f -r:*)",
       "Bash(rm --recursive --force:*)",
-      "Bash(git push --force-with-lease:*)"
+      "Bash(git push --force-with-lease:*)",
+      "Bash(rm -R -f:*)",
+      "Bash(rm -f -R:*)",
+      "Bash(rm -r --force:*)",
+      "Bash(rm --force --recursive:*)"
     ],
     "ask": [
       "Bash(git commit:*)",
@@ -69,7 +73,6 @@
       "Bash(npm uninstall:*)",
       "Edit(./.claude/hooks/**)",
       "Write(./.claude/hooks/**)",
-      "Bash(git checkout -b:*)",
       "Bash(git switch -c:*)",
       "Bash(git branch:*)",
       "Bash(pnpm add:*)",
@@ -82,7 +85,24 @@
       "Edit(./.githooks/**)",
       "Write(./.githooks/**)",
       "Edit(./.claude/agents/**)",
-      "Write(./.claude/agents/**)"
+      "Write(./.claude/agents/**)",
+      "Bash(npm i:*)",
+      "Bash(npm in:*)",
+      "Bash(npm it:*)",
+      "Bash(npm add:*)",
+      "Bash(npm rm:*)",
+      "Bash(npm r:*)",
+      "Bash(npm un:*)",
+      "Bash(npm unlink:*)",
+      "Bash(npm remove:*)",
+      "Bash(git clean:*)",
+      "Bash(git restore:*)",
+      "Bash(git checkout:*)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git switch -f:*)",
+      "Bash(git switch --force:*)",
+      "Bash(git switch --discard-changes:*)"
     ],
     "allow": [
       "Read(./.agent/**)",
