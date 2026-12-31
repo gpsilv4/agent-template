@@ -71,6 +71,14 @@ export const PARES_DOS_HARNESSES = [
   // repo; sem a config global a `/dev/null`, o `~/.gitconfig` de quem corre (um `core.hooksPath`) entra nela.
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /!\/\^GIT_\/\.test\(k\)/, neutro: "true" },
   { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-ci-exemplo.mjs", sinal: /(?<=\.\.\.limpo, )GIT_CONFIG_GLOBAL(?=:)/, neutro: "GIT_IGNORADA" },
+  // O isco (#715): sem comparar o `.git` ou sem lhe dar o `GIT_DIR`, todo o caso do isco passava calado — o controlo (o
+  // repo sem isolar, que escreve) vive no `test-commit-msg`. E cada fixture com o ambiente de quem corre: o isco muda.
+  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-commit-msg.mjs", sinal: /(?<=mudou: )foto\(gitDir\) !== antes/, neutro: "false" },
+  { alvo: ".agent/scripts/tests/harness/git-isolado.mjs", suite: ".agent/scripts/tests/test-commit-msg.mjs", sinal: /(?<=corre\(\{ \.\.\.semGit\(process\.env\)), GIT_DIR: gitDir(?= \}\))/, neutro: "" },
+  { alvo: ".agent/scripts/tests/harness/test-surface-harness.mjs", suite: ".agent/scripts/tests/test-test-surface.mjs", sinal: /(?<=env: )gitIsolado\(base\)(?= \}\)\.trim\(\);)/, neutro: "base" },
+  { alvo: ".agent/scripts/tests/harness/test-derived-harness.mjs", suite: ".agent/scripts/tests/test-simulate-derived.mjs", sinal: /(?<=env: )gitIsolado\(gitBase\)(?= \}\);)/, neutro: "gitBase" },
+  { alvo: ".agent/scripts/tests/harness/test-sweep-harness.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=env: )gitIsolado\(gitBase\)(?= \}\);)/, neutro: "gitBase" },
+  { alvo: ".agent/scripts/tests/harness/test-upgrade-harness.mjs", suite: ".agent/scripts/tests/test-simulate-upgrade.mjs", sinal: /(?<=env: )gitIsolado\(base\)(?= \}\);)/, neutro: "base" },
   // O `gitEm` e o `correCorpo` do `repo-descartavel` com o ambiente inteiro de quem corre (#707): o `GIT_DIR` herdado volta.
   { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=env: )gitIsolado\(\)(?= \}\);)/, neutro: "{ ...process.env, ...ISOLADO }" },
   { alvo: ".agent/scripts/tests/harness/repo-descartavel.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /(?<=const herdado = )gitIsolado\(\)/, neutro: "{ ...process.env, ...ISOLADO }" },

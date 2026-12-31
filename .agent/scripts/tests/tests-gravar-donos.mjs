@@ -21,6 +21,7 @@ import { join, resolve, dirname } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { registarResultado } from "./harness/test-harness.mjs";
 import { sandbox } from "./harness/test-sweep-harness.mjs";
+import { escreveNoIsco, gitIsolado } from "./harness/git-isolado.mjs";
 import { DONOS_JSON, MARCA_MODULO, MARCA_FIM_DOS_MODULOS } from "../lib/ordem-por-alvo.mjs";
 import { donoVivo, escreveDono } from "./harness/trava-caixa.mjs";
 
@@ -108,8 +109,8 @@ export function registar() {
   const velho = JSON.stringify({ donos: { "test-hooks.mjs": { [ALVO]: ["tests-velho.mjs"] } } });
   // O contra-caso do `-dirty` (leitor 3 do #553): a arvore commitada e SO o JSON alterado -> sem `-dirty`. Sem ele, um
   // `-dirty` sempre, ou sem o `:(exclude)` do JSON, passava o caso de cima.
-  const limpa = (dir) => {
-    const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+  const limpa = (dir, base = process.env) => {
+    const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore", env: gitIsolado(base) });
     g("add", "-A");
     g("commit", "-qm", "tudo");
     writeFileSync(join(dir, DONOS_JSON), velho);
@@ -247,6 +248,20 @@ export function registar() {
   } finally {
     dono.mata();
     rmSync(trava, { recursive: true, force: true });
+  }
+  // Um `GIT_DIR` herdado (#715): o repo da sandbox (`init`, `config`, `add`, `commit`) e o commit do `limpa` ficam nela,
+  // e o do `GIT_DIR` nao muda.
+  {
+    const r = escreveNoIsco((base) => {
+      const dir = sandbox({ comGit: true, gitBase: base });
+      try {
+        writeFileSync(join(dir, "novo.txt"), "x\n"); // o `limpa` commita: sem nada novo, o commit falhava
+        limpa(dir, base);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+    registarResultado("gravar-donos: a sandbox com git e o `limpa` nao escrevem no repo de um `GIT_DIR` herdado (#715)", !r.mudou && !r.erro ? [] : [JSON.stringify(r)]);
   }
   // A suite medida tem de estar verde e de imprimir as marcas: sem uma ou outra, todo o dono seria falso.
   caso("gravar-donos: a baseline da suite medida vermelha -> recusado", "foraDoDono", { suite: 'console.log("  FAIL  ja vermelha");\nprocess.exit(1);\n' }, [], (r, depois) =>

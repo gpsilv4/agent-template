@@ -22,6 +22,7 @@ import { dirname, resolve, join } from "path";
 import { aplicaUpgradeMecanico } from "../../lib/upgrade-mecanico.mjs";
 // O modo fail-fast lido do MESMO sitio que o motor escreve (#157, `TP8`).
 import { FAIL_FAST } from "./relatorio.mjs";
+import { gitIsolado } from "./git-isolado.mjs";
 
 // `AQUI` e agora `tests/harness/`; os ficheiros que este harness copia vivem na raiz de
 // `.agent/scripts/`. Resolver a partir da RAIZ e nao da pasta do ficheiro evita que a proxima
@@ -29,8 +30,10 @@ import { FAIL_FAST } from "./relatorio.mjs";
 const AQUI = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SIMULADOR = resolve(AQUI, "simulate-upgrade.mjs");
 
-export const git = (dir, args) =>
-  execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+/** O `git` das fixtures, sem os `GIT_*` nem a config global de quem corre (#715). A `base` e o ambiente de onde se parte
+ *  (o caso do isco passa-lhe um `GIT_DIR`). */
+export const git = (dir, args, base = process.env) =>
+  execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: gitIsolado(base) });
 
 /** As fixtures que esta suite cria, para o `resumo()` as limpar.
  *
@@ -60,19 +63,19 @@ const registaTmp = (d) => {
 
 /** Um repo git minimo que passa o guarda "sou o template?": tem `BOOTSTRAP.md` e nao tem
  *  marca. O conteudo e o minimo para o simulador chegar ao passo que se quer medir. */
-export function repo({ comTag = null, comMarca = false, semBootstrap = false } = {}) {
+export function repo({ comTag = null, comMarca = false, semBootstrap = false, gitBase = process.env } = {}) {
   const dir = registaTmp(mkdtempSync(join(tmpdir(), "sim-up-")));
   mkdirSync(join(dir, ".agent", "scripts"), { recursive: true });
   if (!semBootstrap) writeFileSync(join(dir, ".agent/BOOTSTRAP.md"), "# Bootstrap\n");
   if (comMarca) writeFileSync(join(dir, ".agent/.template-version"), "commit: abc1234abc1234abc1234abc1234abc1234abcde\n");
   writeFileSync(join(dir, "README.md"), "# repo\n");
-  git(dir, ["init", "-q", "-b", "main"]);
-  git(dir, ["config", "user.email", "t@t"]);
-  git(dir, ["config", "user.name", "t"]);
-  git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-qm", "inicial"]);
+  git(dir, ["init", "-q", "-b", "main"], gitBase);
+  git(dir, ["config", "user.email", "t@t"], gitBase);
+  git(dir, ["config", "user.name", "t"], gitBase);
+  git(dir, ["add", "-A"], gitBase);
+  git(dir, ["commit", "-qm", "inicial"], gitBase);
   if (comTag) {
-    git(dir, ["tag", comTag]);
+    git(dir, ["tag", comTag], gitBase);
     // Sem um commit A SEGUIR a tag, a tag E o HEAD — que e o caso do "delta vazio".
   }
   return dir;

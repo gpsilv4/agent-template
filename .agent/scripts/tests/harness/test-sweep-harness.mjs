@@ -18,6 +18,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSy
 import { execFileSync } from "child_process";
 import { tmpdir } from "os";
 import { join } from "path";
+import { gitIsolado } from "./git-isolado.mjs";
 // A raiz, os `lib/` alcancaveis, a suite falsa e o `run()` vivem no `sweep-base.mjs` (#719); quem importa o `run` daqui nao muda.
 import { ROOT, libsAlcancaveis, FAKE_TEST, run } from "./sweep-base.mjs";
 export { run } from "./sweep-base.mjs";
@@ -38,7 +39,7 @@ if (alvo.includes("zzz")) warn("encontrei 'zzz'");
 process.exit(avisos > 0 ? 1 : 0);
 `;
 
-export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, alterado = null, prepara = null } = {}) {
+export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<![\\w.$])warn\\(/", segundoSitio = true, baselineVermelha = false, semAlvo = false, opcional = false, doisNaMesmaLinha = false, verificadorSemPar = false, sinalEmComentario = false, dadosSemPar = false, dadosComRecusa = false, sinalEmString = false, hookSemPar = false, harnessSemPar = false, harnessComThrow = false, mutacaoRebenta = false, mutacaoPendura = false, mutacaoTransborda = false, mutacaoSaiSemFail = null, tmpIsolado = false, ordem = null, contaCorridas = false, parSao = false, comGit = false, gitBase = process.env, alterado = null, prepara = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sweep-test-"));
   mkdirSync(join(dir, ".agent/scripts"), { recursive: true });
 
@@ -290,7 +291,8 @@ export function sandbox({ suite = ".agent/scripts/fake-test.mjs", sinal = "/(?<!
   if (comGit) {
     // Um repo REAL, porque e isso que o `--diff` le. Sem ele, o caminho "sem baseline" e o
     // unico alcancavel — e seria facil dar-se o filtro por testado medindo so a recusa.
-    const g = (args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    // Sem os `GIT_*` de quem corre (#715): a `gitBase` e o ambiente de onde se parte (o caso do isco da-lhe um `GIT_DIR`).
+    const g = (args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: gitIsolado(gitBase) });
     g(["init", "-q", "-b", "main"]);
     g(["config", "user.email", "t@t"]);
     g(["config", "user.name", "t"]);

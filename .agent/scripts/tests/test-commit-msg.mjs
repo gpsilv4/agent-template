@@ -21,6 +21,7 @@ import { fileURLToPath } from "url";
 import { dirname, resolve, join } from "path";
 import { VARIAVEL } from "../lib/nomes-proibidos.mjs";
 import { casosDaProsa } from "./harness/casos-commit-msg-prosa.mjs";
+import { escreveNoIsco, gitIsolado } from "./harness/git-isolado.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const HOOK = join(ROOT, ".githooks/commit-msg");
@@ -30,9 +31,8 @@ const HOOK = join(ROOT, ".githooks/commit-msg");
 const semVariavel = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => k !== VARIAVEL));
 // E sem o modo do CI (#394) de quem corre: herdado, mudava o assunto que o hook le.
 const SEM_LISTA = { ...semVariavel(process.env), HOME: join(ROOT, ".agent/scripts/tests/nao-existe"), COMMIT_MSG_FINAL: "" };
-// O git das fixtures sem o `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE`/`GIT_CONFIG*` de quem corre (`TP3`): dentro de um
-// hook ou de um `rebase -x`, um `git -C <tmp> config --local` escrevia no repo de `GIT_DIR` — no clone real.
-const semGit = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^GIT_/.test(k)));
+// O git das fixtures passa pelo `gitIsolado()` (#611, #715): sem o `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG*` de quem corre
+// (`TP3`). Dentro de um hook ou de um `rebase -x`, um `git -C <tmp> config --local` escrevia no repo de `GIT_DIR` — no clone real.
 
 let passed = 0;
 const falhas = [];
@@ -270,15 +270,18 @@ test("a recusa diz a regra, o ficheiro e o que fazer", "fix: x\n\nCo-Authored-By
 // O `.githooks/commit-msg` so importa `lib/commit-msg.mjs`. O git chama-o pelo nome, num repo com
 // `core.hooksPath`: e assim que se prova o import relativo — e que, sem o `lib/`, o commit FALHA
 // em vez de passar sem verificacao (falha fechada).
+/** O repo da fixture, com o `core.hooksPath` dado; devolve o `git` dele. A `base` e o ambiente de onde se parte (o caso do
+ *  isco passa-lhe um `GIT_DIR`, #715): o `gitIsolado` tira-o, e o `init`/`config` ficam no `dir`. */
+function repoComHooks(dir, caminhoHooks, base = SEM_LISTA) {
+  const g = (...a) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: gitIsolado(base) });
+  g("init", "-q");
+  g("config", "core.hooksPath", caminhoHooks);
+  return g;
+}
 function commitComHooks(nome, hooks, msg, esperaRecusa, motivo) {
   const dir = mkdtempSync(join(tmpdir(), "commit-msg-test-"));
   try {
-    const g = (...a) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], {
-      cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-      env: { ...SEM_LISTA, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    });
-    g("init", "-q");
-    g("config", "core.hooksPath", hooks(dir));
+    const g = repoComHooks(dir, hooks(dir));
     let recusado = false;
     let err = "";
     try {
@@ -311,6 +314,29 @@ commitComHooks("sem o `lib/`, o ponteiro FALHA e o commit nao passa (falha fecha
   chmodSync(join(h, "commit-msg"), 0o755);
   return h;
 }, "fix: x\n", true, "lib/commit-msg.mjs");
+// Um `GIT_DIR` herdado (#715): o `init`, o `config` e o `commit` da fixture ficam nela, e o repo do `GIT_DIR` nao muda.
+// O controlo e o mesmo repo com o ambiente inteiro (sem o `gitIsolado`): ai o isco muda.
+{
+  const comIsco = (isolar) => escreveNoIsco((base) => {
+    const dir = mkdtempSync(join(tmpdir(), "commit-msg-test-"));
+    try {
+      const g = isolar ? repoComHooks(dir, "/dev/null", { ...SEM_LISTA, GIT_DIR: base.GIT_DIR }) : (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore", env: { ...Object.fromEntries(Object.entries(SEM_LISTA).filter(([k]) => !k.startsWith("GIT_"))), GIT_DIR: base.GIT_DIR } });
+      if (!isolar) g("init", "-q"), g("config", "core.hooksPath", "/dev/null");
+      g("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "fix: x");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  const [isolado, solto] = [comIsco(true), comIsco(false)];
+  const nome = "a fixture do commit com hooks nao escreve no repo de um `GIT_DIR` herdado (controlo: sem isolar, escreve) (#715)";
+  if (!isolado.mudou && !isolado.erro && solto.mudou) {
+    passed++;
+    console.log(`  PASS  ${nome}`);
+  } else {
+    falhas.push({ nome, problemas: [], err: `isolado: ${JSON.stringify(isolado)} | solto: ${JSON.stringify(solto)}` });
+    console.log(`  FAIL  ${nome}`);
+  }
+}
 
 // --- Os NOMES PROIBIDOS (#375) --------------------------------------------------
 // Cada caso monta um repo de fixture com o ponteiro, o `lib/` e a lib da lista COPIADOS: o hook resolve a raiz
@@ -336,7 +362,7 @@ function testNomes(nome, { msg, lista, onde = "fora", semLib = false, semPrefixo
     if (onde === "pasta") mkdirSync(caminho);
     else if (lista !== undefined) writeFileSync(caminho, lista);
     writeFileSync(join(dir, "MSG"), msg);
-    const isolado = { ...semGit(process.env), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", COMMIT_MSG_FINAL: final ? "1" : "" };
+    const isolado = { ...gitIsolado(), COMMIT_MSG_FINAL: final ? "1" : "" };
     if (desligado || comentario) {
       const git = (...a) => execFileSync("git", ["-C", raiz, ...a], { stdio: "ignore", env: isolado });
       git("init", "-q");

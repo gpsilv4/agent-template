@@ -9,11 +9,12 @@
  */
 import { readdirSync, rmSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, existsSync } from "fs";
 import { tmpdir } from "os";
-import { execFileSync } from "child_process";
 import { join, dirname } from "path";
 import { pathToFileURL } from "url";
 import { fronteiraDa2b, ligacoes, notasDeLigacao } from "../lib/fronteira-upgrade.mjs";
-import { exige, contraProjeto, test } from "./harness/test-upgrade-harness.mjs";
+// O `git` das fixtures vem do harness, ja sem os `GIT_*` de quem corre (#715): um `GIT_DIR` herdado levava o `init`, o
+// `add` e o `commit` destes casos para o repo dele.
+import { exige, contraProjeto, test, git as gitDoHarness } from "./harness/test-upgrade-harness.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -169,7 +170,7 @@ export function registar({ H, P, cpDe }) {
         mkdirSync(join(d, ".claude/hooks"), { recursive: true });
         writeFileSync(join(d, H), c);
       }
-      const git = (a, cwd) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      const git = (a, cwd) => gitDoHarness(cwd, a);
       git(["init", "-q", "-b", "main"], repo);
       git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "0"], repo);
       git(["add", "-A"], repo);
@@ -242,14 +243,14 @@ export function registar({ H, P, cpDe }) {
       // Com a camada Claude commitada: sem ela, os hooks eram filtrados e nao havia o que escrever.
       mkdirSync(join(proj, ".claude"), { recursive: true });
       writeFileSync(join(proj, ".claude/settings.json"), "{}\n");
-      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: proj });
-      execFileSync("git", ["add", "-A"], { cwd: proj });
-      execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "0"], { cwd: proj });
+      gitDoHarness(proj, ["init", "-q", "-b", "main"]);
+      gitDoHarness(proj, ["add", "-A"]);
+      gitDoHarness(proj, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "0"]);
       for (const n of nomes) {
         mkdirSync(dirname(join(copia, n)), { recursive: true });
         writeFileSync(join(copia, n), "// novo\n");
       }
-      const git = (a, cwd) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      const git = (a, cwd) => gitDoHarness(cwd, a);
       const log = console.log;
       console.log = () => {};
       try {

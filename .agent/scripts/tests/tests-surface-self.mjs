@@ -12,7 +12,8 @@
  */
 import { pathToFileURL } from "url";
 import { rmSync } from "fs";
-import { avaliar, registarResultado, sandbox, git, apagaObjetoSolto, seAContagemExistir } from "./harness/test-surface-harness.mjs";
+import { avaliar, registarResultado, sandbox, montaModelo, git, apagaObjetoSolto, seAContagemExistir } from "./harness/test-surface-harness.mjs";
+import { escreveNoIsco } from "./harness/git-isolado.mjs";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.error(
@@ -114,5 +115,11 @@ export function registar() {
       const visto = ramo(contagens, derivado);
       registarResultado(`surface-harness: seAContagemExistir — ${nome}`, visto === esperado ? [] : [`esperado "${esperado}", deu "${visto}"`]);
     }
+  }
+  // Um `GIT_DIR` herdado (#715): o modelo das fixtures (`init`, `config`, `add`, `commit`) fica no repo dele, e o do
+  // `GIT_DIR` nao muda. O controlo do isco (que ele deteta uma escrita) vive na suite do commit-msg.
+  {
+    const r = escreveNoIsco((base) => rmSync(montaModelo(base).dir, { recursive: true, force: true }));
+    registarResultado("surface-harness: o modelo das fixtures nao escreve no repo de um `GIT_DIR` herdado (#715)", !r.mudou && !r.erro ? [] : [JSON.stringify(r)]);
   }
 }

@@ -18,7 +18,7 @@ import { fileURLToPath } from "url";
 import { dirname, resolve, join, sep } from "path";
 // O modo fail-fast lido do MESMO sitio que o motor escreve (#157, `TP8`).
 import { FAIL_FAST } from "./relatorio.mjs";
-import { ISOLADO } from "./repo-descartavel.mjs";
+import { gitIsolado } from "./git-isolado.mjs";
 import { TEST_GLOBS_DO_PROJETO, CONFIG_GLOBS_DO_PROJETO } from "../../config/superficie-de-teste.mjs";
 import { ehDerivado } from "../../lib/derivado.mjs";
 import { CONTAGENS } from "../../lib/surface-patterns.mjs";
@@ -65,8 +65,8 @@ export const CHECKER_MODULOS = [...modulosImportadosPor(".agent/scripts/check-te
  *  o git empacota objetos, e os casos que apagam um objeto solto falhariam numa maquina e nao noutra (`TP3`).
  *  E PREVENTIVO, nao demonstrado: o log do flake so mostrava os nomes dos casos, e com a config por omissao um repo
  *  desta dimensao nunca se empacota sozinho. O que fica provado e a DETECCAO (`apagaObjetoSolto`). */
-const git = (dir, args) =>
-  execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, ...ISOLADO } }).trim();
+const git = (dir, args, base = process.env) =>
+  execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: gitIsolado(base) }).trim();
 
 /**
  * Apaga o objeto SOLTO `sha` do repo da fixture, para fingir uma baseline ilegivel, e confirma que desapareceu.
@@ -77,7 +77,7 @@ function apagaObjetoSolto(dir, sha) {
   rmSync(join(dir, ".git/objects", sha.slice(0, 2), sha.slice(2)), { force: true });
   let existe = true;
   try {
-    execFileSync("git", ["cat-file", "-e", sha], { cwd: dir, stdio: "ignore", env: { ...process.env, ...ISOLADO } });
+    execFileSync("git", ["cat-file", "-e", sha], { cwd: dir, stdio: "ignore", env: gitIsolado() });
   } catch (err) {
     // So o exit 1 e "o objeto nao existe"; o 128 (repo partido, sha invalido) e outra coisa, e falhava aberto.
     if (err.status !== 1) throw err;
@@ -104,7 +104,8 @@ function sandbox() {
   return { dir, base: modelo.base };
 }
 
-function montaModelo() {
+/** O repo modelo das fixtures. A `base` e o ambiente de onde o `git` parte (o caso do isco passa-lhe um `GIT_DIR`, #715). */
+function montaModelo(base = process.env) {
   const dir = mkdtempSync(join(tmpdir(), "surface-test-"));
   mkdirSync(join(dir, ".agent/scripts"), { recursive: true });
   // As suites vivem em `tests/`: a pasta cria-se AQUI, uma vez, e nao em cada fixture que la
@@ -121,14 +122,14 @@ function montaModelo() {
     copyFileSync(join(ROOT, m), join(dir, m));
   }
   writeFileSync(join(dir, "tests/exemplo.test.js"), 'test("soma", () => { expect(1 + 1).toBe(2); });\n');
-  git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["init", "-q", "-b", "main"], base);
   // Nada se empacota sozinho (#379): os casos que apagam um objeto solto precisam dele solto. O `maintenance.auto`
   // tambem, porque o `gc.auto` so desliga a tarefa `gc` da manutencao automatica.
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
-  git(dir, ["add", "-A"]);
-  git(dir, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "base"]);
-  return { dir, base: git(dir, ["rev-parse", "HEAD"]) };
+  git(dir, ["config", "gc.auto", "0"], base);
+  git(dir, ["config", "maintenance.auto", "false"], base);
+  git(dir, ["add", "-A"], base);
+  git(dir, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "base"], base);
+  return { dir, base: git(dir, ["rev-parse", "HEAD"], base) };
 }
 
 function commit(dir, msg) {
@@ -147,7 +148,7 @@ function corre(dir, base, env = {}) {
     // E a config git GLOBAL tambem: um `url.*.insteadOf` reescrevia o `origin` que o verificador le.
     const herdado = { ...process.env };
     delete herdado.GITHUB_REPOSITORY;
-    return { code: 0, out: execFileSync("node", args, { cwd: dir, encoding: "utf8", env: { ...herdado, ...ISOLADO, ...env } }) };
+    return { code: 0, out: execFileSync("node", args, { cwd: dir, encoding: "utf8", env: { ...gitIsolado(herdado), ...env } }) };
   } catch (err) {
     return { code: err.status ?? 1, out: (err.stdout ?? "") + (err.stderr ?? "") };
   }
@@ -275,7 +276,7 @@ function seExistir(presente, nome, regista, textos, {
  *  deixar passar. Sem ela, um lookahead alargado passava a suite inteira (auditoria do #277). */
 const DEPOIS_DO_IF = "        with:\n          a: b\n";
 
-export { test, sandbox, commit, corre, git, apagaObjetoSolto, ROOT, CHECKER, seOGlobExistir, seAContagemExistir, DEPOIS_DO_IF };
+export { test, sandbox, montaModelo, commit, corre, git, apagaObjetoSolto, ROOT, CHECKER, seOGlobExistir, seAContagemExistir, DEPOIS_DO_IF };
 
 /** Imprime o resumo e sai. Ver a nota no cabecalho sobre porque vive aqui. */
 export function resumo() {
