@@ -44,6 +44,7 @@ import { registar as registarWrappers } from "./tests-upgrade-wrappers.mjs";
 import { registar as registarEssenciais } from "./tests-upgrade-essenciais.mjs";
 import { registar as registarGuardas } from "./tests-upgrade-guardas.mjs";
 import { registar as registarOrigem } from "./tests-upgrade-origem.mjs";
+import { registar as registarBateria } from "./tests-medida-bateria.mjs";
 import { contaLinhas, LIMITE } from "../guards/sizes.mjs";
 
 /** O par (ficheiro, constante) que o simulador customiza na fixture — DERIVADO da mesma lista
@@ -52,7 +53,9 @@ import { contaLinhas, LIMITE } from "../guards/sizes.mjs";
 const CONST_FIXTURE = CONSTANTES_DO_PROJETO[0];
 
 // Os casos do MOTOR vivem em modulo proprio (a catraca do Guard 17 exigiu a divisao). Sao
-// chamados explicitamente e nao por descoberta: esta suite tem contadores proprios.
+// chamados explicitamente e nao por descoberta: esta suite tem contadores proprios. A bateria (#720) vai primeiro:
+// sao segundos, e um mutante do `correBateria` reprova antes do resto da suite.
+registarBateria();
 registarMotor();
 registarMedida2b();
 registarForaDoTemplate();

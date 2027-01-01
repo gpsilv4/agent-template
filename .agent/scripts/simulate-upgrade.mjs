@@ -66,7 +66,7 @@ import { criaTmp, limpaTmpsAntigos, limpaFixturesDeTeste } from "./lib/tmp-limpo
 import { comandosDoCI, correBateria, correNaBateria, adapta2bGuard17, medeImpactoAqui } from "./lib/medida-upgrade.mjs";
 import { montaProjetoDeOntem } from "./lib/projeto-de-ontem.mjs";
 import { esperaVez } from "./lib/trava.mjs";
-import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
+import { mataEmCurso, nucleosLivres, paraEmCurso } from "./lib/suites-em-paralelo.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -108,8 +108,9 @@ const fatal = (m) => {
   console.log("");
   process.exit(1);
 };
-process.on("exit", limpaCopia);
-process.on("SIGINT", () => {
+process.on("exit", () => (mataEmCurso(), limpaCopia())); // as suites ainda vivas primeiro (#720)
+process.on("SIGINT", async () => {
+  await paraEmCurso(); // espera pelas suites, como o `execFileSync` esperava (#720)
   limpaCopia();
   process.exit(130);
 });
@@ -342,10 +343,10 @@ if (COMANDOS === null || COMANDOS.length === 0) {
 // A varredura conta para a lista mas nao corre aqui: demora minutos e mede as suites (`lib/medida-upgrade.mjs`).
 const CORRIDOS = COMANDOS.filter(correNaBateria);
 for (const c of COMANDOS.filter((c) => !correNaBateria(c))) note(`${c} nao corre na simulacao (minutos; mede as suites) — correr a parte`);
-const corre = () => correBateria({ dir, comandos: CORRIDOS });
+const corre = () => correBateria({ dir, comandos: CORRIDOS, paralelo: true }); // as suites do template (#720)
 
 console.log("\n  --- FASE 1: o que este upgrade faz reprovar num projeto que estava verde ---\n");
-const fase1 = corre();
+const fase1 = await corre();
 if (fase1.length === 0) {
   console.log("  (nenhuma) — este upgrade e puramente aditivo para um consumidor\n");
 } else {
@@ -389,7 +390,7 @@ if (fase1.length === 0) {
 }
 
 console.log("\n  --- FASE 2: depois das adaptacoes ---\n");
-const fase2 = corre();
+const fase2 = await corre();
 for (const [c, linha] of fase2) warn(`${c}: ${linha}`);
 if (fase2.length === 0) ok(`${CORRIDOS.length} verificacao(oes) verdes num projeto atualizado do ${tag}`);
 

@@ -132,6 +132,8 @@ export const PREFIXOS_DE_TESTE = [
   // Dos `tests-trava*.mjs` (#648): a caixa de cada prova (a pasta da trava, o TMPDIR e o HOME).
   "trava-test-",
   "exemplo-playwright-test-",
+  // Do `tests-bateria-paralela.mjs` (#720): a copia falsa da bateria dos simuladores.
+  "bateria-test-",
   // Do `test-textos-publicos.mjs` (#375): a lista, e o repo onde ela nao pode estar.
   "textos-publicos-test-",
   // Do `tests-textos-publicos.mjs` dos hooks (#375b) e dos `tests-textos-publicos-*.mjs` (#580, #565): o cwd do payload,

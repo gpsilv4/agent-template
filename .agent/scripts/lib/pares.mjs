@@ -71,6 +71,15 @@ const PARES_DO_TEMPLATE = [
     [/total > 0 \? ocioso \/ total : 1/, "1"], [/Math\.round\(nucleos \* fracaoLivre\(antes, cpus\(\)\)\)/, "nucleos"],
     [/if \(antes\.length !== depois\.length\) return 1;/, ";"]]
     .map(([sinal, neutro]) => ({ alvo: ".agent/scripts/lib/suites-em-paralelo.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal, neutro })),
+  // #720: as opcoes da bateria dos simuladores, e o `correBateria` em paralelo — os casos no `tests-bateria-paralela.mjs` e no `tests-medida-bateria.mjs`.
+  ...[["suites-em-paralelo", /\{ cwd, stdio: /, "{ stdio: "], ["suites-em-paralelo", /detached: separado/, "detached: true"], ["suites-em-paralelo", /if \(!blocos\) return;/, ";"],
+    ["suites-em-paralelo", /\? r\.stdout : r\.stdout \+ r\.stderr\)/, "? r.stdout : r.stderr + r.stdout)"], ["suites-em-paralelo", /r\.sinal \|\| r\.codigo < 0 \? 1 : r\.codigo/, "r.codigo"],
+    ["suites-em-paralelo", /so\.excedeu = true;/, ";"], ["medida-upgrade", /if \(!r\) return \[\[c, .{18}\]\];/, "if (!r) return [];"],
+    ["medida-upgrade", /(?<=!ehSuite\(c\)\), )1(?=\]\])/, "4"], ["medida-upgrade", /paralelo \? (?=quantasDeCadaVez)/, "true ? "],
+    ["suites-em-paralelo", /\+ Buffer\.byteLength\(so\.err\) <= maxSaida/, "<= maxSaida && Buffer.byteLength(so.err) <= maxSaida"],
+    ["suites-em-paralelo", /\{ cwd: dir, separado/, "{ cwd: undefined, separado"], ["suites-em-paralelo", /maxSaida: TECTO_SAIDA \}/, "maxSaida: 0 }"]]
+    // O `medida-upgrade` pela SUA suite (`tests-medida-bateria.mjs`): com uma segunda, o `--skips` exigia-lhe as `note()`.
+    .map(([f, sinal, neutro]) => ({ alvo: `.agent/scripts/lib/${f}.mjs`, suite: `.agent/scripts/tests/${f === "medida-upgrade" ? "test-simulate-upgrade" : "test-guards"}.mjs`, sinal, neutro })),
   { alvo: ".agent/scripts/lib/varredura-paralela.mjs", suite: ".agent/scripts/tests/test-guards.mjs", sinal: /Math\.min\(teto - 1, livres\(\)\)/, neutro: "teto - 1" },
   // Os pares dos harnesses vivem em `pares-harnesses.mjs` (#719), no mesmo sitio da ordem.
   ...PARES_DOS_HARNESSES,

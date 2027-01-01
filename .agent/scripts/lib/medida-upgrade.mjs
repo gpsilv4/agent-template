@@ -25,6 +25,7 @@ import { readFileSync, readdirSync, writeFileSync, existsSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
 import { leOuNull } from "./ficheiros.mjs";
+import { codigoDe, correTodas, ehSuite, nucleosLivres, opcoesDaBateria, quantasDeCadaVez, saidaDe } from "./suites-em-paralelo.mjs";
 import { andaFicheiros, aplicaUpgradeMecanico } from "./upgrade-mecanico.mjs";
 import { imprimeAntesDeAprovar } from "./saida-upgrade.mjs";
 import { aplicaRemovidos } from "./ciclo-workflows.mjs";
@@ -175,24 +176,25 @@ const AVISO = /^\s*(WARN|FAIL)\b/;
  * verificador que o template novo traz e o projeto ainda nao tem, e ler isso como "passou" e
  * o `TP2` — zero resultados lidos como zero problemas.
  *
- * @returns {Array<[string, string]>} pares `[comando, linha]`, um por linha de aviso
+ * Os mesmos, todos (#720), e EM SERIE por omissao: a 2b de um derivado corre suites de uma versao antiga, talvez sem o
+ * isolamento do Guard 19, e um vermelho espurio no "antes" escondia um real no "depois". Com `paralelo` (o simulador,
+ * sobre as suites do template), as SUITES correm em paralelo e o resto em serie. A lista sai pela ordem dada, e cada
+ * posicao com a SUA corrida (um repetido corre duas vezes). @returns {Promise<Array<[string, string]>>} `[comando, linha]`
  */
-export function correBateria({ dir, comandos }) {
-  const falhados = [];
-  for (const c of comandos) {
-    if (!existsSync(join(dir, c))) {
-      falhados.push([c, "ausente na copia"]);
-      continue;
-    }
-    try {
-      execFileSync(process.execPath, [join(dir, c)], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    } catch (err) {
-      const out = (err.stdout ?? "") + (err.stderr ?? "");
-      const linhas = out.split("\n").filter((l) => AVISO.test(l)).map((l) => l.trim());
-      for (const linha of linhas.length ? linhas : [`exit ${err.status ?? 1}`]) falhados.push([c, linha]);
-    }
+export async function correBateria({ dir, comandos, paralelo = false }) {
+  const presentes = comandos.map((c, i) => [c, i]).filter(([c]) => existsSync(join(dir, c)));
+  const rs = new Map();
+  for (const [lote, n] of [[presentes.filter(([c]) => ehSuite(c)), paralelo ? quantasDeCadaVez(undefined, undefined, { livres: () => nucleosLivres() }) : 1], [presentes.filter(([c]) => !ehSuite(c)), 1]]) {
+    const feitas = await correTodas(lote.map(([c]) => [process.execPath, join(dir, c)]), n, undefined, opcoesDaBateria(dir));
+    lote.forEach(([, i], k) => rs.set(i, feitas[k]));
   }
-  return falhados;
+  return comandos.flatMap((c, i) => {
+    const r = rs.get(i);
+    if (!r) return [[c, "ausente na copia"]];
+    if (codigoDe(r) === 0) return [];
+    const linhas = saidaDe(r).split("\n").filter((l) => AVISO.test(l)).map((l) => l.trim());
+    return (linhas.length ? linhas : [`exit ${codigoDe(r)}`]).map((linha) => [c, linha]);
+  });
 }
 
 /**
@@ -428,7 +430,7 @@ export async function medeImpactoAqui({ raiz, template, dir, git, ok, note, fata
   if (naoCorre.length) {
     note(`${naoCorre.join(", ")} conta(m) na comparacao mas nao corre(m) aqui (minutos, e mede as suites e nao o projeto) — correr a parte`);
   }
-  const antes = correBateria({ dir, comandos: cmdAntes.filter(correNaBateria) });
+  const antes = await correBateria({ dir, comandos: cmdAntes.filter(correNaBateria) });
   ok(`estado actual: ${new Set(antes.map(([c]) => c)).size} de ${cmdAntes.length} verificacao(oes) ja reprovam antes do upgrade`);
 
   // O upgrade MECANICO, o mesmo motor e as mesmas categorias que o outro modo usa.
@@ -461,7 +463,7 @@ export async function medeImpactoAqui({ raiz, template, dir, git, ok, note, fata
     aplicaRemovidos(dir, medido.removidos); // um workflow sai com as linhas e o numero (#367)
   }
 
-  const depois = correBateria({ dir, comandos: cmdDepois.filter(correNaBateria) });
+  const depois = await correBateria({ dir, comandos: cmdDepois.filter(correNaBateria) });
   const novos = novasLinhas(antes, depois);
 
   console.log("\n  --- O que ESTE upgrade faz reprovar NESTE projeto ---\n");
@@ -480,7 +482,7 @@ export async function medeImpactoAqui({ raiz, template, dir, git, ok, note, fata
       ? `adaptacao 2b (Guard 17): ${congelados} ficheiro(s) deste projeto a congelar em TETOS`
       : `adaptacao 2b (Guard 17): nenhum ficheiro acima das ${limite} linhas por congelar`
   );
-  const sobra = novasLinhas(antes, correBateria({ dir, comandos: cmdDepois.filter(correNaBateria) }));
+  const sobra = novasLinhas(antes, await correBateria({ dir, comandos: cmdDepois.filter(correNaBateria) }));
   if (sobra.length) {
     console.log("\n  Depois das adaptacoes mecanicas, continuam a reprovar:\n");
     for (const [c, linha, nota] of sobra) console.log(`  DECIDIR  ${c}\n           ${linha}${nota}`);

@@ -294,8 +294,8 @@ export const SUITES = [
   { re: /^\.agent\/scripts\/lib\/varredura-shards\.mjs$/, verifica: [S("test-guards.mjs")] },
   // As suites em paralelo do `Guard Suites` (#337): testadas no `tests-suites-em-paralelo.mjs`, do `test-guards`. E importado pelo
   // `mutation-sweep.mjs` (#652: os nucleos livres), que o `test-mutation-sweep` corre como fixture, e pelo `check-machine.mjs`
-  // (#799: os nucleos livres decidem o codigo 3).
-  { re: /^\.agent\/scripts\/lib\/suites-em-paralelo\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-check-machine.mjs")] },
+  // (#799: os nucleos livres decidem o codigo 3), e pelos dois simuladores (#720: a bateria em paralelo).
+  { re: /^\.agent\/scripts\/lib\/suites-em-paralelo\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs"), S("test-check-machine.mjs"), S("test-simulate-derived.mjs"), S("test-simulate-upgrade.mjs")] },
   // A descoberta tambem e lida pelo teste cruzado do plano do CI (`tests-plano-ci.mjs`, #347 C1): mexer nela corre os dois.
   { re: /^\.agent\/scripts\/lib\/alvos-no-disco\.mjs$/, verifica: [S("test-mutation-sweep.mjs"), S("test-guards.mjs")] },
   { re: /^\.agent\/scripts\/tests\/test-mutation-sweep\.mjs$/, verifica: [S("test-mutation-sweep.mjs")] },
