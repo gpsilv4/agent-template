@@ -54,7 +54,7 @@ import { comModoCompleto } from "./lib/exemplo-ci.mjs";
 import { comHistoria, queConfigurou, comFicheirosGrandes, comoUmDerivadoReal, comOptOuts } from "./lib/derivado-maduro.mjs";
 import { comDocsDoProduto, comPrivacidade } from "./lib/derivado-docs.mjs";
 import { esperaVez } from "./lib/trava.mjs";
-import { nucleosLivres } from "./lib/suites-em-paralelo.mjs";
+import { codigoDe, correTodas, ehSuite, mataEmCurso, nucleosLivres, opcoesDaBateria, paraEmCurso, quantasDeCadaVez, saidaDe } from "./lib/suites-em-paralelo.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -112,8 +112,9 @@ const fatal = (m) => {
   process.exit(1);
 };
 // Tambem numa excepcao nao prevista ou num Ctrl-C.
-process.on("exit", limpaCopia);
-process.on("SIGINT", () => {
+process.on("exit", () => (mataEmCurso(), limpaCopia())); // as suites ainda vivas primeiro (#720)
+process.on("SIGINT", async () => {
+  await paraEmCurso(); // espera pelas suites, como o `execFileSync` esperava (#720)
   limpaCopia();
   process.exit(130);
 });
@@ -427,25 +428,26 @@ if (comSkips) {
     execFileSync("git", a, { cwd: dir, stdio: "ignore" });
   }
 }
+// So as SUITES do template em paralelo (#720), como no `correBateria`: os `check-*` e a varredura `--skips` (que ja usa
+// varios nucleos) em serie, depois. As mesmas, todas, e o relatorio pela ordem dada.
+const itens = selecionados.map((i) => [].concat(i));
+const presentes = itens.filter(([c]) => existsSync(join(dir, c)));
+const lote = (juntas) => presentes.filter((i) => (i.length === 1 && ehSuite(i[0])) === juntas);
+const corrida = new Map();
+for (const [grupo, n] of [[lote(true), quantasDeCadaVez(undefined, undefined, { livres: () => nucleosLivres() })], [lote(false), 1]]) {
+  const rs = await correTodas(grupo.map(([c, ...extra]) => [process.execPath, join(dir, c), ...extra]), n, undefined, opcoesDaBateria(dir));
+  grupo.forEach((i, k) => corrida.set(i, rs[k]));
+}
 let corridos = 0;
-for (const item of selecionados) {
-  const [c, ...extra] = [].concat(item);
-  if (!existsSync(join(dir, c))) {
+for (const item of itens) {
+  const [c] = item;
+  const r = corrida.get(item);
+  if (!r) {
     warn(`${c}: ausente na copia — nao consegui correr`);
     continue;
   }
-  let code = 0;
-  let out = "";
-  try {
-    out = execFileSync(process.execPath, [join(dir, c), ...extra], {
-      cwd: dir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  } catch (err) {
-    code = err.status ?? 1;
-    out = (err.stdout ?? "") + (err.stderr ?? "");
-  }
+  const code = codigoDe(r);
+  const out = saidaDe(r); // o que o `execFileSync` dava: so o stdout, se passou
   corridos++;
   const resumo = (out.match(/^\s*\d+ passaram, \d+ falharam\.$/m) ?? [""])[0].trim();
   if (code === 0) {

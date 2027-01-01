@@ -45,6 +45,9 @@ export const TECTO = 4;
 
 /** Uma SUITE: o caminho de uma suite de teste do template, e nada mais. */
 const SUITE = /^(?:\.agent\/scripts\/tests|\.claude\/hooks\/tests)\/test-[\w-]+\.mjs$/;
+/** Uma suite do template: as unicas que o Guard 19 isola, e por isso as unicas que a bateria de um simulador corre em
+ *  paralelo (#720); um `check-*` ou um comando de um projeto pode escrever no checkout, e corre em serie. */
+export const ehSuite = (c) => SUITE.test(c);
 
 /**
  * Le os argumentos: `--max=N` (opcional) antes do `--`, e depois dele so pares `node <suite>`.
@@ -133,23 +136,73 @@ const mataGrupo = (p) => {
   }
 };
 
-const corre = (cmd) =>
+/** Mata as suites ainda a correr. Para quem usa o `correTodas` como biblioteca (os simuladores, #720): sem isto, um
+ *  Ctrl-C ou uma excepcao apagava a copia e soltava a trava com elas vivas — o `execFileSync` esperava por ela. */
+export function mataEmCurso() {
+  for (const p of emCurso.keys()) mataGrupo(p);
+}
+
+/**
+ * Um SIGINT com suites a correr (#720): espera que acabem, como o `execFileSync` esperava — elas tratam dos seus filhos.
+ * Num Ctrl-C do terminal ja o receberam (o mesmo grupo); num SIGINT so ao PID, nao: as que ainda correm ao fim de
+ * `graca` recebem-no agora (nunca duas vezes: um 2.o SIGINT mata sem limpeza). Ao fim de `prazo`, SIGKILL.
+ */
+export function paraEmCurso({ graca = 2000, prazo = 30_000 } = {}) {
+  return new Promise((ok) => {
+    const vazio = () => emCurso.size === 0 && (clearTimeout(t1), clearTimeout(t2), ok(), true);
+    const t1 = setTimeout(() => { for (const p of emCurso.keys()) p.kill("SIGINT"); }, graca);
+    const t2 = setTimeout(() => (mataEmCurso(), ok()), prazo);
+    for (const p of emCurso.keys()) p.once("close", vazio);
+    vazio();
+  });
+}
+
+/** O tecto de saida que o `execFileSync` punha aos simuladores: o `maxBuffer` por omissao, 1 MiB, sobre a SOMA dos dois
+ *  canais (medido: 600 KB em cada um rebenta com ENOBUFS; 900 KB so num passa). */
+export const TECTO_SAIDA = 1024 * 1024;
+
+/** As opcoes da bateria dos dois simuladores (#720): na copia, no grupo de quem chama (um Ctrl-C chega-lhes), so com as
+ *  linhas de progresso, e com o tecto de saida do `execFileSync`. Num sitio so, para o teste da bateria as cobrir. */
+export const opcoesDaBateria = (dir) => ({ cwd: dir, separado: false, blocos: false, maxSaida: TECTO_SAIDA });
+
+const corre = (cmd, cwd, separado, maxSaida) =>
   new Promise((ok) => {
     const t0 = Date.now();
     let saida = "";
-    const p = spawn(cmd[0], cmd.slice(1), { stdio: ["ignore", "pipe", "pipe"], detached: true });
+    // E as duas em separado (#720): os simuladores leem `stdout` e depois `stderr`, como o `execFileSync` lhes dava —
+    // pela ordem de chegada, as linhas de aviso de uma suite podiam trocar de ordem entre corridas.
+    const so = { out: "", err: "", excedeu: false };
+    const p = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ["ignore", "pipe", "pipe"], detached: separado });
     emCurso.set(p, { nome: cmd.at(-1), saida: () => saida });
     p.on("close", () => emCurso.delete(p));
+    // Acima do tecto, morre e REPROVA, como o `execFileSync` (ENOBUFS): sem isto, um vermelho passava a verde (#720).
+    const conta = () => {
+      if (!maxSaida || so.excedeu || Buffer.byteLength(so.out) + Buffer.byteLength(so.err) <= maxSaida) return;
+      so.excedeu = true;
+      p.kill("SIGKILL");
+    };
     // Texto, e nao Buffers somados: um caracter multibyte (o `—`) partido entre dois blocos saia como um caracter de substituicao.
     p.stdout.setEncoding("utf8");
     p.stderr.setEncoding("utf8");
-    p.stdout.on("data", (d) => (saida += d));
-    p.stderr.on("data", (d) => (saida += d));
+    p.stdout.on("data", (d) => ((saida += d), (so.out += d), conta()));
+    p.stderr.on("data", (d) => ((saida += d), (so.err += d), conta()));
     // Uma suite que nao arranca (binario em falta) e uma suite que REPROVA, e diz-se porque.
-    p.on("error", (err) => ok({ cmd, codigo: -1, sinal: null, saida: `${saida}\n${err.message}`, ms: Date.now() - t0 }));
+    p.on("error", (err) => ok({ cmd, codigo: -1, sinal: null, saida: `${saida}\n${err.message}`, stdout: so.out, stderr: `${so.err}\n${err.message}`, ms: Date.now() - t0 }));
     // Morta por um SINAL (OOM-kill, timeout), o `code` e `null`: reprova, e o sinal diz-se.
-    p.on("close", (codigo, sinal) => ok({ cmd, codigo: codigo ?? -1, sinal, saida, ms: Date.now() - t0 }));
+    p.on("close", (codigo, sinal) => {
+      const tecto = so.excedeu ? `\nsaida acima de ${maxSaida} bytes nos dois canais — morta, como o execFileSync (ENOBUFS)` : "";
+      ok({ cmd, codigo: so.excedeu ? -1 : codigo ?? -1, sinal: so.excedeu ? null : sinal, saida: saida + tecto, stdout: so.out, stderr: so.err + tecto, ms: Date.now() - t0 });
+    });
   });
+
+/** O nome na linha de progresso: o ultimo argumento; com `cwd` (um simulador), o comando sem o `node` e sem a pasta da
+ *  copia — `.agent/scripts/tests/test-x.mjs`, e `mutation-sweep.mjs --skips` em vez de so `--skips` (#720). */
+const nomeDe = (cmd, cwd) => (cwd ? cmd.slice(1).map((a) => (a.startsWith(`${cwd}/`) ? a.slice(cwd.length + 1) : a)).join(" ") : cmd.at(-1));
+
+/** O exit que o `execFileSync` dava: 0, o do processo, ou 1 se morreu por um sinal ou nem arrancou (#720). */
+export const codigoDe = (r) => (r.codigo === 0 ? 0 : r.sinal || r.codigo < 0 ? 1 : r.codigo);
+/** A saida que o `execFileSync` dava: so o stdout se passou; o stdout e depois o stderr se reprovou (#720). */
+export const saidaDe = (r) => (codigoDe(r) === 0 ? r.stdout : r.stdout + r.stderr);
 
 const estado = (r) => (r.codigo === 0 ? "passou" : `REPROVOU (${r.sinal ? `sinal ${r.sinal}` : `exit ${r.codigo}`})`);
 
@@ -162,8 +215,12 @@ const estado = (r) => (r.codigo === 0 ? "passou" : `REPROVOU (${r.sinal ? `sinal
  * @param {string[][]} comandos
  * @param {number} n
  * @param {(linha: string) => void} [escreve]
+ * @param {{ cwd?: string, separado?: boolean, blocos?: boolean }} [opcoes]  para os simuladores (#720): `cwd`, onde
+ *   as suites correm (a copia); `separado: false`, as suites no grupo de quem chama — sem o handler de sinais deste
+ *   runner, um Ctrl-C tem de lhes chegar como chegava ao `execFileSync`; `blocos: false`, so as linhas de progresso
+ *   (o simulador tem o seu relatorio, e o bloco de cada suite enchia-o).
  */
-export async function correTodas(comandos, n, escreve = (l) => process.stdout.write(l)) {
+export async function correTodas(comandos, n, escreve = (l) => process.stdout.write(l), { cwd, separado = true, blocos = true, maxSaida = 0 } = {}) {
   const resultados = new Array(comandos.length);
   let proximo = 0;
   let impresso = 0;
@@ -171,6 +228,7 @@ export async function correTodas(comandos, n, escreve = (l) => process.stdout.wr
   const grupo = process.env.GITHUB_ACTIONS === "true";
   const jaSaiu = new Set();
   const bloco = (r) => {
+    if (!blocos) return;
     const titulo = `${r.cmd.join(" ")} — ${estado(r)}, ${(r.ms / 1000).toFixed(1)}s`;
     escreve(`${grupo ? "::group::" : "\n=== "}${titulo}\n`);
     escreve(r.saida.endsWith("\n") ? r.saida : `${r.saida}\n`);
@@ -185,10 +243,10 @@ export async function correTodas(comandos, n, escreve = (l) => process.stdout.wr
   const trabalhador = async () => {
     while (proximo < comandos.length) {
       const i = proximo++;
-      resultados[i] = await corre(comandos[i]);
+      resultados[i] = await corre(comandos[i], cwd, separado, maxSaida);
       // Cancelado enquanto ela corria: foi morta pelo handler, que ja a nomeou e despejou.
       if (runner.cancelado) return;
-      escreve(`  [${++acabadas}/${comandos.length}] ${comandos[i].at(-1)} ${estado(resultados[i])} (${(resultados[i].ms / 1000).toFixed(1)}s)\n`);
+      escreve(`  [${++acabadas}/${comandos.length}] ${nomeDe(comandos[i], cwd)} ${estado(resultados[i])} (${(resultados[i].ms / 1000).toFixed(1)}s)\n`);
       if (resultados[i].codigo !== 0 && i > impresso) {
         bloco(resultados[i]);
         jaSaiu.add(i);
